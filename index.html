@@ -135,6 +135,9 @@ dialog h2{margin:0;font:700 24px/1.1 "Barlow Condensed",sans-serif}
    <label class="chk"><input type="checkbox" id="showHaz" checked> Show hazards</label>
    <label class="chk wide"><input type="checkbox" id="useWd" checked> Include Wikidata abandoned places &amp; ruins</label>
    <label class="chk wide"><input type="checkbox" id="useLc" checked> Find unmapped open land from satellite land cover</label>
+   <label class="wide">OpenAIP key for official airspace (optional, saved only on this device)
+    <input type="text" id="oaipKey" placeholder="Paste your free openaip.net API key" autocomplete="off" autocapitalize="off" spellcheck="false">
+   </label>
   </div>
   <div id="status" class="status" role="status">Search a place or pan the map, then scan.</div>
   <div id="airInfo" class="status" hidden></div>
@@ -198,7 +201,7 @@ const bases={
  'Terrain':L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,attribution:'© OpenTopoMap (CC-BY-SA), © OpenStreetMap contributors'})
 };
 bases.Map.addTo(map);
-L.control.layers(bases,null,{position:'topright'}).addTo(map);
+const layerCtl=L.control.layers(bases,null,{position:'topright'}).addTo(map);
 L.control.scale({imperial:false}).addTo(map);
 const areaLayer=L.layerGroup().addTo(map),hazLayer=L.layerGroup().addTo(map),spotLayer=L.layerGroup().addTo(map),mineLayer=L.layerGroup().addTo(map);
 let scanCircle=null;
@@ -457,6 +460,7 @@ function score(s,H){
  if(heli){if(heli.d<150){restricted=true;flags.push(['no',`Helipad ${fmtDist(heli.d)} away`])}
   else{pts-=10;flags.push(['warn',`Helipad ${fmtDist(heli.d)} away: watch for helicopters`])}}
  for(const m of H.mil){if(nearBB(s.p,m.bb,300)&&(inPoly(s.p,m.pts)||lineDist(s.p,m.pts)<300)){restricted=true;flags.push(['no','Military area'])}}
+ for(const z of H.zones||[])if(inZone(s.p,z)){const t=`${z.label}: ${z.name} (${z.lim})`;if(z.level==='no'){restricted=true;flags.push(['no',t])}else{pts-=z.pen;flags.push(['warn',t])}}
  // places to avoid: nearest of each kind only
  const nearest=new Map();
  for(const x of H.sens){const d=d2(s.p,x.c);if(d>=x.av[3])continue;const k=x.av[1];if(!nearest.has(k)||d<nearest.get(k).d)nearest.set(k,{x,d})}
@@ -529,6 +533,108 @@ function airOutline(a,R){
  return out;
 }
 function airR(a){const buf=+$('#airBuf').value||9000;return a.cls==='heli'?800:a.cls==='major'?buf:a.cls==='strip'?Math.min(1500,buf):Math.min(3000,buf)}
+
+/* ---------- OpenAIP official airspace (vector tiles; needs the user's own free key) ---------- */
+//@oaip-start
+const OAIP_Z=10;
+// minimal Mapbox Vector Tile decoder: {layer:{extent,features:[{type,props,geom:[ring or point list]}]}}
+function mvt(buf){
+ const b=new Uint8Array(buf),dv=new DataView(b.buffer,b.byteOffset,b.byteLength),td=new TextDecoder();
+ const zz=n=>n%2?-(n+1)/2:n/2;
+ function rd(s,e,cb){let p=s;const vint=()=>{let r=0,m=1,c;do{c=b[p++];r+=(c&127)*m;m*=128}while(c&128);return r};
+  while(p<e){const k=vint(),f=Math.floor(k/8),w=k&7;
+   if(w===0)cb(f,vint());else if(w===2){const l=vint();cb(f,p,p+l);p+=l}
+   else if(w===1){cb(f,p);p+=8}else if(w===5){cb(f,p);p+=4}else throw Error('bad tile')}}
+ const packed=(s,e)=>{const o=[];let p=s;while(p<e){let r=0,m=1,c;do{c=b[p++];r+=(c&127)*m;m*=128}while(c&128);o.push(r)}return o};
+ const out={};
+ rd(0,b.length,(f,s,e)=>{if(f!==3)return;
+  const L={name:'',extent:4096,keys:[],vals:[],feats:[]};
+  rd(s,e,(f,a,c)=>{
+   if(f===1)L.name=td.decode(b.subarray(a,c));else if(f===5)L.extent=a;else if(f===3)L.keys.push(td.decode(b.subarray(a,c)));
+   else if(f===4){let v=null;rd(a,c,(g,x,y)=>{v=g===1?td.decode(b.subarray(x,y)):g===2?dv.getFloat32(x,true):g===3?dv.getFloat64(x,true):g===7?!!x:g===6?zz(x):x});L.vals.push(v)}
+   else if(f===2){const F={type:0,tags:[],g:[]};rd(a,c,(g,x,y)=>{if(g===3)F.type=x;else if(g===2)F.tags=packed(x,y);else if(g===4)F.g=packed(x,y)});L.feats.push(F)}});
+  out[L.name]={extent:L.extent,features:L.feats.map(F=>{const props={};for(let i=0;i<F.tags.length;i+=2)props[L.keys[F.tags[i]]]=L.vals[F.tags[i+1]];
+   const geom=[];let x=0,y=0,cur=null,i=0;const g=F.g;
+   while(i<g.length){const ci=g[i++],cmd=ci&7,n=ci>>3;
+    if(cmd===7){if(cur&&cur.length)cur.push(cur[0]);continue}
+    for(let j=0;j<n;j++){x+=zz(g[i++]);y+=zz(g[i++]);if(cmd===1){cur=[];geom.push(cur)}cur.push([x,y])}}
+   return{type:F.type,props,geom}})}});
+ return out;
+}
+// clip a ring to the tile square (Sutherland-Hodgman); tiles overlap a little, so pieces must be cut to fit
+function clipRing(ring,E){
+ let pts=ring;
+ for(const [axis,keepLow,lim] of [[0,false,0],[0,true,E],[1,false,0],[1,true,E]]){
+  const inside=p=>keepLow?p[axis]<=lim:p[axis]>=lim,res=[];
+  for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length],ia=inside(a),ib=inside(b);
+   if(ia)res.push(a);
+   if(ia!==ib){const t=(lim-a[axis])/(b[axis]-a[axis]);res.push(axis===0?[lim,a[1]+t*(b[1]-a[1])]:[a[0]+t*(b[0]-a[0]),lim])}}
+  pts=res;if(!pts.length)break}
+ return pts;
+}
+// which airspace types matter for a drone below 120 m
+function zoneKind(t){
+ t=String(t||'').toLowerCase();
+ if(/prohib/.test(t))return['no','Prohibited area',0];
+ if(/restrict|tfr/.test(t))return['no','Restricted area',0];
+ if(/danger/.test(t))return['no','Danger area',0];
+ if(/^(m?atz|htz)$/.test(t))return['no','Aerodrome traffic zone',0];
+ if(/^m?ctr$/.test(t))return['warn','Controlled airspace (CTR): ask air traffic control',20];
+ if(/warn|alert|protect|overflight|sport|tra|tsa/.test(t))return['warn','Special-use airspace',8];
+ return null;
+}
+const ftOf=(v,u,ref)=>ref==='STD'||u==='FL'?v*100:u==='M'?v*3.28:+v||0;
+const limTxt=(v,u,ref)=>ref==='GND'&&!+v?'GND':u==='FL'?'FL'+v:`${v} ${u==='M'?'m':'ft'} ${ref||''}`.trim();
+async function openaip(lat,lon,r,key){
+ if(!key)return null;
+ const n=2**OAIP_Z,R=r+30000,kx=111320*Math.cos(lat*Math.PI/180);
+ const tx=lo=>Math.floor((lo+180)/360*n),ty=la=>Math.floor((1-Math.asinh(Math.tan(la*Math.PI/180))/Math.PI)/2*n);
+ const x0=tx(lon-R/kx),x1=tx(lon+R/kx),y0=ty(lat+R/110540),y1=ty(lat-R/110540),tiles=[];
+ for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)tiles.push([x,y]);
+ if(tiles.length>30)tiles.length=30;
+ const got=await Promise.all(tiles.map(async([x,y])=>{
+  const res=await fetch(`https://api.tiles.openaip.net/api/data/openaip/${OAIP_Z}/${x}/${y}.pbf?apiKey=${encodeURIComponent(key)}`);
+  if(res.status===204)return null;
+  if(!res.ok)throw Error([401,403,404].includes(res.status)?'key not accepted, check it on openaip.net':'server error '+res.status);
+  return{x,y,t:mvt(await res.arrayBuffer())}}));
+ const zones=new Map(),airports=new Map();
+ for(const g of got){if(!g)continue;const{x,y,t}=g;
+  const toP=(px,py,E)=>{const lo=(x+px/E)/n*360-180,la=Math.atan(Math.sinh(Math.PI*(1-2*(y+py/E)/n)))*180/Math.PI;return pr(la,lo)};
+  const as=t.airspaces;
+  if(as)for(const f of as.features){const p=f.props,k=zoneKind(p.type);if(!k||f.type!==3)continue;
+   if(ftOf(p.lower_limit_value,p.lower_limit_unit,p.lower_limit_reference_datum)>500)continue; // starts above drone height
+   const E=as.extent,id=p.source_id||p.name;
+   let z=zones.get(id);
+   if(!z){let [level,label,pen]=k;if(p.by_notam||p.on_request||p.on_demand){level='warn';pen=Math.max(pen,15);label+=' (active at times: check NOTAMs)'}
+    z={name:p.name||label,level,label,pen,lim:`${limTxt(p.lower_limit_value,p.lower_limit_unit,p.lower_limit_reference_datum)} – ${limTxt(p.upper_limit_value,p.upper_limit_unit,p.upper_limit_reference_datum)}`,rings:[],edges:[]};zones.set(id,z)}
+   for(const ring of f.geom){const c=clipRing(ring,E);if(c.length<3)continue;
+    z.rings.push(shape(c.map(q=>toP(q[0],q[1],E))));
+    // outline without the cut lines along tile edges
+    const onEdge=(a,b)=>(a[0]===b[0]&&(a[0]===0||a[0]===E))||(a[1]===b[1]&&(a[1]===0||a[1]===E));
+    let run=[];for(let i=0;i<c.length;i++){const a=c[i],b=c[(i+1)%c.length];
+     if(onEdge(a,b)){if(run.length>1)z.edges.push(run.map(q=>toP(q[0],q[1],E)));run=[]}else{if(!run.length)run.push(a);run.push(b)}}
+    if(run.length>1)z.edges.push(run.map(q=>toP(q[0],q[1],E)))}}
+  const ap=t.airports;
+  if(ap)for(const f of ap.features){const p=f.props,id=p.source_id||p.name,q=f.geom[0]&&f.geom[0][0];if(!q||airports.has(id))continue;
+   const typ=String(p.type||'');if(/closed/.test(typ))continue;
+   const c=toP(q[0],q[1],ap.extent);
+   airports.set(id,{cls:/heli/.test(typ)?'heli':p.icao_code||/intl|apt|mil/.test(typ)?'major':/glid|ultra|light/.test(typ)?'minor':'strip',
+    c,ll:{lat:P0.lat+c[1]/P0.ky,lon:P0.lon+c[0]/P0.kx},segs:[],polys:[],ext:0,name:p.name||'Airfield',src:'openaip'})}}
+ const zs=[...zones.values()].filter(z=>z.rings.length);
+ for(const z of zs)z.bb=[Math.min(...z.rings.map(s=>s.bb[0])),Math.min(...z.rings.map(s=>s.bb[1])),Math.max(...z.rings.map(s=>s.bb[2])),Math.max(...z.rings.map(s=>s.bb[3]))];
+ return{zones:zs,airports:[...airports.values()]};
+}
+// inside a zone: odd number of its rings contain the point (handles holes and pieces)
+const inZone=(p,z)=>nearBB(p,z.bb,0)&&z.rings.filter(s=>nearBB(p,s.bb,0)&&inPoly(p,s.pts)).length%2===1;
+// add OpenAIP airfields that OpenStreetMap missed, and upgrade ones it under-rated
+function mergeAirports(H,list){
+ for(const a of list){
+  const near=H.air.filter(b=>(b.cls==='heli')===(a.cls==='heli')&&d2(b.c,a.c)<(a.cls==='heli'?300:3000));
+  if(!near.length){H.air.push(a);continue}
+  if(a.cls==='major')near.forEach(b=>{if(b.cls!=='major'){b.cls='major';b.outline=null}});
+ }
+}
+//@oaip-end
 const dedupe=f=>[...new Map(f.map(x=>[x[1],x])).values()];
 const colorFor=s=>s.restricted?'var(--bad)':s.score>=70?'var(--good)':s.score>=45?'var(--ok)':'var(--meh)';
 const hexFor=s=>s.restricted?'#d93025':s.score>=70?'#1f9d55':s.score>=45?'#d99a00':'#8a96a3';
@@ -722,10 +828,12 @@ async function scan(lat,lon){
  const big=r>10000,t0=Date.now(),tick=setInterval(()=>status(`Searching OpenStreetMap${$('#useWd').checked?' and Wikidata':''}… ${Math.round((Date.now()-t0)/1000)} s (${big?'large areas can take 2–3 minutes':'public servers can take up to a minute'})`),500);
  const wdP=$('#useWd').checked?wikidata(lat,lon,r).catch(()=>null):Promise.resolve([]);
  const lcP=$('#useLc').checked?landcover(lat,lon,r).catch(()=>null):Promise.resolve(null);
+ const oaP=openaip(lat,lon,r,$('#oaipKey').value.trim()).catch(e=>({err:e.message}));
  try{
   const data=await overpass(buildQuery(lat,lon,r),big);clearInterval(tick);
   const parsed=parse(data,minArea),H=parsed.H,spots=parsed.spots.filter(s=>Math.hypot(...s.p)<=r);
   H.coarse=big;
+  const oa=await oaP;H.oaip=oa;H.zones=oa&&oa.zones||[];if(oa&&oa.airports)mergeAirports(H,oa.airports);
   const wd=await wdP;
   if(wd)mergeExtra(spots,wd,'wikidata',r);
   for(const l of lists)mergeExtra(spots,l.places.map(x=>({...x,kind:'bando',label:'From “'+l.name+'”',list:l.name})),'import',r);
@@ -757,6 +865,9 @@ function render(){
  });
  if($('#showHaz').checked){
   const inv=p=>[p[1]/P0.ky+P0.lat,p[0]/P0.kx+P0.lon];
+  (H.zones||[]).forEach(z=>{const col=z.level==='no'?'#d93025':'#d99a00',tip=`${esc(z.label)}: ${esc(z.name)} (${esc(z.lim)}) · openAIP`;
+   z.rings.forEach(g=>L.polygon(g.pts.map(inv),{stroke:false,fillColor:col,fillOpacity:.1}).bindTooltip(tip,{sticky:true}).addTo(hazLayer));
+   z.edges.forEach(e=>L.polyline(e.map(inv),{color:col,weight:2,dashArray:'8 4',interactive:false}).addTo(hazLayer))});
   H.air.forEach(a=>{const r=airR(a);
    if(a.cls==='heli'){L.circle([a.ll.lat,a.ll.lon],{radius:r,color:'#d99a00',weight:1,dashArray:'3 5',fillOpacity:.03})
     .bindTooltip(`${esc(a.name)}: watch for helicopters within ${fmtDist(r)}`).addTo(hazLayer);return}
@@ -777,6 +888,9 @@ function render(){
  $('#airInfo').hidden=false;
  $('#airInfo').textContent=apts.length?`Nearest airfield: ${apts[0].a.name}, ${fmtDist(apts[0].d)} from the scan centre (keep-out ${fmtDist(airR(apts[0].a))}).`
   :`No airfield found within ${fmtDist(+$('#radius').value+30000)}.`;
+ const oa=H.oaip;
+ $('#airInfo').textContent+=!oa?' Add an OpenAIP key in the settings for official airspace.'
+  :oa.err?` OpenAIP: ${oa.err}.`:` OpenAIP: ${oa.zones.length?oa.zones.length+(oa.zones.length>1?' airspace zones reach':' airspace zone reaches')+' down to drone height here.':'no airspace zones down to drone height here.'}`;
  $('#nRes').textContent=list.length?`(${list.length})`:'';
  $('#results').innerHTML=list.length?list.slice(0,60).map((s,i)=>`<li class="item" data-i="${i}" tabindex="0">
   <span class="badge" style="background:${colorFor(s)}">${s.restricted?'✕':s.score}</span>
@@ -914,6 +1028,12 @@ $('#style').value=store.get('fpv.style','all');
 $('#style').onchange=()=>{store.set('fpv.style',$('#style').value);
  if(!current.H)return;current.spots.forEach(s=>score(s,current.H));render();refine()};
 $('#airBuf').value=store.get('fpv.airBuf','9000');
+let oaipLayer=null;
+function setOaipLayer(){const k=$('#oaipKey').value.trim();
+ if(oaipLayer){layerCtl.removeLayer(oaipLayer);map.removeLayer(oaipLayer);oaipLayer=null}
+ if(k){oaipLayer=L.tileLayer(`https://api.tiles.openaip.net/api/data/openaip/{z}/{x}/{y}.png?apiKey=${encodeURIComponent(k)}`,{maxZoom:19,maxNativeZoom:14,opacity:.8,attribution:'Airspace © openAIP'});layerCtl.addOverlay(oaipLayer,'Airspace chart (openAIP)')}}
+$('#oaipKey').value=store.get('fpv.oaipKey','');setOaipLayer();
+$('#oaipKey').onchange=()=>{store.set('fpv.oaipKey',$('#oaipKey').value.trim());setOaipLayer();if(current.H)status('OpenAIP key saved. Scan again to load official airspace.')};
 $('#airBuf').onchange=()=>{store.set('fpv.airBuf',$('#airBuf').value);
  if(!current.H)return;current.spots.forEach(s=>score(s,current.H));render();refine()};
 $('#retryBtn').onclick=()=>{$('#retryBtn').hidden=true;refine()};

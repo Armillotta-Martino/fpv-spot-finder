@@ -13,6 +13,7 @@ A map app that suggests places to fly FPV: open ground, abandoned buildings, qua
 - Airports and airfields up to 30 km beyond the search area; the keep-out (9 km by default, the Thai rule) is measured from the airport boundary and runways, not just its centre point
 - Places to avoid: royal palaces, prisons, embassies, government buildings, power stations, military areas, helipads, plus warnings near hospitals, schools, police, stadiums, ports, national parks and railways
 - Candidates and hazards come from OpenStreetMap (Overpass API)
+- Official airspace from openAIP (optional): paste your free openaip.net API key in the settings. Prohibited, restricted and danger areas and aerodrome traffic zones that reach down to drone height make a spot no-fly; control zones (CTR) give a warning. It also adds airfields that OpenStreetMap is missing, and an airspace chart layer. The key is saved only in your browser, never in this code. Airspace data © openAIP (CC BY-NC 4.0).
 - Wind, gusts and terrain relief come from Open-Meteo
 - Place search uses Photon
 - Your own spots are saved in your browser, with JSON export and import
