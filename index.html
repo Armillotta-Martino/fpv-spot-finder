@@ -85,6 +85,7 @@ button:disabled{opacity:.55;cursor:wait}
 .leaflet-popup-content{font:14px/1.45 Barlow,sans-serif;margin:12px 14px;min-width:220px}
 .pop h4{margin:0 0 4px;font-size:16px}
 .pop ul{margin:6px 0;padding-left:18px}
+.sunline{font-size:13px;margin:4px 0}.sunline .g{color:#c77d12}
 .pop .row{margin-top:8px}.pop button,.pop .btn{min-height:36px;font-size:14px;padding:4px 10px;text-decoration:none}
 dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);padding:20px;width:min(420px,calc(100vw - 32px))}
 dialog::backdrop{background:#0007}
@@ -846,12 +847,20 @@ function sunTimes(date,lat,lon){
  const sr=at(-.833),gh=at(6),cv=at(-6); // golden hour: sun below 6°; civil dawn/dusk: sun 6° below the horizon
  return sr&&gh&&{sunrise:sr[0],sunset:sr[1],goldAmEnd:gh[0],goldPmStart:gh[1],dawn:cv&&cv[0],dusk:cv&&cv[1]};
 }
+let tzOff=null; // the scanned place's UTC offset in seconds, from the forecast
+// today's sun times, or tomorrow's once the sun has set
+function sunDay(lat,lon,now=new Date()){let t=sunTimes(now,lat,lon),tag='Today';
+ if(t&&now>t.sunset){t=sunTimes(new Date(+now+864e5),lat,lon);tag='Tomorrow'}return{t,tag}}
+// the place's own clock time when the forecast gave its time zone, else this device's
+const hmAt=(d,off)=>off!=null?new Date(+d+off*1000).toISOString().slice(11,16):d.toTimeString().slice(0,5);
+function sunLine(lat,lon){
+ const {t,tag}=sunDay(lat,lon),hm=d=>hmAt(d,tzOff);if(!t)return'';
+ return`<div class="sunline">${tag==='Tomorrow'?'Tomorrow: ':''}Sunrise <b>${hm(t.sunrise)}</b> · golden hour <b class="g">${hm(t.sunrise)}–${hm(t.goldAmEnd)}</b> and <b class="g">${hm(t.goldPmStart)}–${hm(t.sunset)}</b> · sunset <b>${hm(t.sunset)}</b></div>`;
+}
 function sunHTML(lat,lon,off){
- const now=new Date();let t=sunTimes(now,lat,lon),tag='Today';
- if(t&&now>t.sunset){t=sunTimes(new Date(+now+864e5),lat,lon);tag='Tomorrow'}
+ const now=new Date(),{t,tag}=sunDay(lat,lon,now);
  if(!t)return'<div class="status">No sunrise or sunset here today.</div>';
- // show the place's own clock time when the forecast gave its time zone, else this device's
- const hm=d=>off!=null?new Date(+d+off*1000).toISOString().slice(11,16):d.toTimeString().slice(0,5);
+ const hm=d=>hmAt(d,off);
  const mins=d=>{const m=Math.round((d-now)/6e4);return m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')+' min'};
  const gold=(now>=t.sunrise&&now<t.goldAmEnd)||(now>=t.goldPmStart&&now<t.sunset);
  const next=gold?`Golden hour now, ends in ${mins(now<t.goldAmEnd?t.goldAmEnd:t.sunset)}`
@@ -867,10 +876,10 @@ function sunHTML(lat,lon,off){
 
 /* ---------- weather ---------- */
 async function weather(lat,lon){
- const box=$('#wx');
+ const box=$('#wx');tzOff=null;
  try{
   const u=`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&current=wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation,temperature_2m&hourly=wind_gusts_10m,precipitation_probability&forecast_hours=8&wind_speed_unit=kmh&timezone=auto`;
-  const w=await (await fetch(u)).json(),c=w.current;
+  const w=await (await fetch(u)).json(),c=w.current;tzOff=w.utc_offset_seconds??null;
   const g=c.wind_gusts_10m,v=g<25&&c.precipitation<0.2?['Good to fly','var(--good)']:g<40&&c.precipitation<1?['Gusty: careful','var(--ok)']:['Stay grounded','var(--bad)'];
   const hrs=w.hourly.time.map((tm,i)=>({h:tm.slice(11,13),g:w.hourly.wind_gusts_10m[i],p:w.hourly.precipitation_probability[i]}));
   const mx=Math.max(50,...hrs.map(h=>h.g));
@@ -975,7 +984,7 @@ function popup(s){
  const ll=`${s.ll.lat.toFixed(5)},${s.ll.lon.toFixed(5)}`;
  return `<div class="pop"><h4>${esc(s.name||s.label)}</h4><div>${esc(s.label)} · score <b>${s.restricted?'no-fly':s.score}</b> for ${esc(styleNow().name)}</div>
  <ul>${s.why.map(w=>`<li>${esc(w)}</li>`).join('')}${s.flags.map(f=>`<li style="color:${f[0]==='no'?'#d93025':'inherit'}">${esc(f[1])}</li>`).join('')}</ul>
- ${s.desc?`<p>${esc(s.desc)}</p>`:''}${srcNote(s)?`<div class="status">${srcNote(s).slice(3)}${s.wd?` · <a href="https://www.wikidata.org/wiki/${esc(s.wd)}" target="_blank" rel="noopener">Wikidata page</a>`:''}</div>`:''}
+ ${s.desc?`<p>${esc(s.desc)}</p>`:''}${sunLine(s.ll.lat,s.ll.lon)}${srcNote(s)?`<div class="status">${srcNote(s).slice(3)}${s.wd?` · <a href="https://www.wikidata.org/wiki/${esc(s.wd)}" target="_blank" rel="noopener">Wikidata page</a>`:''}</div>`:''}
  <div class="row"><button type="button" data-act="sat" data-ll="${ll}">Satellite</button><button type="button" data-act="save" data-id="${esc(s.id)}">Save</button></div>
  ${links(s.ll.lat,s.ll.lon)}</div>`;
 }
