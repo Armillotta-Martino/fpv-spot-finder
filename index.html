@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FPV Spot Finder</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#ff5a1f">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FPV Spots">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
@@ -55,6 +62,14 @@ button:disabled{opacity:.55;cursor:wait}
 .sun b{display:block;font:700 18px/1.1 "Barlow Condensed",sans-serif;white-space:nowrap}
 .sun small{font-size:12px;color:var(--muted)}
 .sun .gold b{color:#e8a33d}
+.planbox{border-top:1px solid var(--line);padding-top:8px}.planbox h4{margin:0 0 4px;font-size:15px}
+.plan{margin:0 0 6px;padding-left:20px;font-size:14px;display:grid;gap:4px}.plan .g{color:#e8a33d}
+.pdays{display:grid;gap:3px}.pday{display:grid;grid-template-columns:72px 1fr;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.cells{display:flex;gap:2px}.cells i,.legend i{flex:1;height:14px;border-radius:3px;display:inline-block}
+.legend{font-size:12px;color:var(--muted);margin-top:6px}.legend i{width:12px;height:12px;vertical-align:-2px;margin:0 2px 0 6px}
+i.good{background:var(--good)}i.ok{background:var(--ok)}i.bad{background:var(--bad)}i.gold{box-shadow:inset 0 0 0 2px #ffd36a}i.past{opacity:.3}
+.sortby{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);margin-bottom:8px}.sortby select{flex:1;min-height:38px}
+.saved{color:var(--accent)}
 .tabs{display:flex;border-bottom:1px solid var(--line);gap:4px}
 .tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--muted)}
 .tabs button.on{color:var(--ink);border-color:var(--accent)}
@@ -90,6 +105,11 @@ button:disabled{opacity:.55;cursor:wait}
 .calc table{width:100%;border-collapse:collapse;margin:4px 0}.calc td{padding:2px 0;border-bottom:1px solid #eee}
 .calc td+td{text-align:right;white-space:nowrap;padding-left:8px;font-variant-numeric:tabular-nums}
 .calc .up{color:#1e8e3e}.calc .down{color:#d93025}.calc .tot td{font-weight:700;border-bottom:0}.sunline .g{color:#c77d12}
+.acc{display:inline-block;font:600 12px/1.6 Barlow,sans-serif;padding:0 7px;border-radius:99px;vertical-align:2px;white-space:nowrap}
+.acc.open{background:#1f9d5522;color:var(--good)}.acc.maybe{background:none;color:var(--good);box-shadow:inset 0 0 0 1px #1f9d5566}.acc.part{background:#d99a0022;color:light-dark(#8a5a00,#f0c14b)}.acc.closed{background:#d9302522;color:var(--bad)}.acc.unsure{background:#8a96a322;color:var(--muted)}
+#results .item{grid-template-columns:44px minmax(0,1fr) 72px}.thumb{width:72px;height:72px;border-radius:8px;object-fit:cover;background:var(--soft)}
+.snap{position:relative;margin:6px 0;line-height:0}.snap img{width:100%;height:auto;aspect-ratio:252/150;border-radius:8px;background:#ddd;object-fit:cover}
+.snap i{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #0008}
 .pop .row{margin-top:8px}.pop button,.pop .btn{min-height:36px;font-size:14px;padding:4px 10px;text-decoration:none}
 dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);padding:20px;width:min(420px,calc(100vw - 32px))}
 dialog::backdrop{background:#0007}
@@ -152,13 +172,15 @@ dialog h2{margin:0;font:700 24px/1.1 "Barlow Condensed",sans-serif}
   </div>
   <div id="status" class="status" role="status">Search a place or pan the map, then scan.</div>
   <div id="airInfo" class="status" hidden></div>
-  <button type="button" id="retryBtn" hidden>Retry building check</button>
+  <button type="button" id="retryBtn" hidden>Retry the spot checks</button>
   <section id="wx" class="wx" hidden></section>
   <nav class="tabs">
    <button type="button" data-tab="results" class="on">Suggested <span id="nRes"></span></button>
    <button type="button" data-tab="mine">My spots <span id="nMine"></span></button>
   </nav>
-  <div id="tab-results"><ol id="results" class="list"></ol></div>
+  <div id="tab-results">
+   <label class="sortby">Sort by <select id="sortBy"><option value="score">Best score</option><option value="dist">Closest to scan centre</option><option value="me">Closest to me</option><option value="kind">Type of spot</option></select></label>
+   <ol id="results" class="list"></ol></div>
   <div id="tab-mine" hidden>
    <ol id="mineList" class="list"></ol>
    <p class="empty">Right-click the map (long-press on a phone) to add a spot you've flown.</p>
@@ -166,6 +188,10 @@ dialog h2{margin:0;font:700 24px/1.1 "Barlow Condensed",sans-serif}
     <button type="button" id="exportBtn">Export JSON</button>
     <label class="btn">Import JSON<input type="file" id="importFile" accept=".json,application/json" hidden></label>
    </div>
+   <h2 class="sub">Hidden spots <span id="nHidden"></span></h2>
+   <p class="hint">Spots you marked “Not a good spot”. They stay hidden on every scan.</p>
+   <p class="hint" id="hiddenSum"></p>
+   <ul id="hiddenList" class="list"></ul>
    <h2 class="sub">Place lists</h2>
    <p class="hint">Add urbex or bando maps you have, for example a Google My Maps list exported as KML, a GPX file of waypoints, GeoJSON, or a CSV with lat and lon columns. Places show on the map and join the suggestions when you scan.</p>
    <label class="btn">Import KML / GPX / GeoJSON / CSV<input type="file" id="listFile" accept=".kml,.gpx,.geojson,.json,.csv,.txt" hidden></label>
@@ -207,9 +233,9 @@ const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.priv
 const last=store.get('fpv.last',null);
 const map=L.map('map',{preferCanvas:true}).setView(last?[last.lat,last.lon]:[25,10],last?13:2);
 const bases={
- 'Map':L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}),
- 'Satellite':L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'}),
- 'Terrain':L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,attribution:'© OpenTopoMap (CC-BY-SA), © OpenStreetMap contributors'})
+ 'Map':L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,crossOrigin:'',attribution:'© OpenStreetMap contributors'}),
+ 'Satellite':L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,crossOrigin:'',attribution:'Imagery © Esri, Maxar, Earthstar Geographics'}),
+ 'Terrain':L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,crossOrigin:'',attribution:'© OpenTopoMap (CC-BY-SA), © OpenStreetMap contributors'})
 };
 bases.Map.addTo(map);
 const layerCtl=L.control.layers(bases,null,{position:'topright'}).addTo(map);
@@ -396,18 +422,23 @@ async function overpassOnce(url,q,ms){
  }catch(e){throw e.name==='AbortError'?new Error('timed out'):e}
  finally{clearTimeout(to)}
 }
-async function overpass(q,big){
+const wait=ms=>new Promise(ok=>setTimeout(ok,ms));
+async function overpassRun(q,big){
  let lastErr;
- // main server: up to 3 tries, waiting when it says it's busy (rate limit)
- for(let a=0;a<3;a++){
-  try{return await overpassOnce(OVERPASS[0],q,big?190000:80000)}
-  catch(e){lastErr=e;if(!e.busy||a===2)break;await new Promise(ok=>setTimeout(ok,(a+1)*8000))}
+ // slow but thorough: patient retries on the main server, then the mirrors, then one last go on the main server
+ for(let a=0;a<4;a++){
+  try{return await overpassOnce(OVERPASS[0],q,big?190000:120000)}
+  catch(e){lastErr=e;if(!e.busy||a===3)break;await wait(/429/.test(e.message)?(a+1)*15000:(a+1)*8000)} // 429 = too many requests: wait longer
  }
  for(const url of OVERPASS.slice(1)){
-  try{return await overpassOnce(url,q,big?120000:40000)}catch(e){lastErr=e}
+  try{return await overpassOnce(url,q,big?150000:90000)}catch(e){lastErr=e}
  }
- throw lastErr;
+ await wait(30000);
+ try{return await overpassOnce(OVERPASS[0],q,big?190000:120000)}catch(e){throw lastErr||e}
 }
+// one OpenStreetMap request at a time, so the app never trips the server's rate limit itself
+let opQueue=Promise.resolve();
+function overpass(q,big){const run=opQueue.then(()=>overpassRun(q,big));opQueue=run.catch(()=>{});return run}
 
 /* ---------- parse OSM into spots + hazards ---------- */
 function parse(data,minArea){
@@ -545,6 +576,23 @@ function score(s,H){
  if(!pv)for(const q of H.privLines||[])if(nearBB(s.p,q.bb,70)&&lineDist(s.p,q.pts)<70){pv=pvName(q);break}
  s.private=pv&&!urban&&s.src!=='import'?pv:null;
  if(pv){add(urban?-8:-25,'Private land');flags.push(['warn',`${pv}: private, ask first`])}
+ // access verdict: open, fenced, private or unclear (fences and roads are checked for the top spots)
+ const pubLand=['park','beach','reserve'].includes(s.kind)||t.leisure==='common'||t.landuse==='village_green'||/^(public|municipal|national|state|county)$/.test(t.ownership||'');
+ // fences are rarely mapped, so "no fence on the map" is only a hint, never proof that a place is open
+ const usual=['quarry','dam','works','site'].includes(s.kind);
+ let access=pv?'private':null;
+ if(!pv&&s.acc){const a=s.acc;
+  if(a.fence==='full'){access='fenced';add(urban?-4:-12,'Fenced');flags.push(['warn',urban?'Fenced: only go in where it is allowed':'Fenced: you need permission to get in'])}
+  else if(a.gate||a.road==='private'){access='private';add(urban?-4:-10,'Private access');flags.push(['warn',a.gate?'Private gate nearby':'Only private roads lead here'])}
+  else if(pubLand){access='public';add(5,'Public land');why.push('Public land')}
+  else if(a.fence==='part'){access='part';add(-4,'Partly fenced');flags.push(['warn','Partly fenced'])}
+  else if(usual)access='usual';
+  else if(a.road==='public'){access='nofence';add(3,'No fence mapped, road or track reaches it');why.push('No fence on the map and a public road or track reaches it')}
+  else{access='unsure';why.push('No road or track on the map nearby')}
+ }else if(!pv&&pubLand)access='public';
+ else if(!pv&&usual)access='usual';
+ s.access=access;
+ if(!s.private&&!urban&&s.src!=='import'&&(access==='fenced'||access==='private'))s.private=access==='fenced'?'Fenced':'Private access';
  if(s.kind==='farm')flags.push(['warn','Ask the landowner']);
  if(t.leisure==='nature_reserve'||t.boundary==='protected_area')flags.push(['warn','Reserves often ban drones']);
  if(t.leisure==='park')flags.push(['warn','Check park rules']);
@@ -706,6 +754,43 @@ async function addBuildings(list){
  return true;
 }
 
+/* ---------- access: fences, private gates and the roads that reach each top spot ---------- */
+async function addAccess(list){
+ for(const s of list)s._A=clamp(Math.sqrt(s.area||0)/2,60,400);
+ // 10 spots per request: one big request times out on busy servers
+ const els=new Map();
+ for(let i=0;i<list.length;i+=10){
+  const q=`[out:json][timeout:120];(${list.slice(i,i+10).map(s=>{const c=`${s.ll.lat.toFixed(6)},${s.ll.lon.toFixed(6)}`,R=Math.round(s._A+30);
+   return`way["barrier"~"^(fence|wall)$"](around:${R},${c});node["barrier"~"^(gate|lift_gate)$"](around:${R},${c});way["highway"](around:${Math.round(s._A+150)},${c});`}).join('')});out tags geom qt;`;
+  for(const el of (await overpass(q)).elements)els.set(el.type+el.id,el);
+ }
+ const fences=[],roads=[],gates=[];
+ for(const el of els.values()){const t=el.tags||{};
+  if(el.type==='node'){if(/^(private|no)$/.test(t.access||'')||t.locked==='yes')gates.push(pr(el.lat,el.lon));continue}
+  if(!el.geometry)continue;const pts=el.geometry.map(g=>pr(g.lat,g.lon));
+  if(t.barrier)fences.push({...shape(pts),closed:pts.length>3&&d2(pts[0],pts[pts.length-1])<1});
+  else if(t.highway&&!/^(motorway|motorway_link|trunk|trunk_link|construction|proposed|steps|platform|corridor|elevator)$/.test(t.highway))
+   roads.push({...shape(pts),priv:/^(private|no)$/.test(t.access||'')&&!/^(yes|permissive|designated)$/.test(t.foot||'')});
+ }
+ // fences as points every 8 m, so "how much fence is near here" is a quick lookup
+ const fp=[];for(const f of fences)for(let i=1;i<f.pts.length;i++){const a=f.pts[i-1],b=f.pts[i],n=Math.max(1,Math.ceil(d2(a,b)/8));for(let k=0;k<=n;k++)fp.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n])}
+ const FG=grid(fp,100);
+ for(const s of list){const R=s._A;
+  const encl=fences.some(f=>f.closed&&nearBB(s.p,f.bb,0)&&inPoly(s.p,f.pts)&&polyArea(f.pts)<4e6);
+  let cover;
+  if(s.poly){ // share of the area's edge with a fence or wall within 20 m
+   const per=[];for(let i=1;i<s.poly.length;i++){const a=s.poly[i-1],b=s.poly[i],n=Math.max(1,Math.ceil(d2(a,b)/15));for(let k=0;k<n;k++)per.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n])}
+   cover=per.length?per.filter(p=>nearPts(FG,p,20).length).length/per.length:0;
+  }else cover=Math.min(1,nearPts(FG,s.p,R).length*8/(2*Math.PI*R)); // metres of fence nearby against the edge of the spot
+  let pub=Infinity,prv=Infinity;
+  for(const r of roads){if(!nearBB(s.p,r.bb,R+100))continue;
+   const d=s.poly&&r.pts.some(q=>nearBB(q,s.bb,0)&&inPoly(q,s.poly))?0:Math.max(0,lineDist(s.p,r.pts)-R);
+   if(r.priv)prv=Math.min(prv,d);else pub=Math.min(pub,d)}
+  s.acc={fence:encl||cover>=.5?'full':cover>=.2?'part':'none',road:pub<=100?'public':prv<=100?'private':'none',gate:gates.some(g=>d2(g,s.p)<=R+30)};
+ }
+ return true;
+}
+
 /* ---------- Wikidata: abandoned places, ruins, ghost towns, unfinished buildings ---------- */
 const WD_KIND={Q109607:['ruins','Ruins'],Q74047:['bando','Ghost town'],Q350895:['bando','Abandoned village'],
  Q106765618:['bando','Abandoned building'],Q1570262:['bando','Unfinished building'],abandoned:['bando','Abandoned place']};
@@ -825,18 +910,24 @@ function mergeExtra(spots,extra,src,r){
 
 /* check terrain + buildings for the current top spots that haven't been checked yet */
 async function refine(){
- const cur=current,{spots,H}=cur;if(!H)return;
- const todo=spots.filter(s=>!s.restricted&&!skipped(s)).sort((a,b)=>b.score-a.score).slice(0,H.coarse?60:40).filter(s=>!s.checked);
- if(!todo.length)return;
- todo.forEach(s=>s.checked=true);
- status(`${spots.length} candidate spots. Checking terrain and buildings for the top ${todo.length}…`);
- const [rel,bld]=await Promise.allSettled([addRelief(todo),addBuildings(todo)]);
- if(current!==cur)return; // a new scan started meanwhile
- if(bld.status==='rejected')todo.forEach(s=>s.checked=false); // allow a retry
- $('#retryBtn').hidden=bld.status!=='rejected';
- spots.forEach(s=>score(s,H));render();
- const miss=[rel.status==='rejected'&&'terrain',bld.status==='rejected'&&'buildings',bld.value===false&&'buildings (not mapped here)'].filter(Boolean);
- status(`${spots.length} candidate spots, ${spots.filter(s=>s.restricted).length} inside no-fly rings, ${spots.filter(skipped).length} skipped (lakes or private land). Top spots checked for terrain and buildings${miss.length?'; unavailable: '+miss.join(', '):''}.`);
+ const cur=current,{spots,H}=cur;if(!H||H.restored)return;
+ let miss=[];
+ // spots dropped by the checks make room for new ones at the top, so keep going until the top list is all checked
+ for(let round=0;round<4;round++){
+  const todo=spots.filter(s=>!s.restricted&&!skipped(s)).sort((a,b)=>b.score-a.score).slice(0,H.coarse?60:40).filter(s=>!s.checked);
+  if(!todo.length)break;
+  todo.forEach(s=>s.checked=true);
+  status(`${spots.length} candidate spots. Checking terrain, buildings, fences and access roads for ${todo.length} top spots${round?' (round '+(round+1)+')':''}… slow but thorough.`);
+  const [rel,bld,acc]=await Promise.allSettled([addRelief(todo),addBuildings(todo),addAccess(todo)]);
+  if(current!==cur)return; // a new scan started meanwhile
+  const failed=bld.status==='rejected'||acc.status==='rejected';
+  if(failed)todo.forEach(s=>s.checked=false); // allow a retry
+  $('#retryBtn').hidden=!failed;
+  spots.forEach(s=>score(s,H));linkSaved();render();saveLast();
+  miss=[rel.status==='rejected'&&'terrain',bld.status==='rejected'&&'buildings',bld.value===false&&'buildings (not mapped here)',acc.status==='rejected'&&'fences and access roads'].filter(Boolean);
+  if(failed)break;
+ }
+ status(`${spots.length} candidate spots, ${spots.filter(s=>s.restricted).length} inside no-fly rings, ${spots.filter(skipped).length} skipped (lakes, private or fenced). Top spots checked for terrain, buildings, fences and access${miss.length?'; could not load: '+miss.join(', ')+' (press Retry)':''}.${H.missing&&H.missing.length?` Not loaded after 3 tries: ${H.missing.join(', ')}. Scan again to include them.`:''}`);
 }
 
 /* ---------- sun: sunrise, sunset, golden hour (standard solar position formulas) ---------- */
@@ -880,25 +971,58 @@ function sunHTML(lat,lon,off){
 }
 
 /* ---------- weather ---------- */
+// rate one forecast hour for flying: good, gusty (careful) or bad
+const rateHour=h=>h.g<25&&h.p<30&&h.r<.2?'good':h.g<35&&h.p<50&&h.r<.5?'ok':'bad';
+function dayName(t,off,now){const k=d=>Math.floor((+d+off*1000)/864e5),dd=k(t)-k(now);
+ return dd===0?'Today':dd===1?'Tomorrow':new Date(+t+off*1000).toLocaleDateString(undefined,{weekday:'long',timeZone:'UTC'})}
+// the next 3 days: best calm, dry daylight windows, golden hour preferred
+function planHTML(w,lat,lon){
+ const off=w.utc_offset_seconds||0,H=w.hourly,now=Date.now(),hm=d=>hmAt(new Date(d),off);
+ const hrs=H.time.map((tm,i)=>({t:Date.parse(tm+'Z')-off*1000,day:tm.slice(0,10),g:H.wind_gusts_10m[i]??99,v:H.wind_speed_10m[i]??0,p:H.precipitation_probability[i]??0,r:H.precipitation[i]??0}));
+ const sun={};for(const d of new Set(hrs.map(h=>h.day)))sun[d]=sunTimes(new Date(Date.parse(d+'T12:00Z')-off*1000),lat,lon);
+ for(const h of hrs){const st=sun[h.day],a=h.t,b=h.t+36e5;h.rate=rateHour(h);
+  h.from=st?Math.max(a,+st.sunrise):a;h.to=st?Math.min(b,+st.sunset):b;h.light=!!st&&h.to>h.from;
+  h.gold=!!st&&((a<+st.goldAmEnd&&b>+st.sunrise)||(a<+st.sunset&&b>+st.goldPmStart));h.past=b<=now}
+ // windows of back-to-back flyable daylight hours
+ const pick=ok=>{const out=[];let cur=null;
+  for(const h of hrs){const fly=h.light&&!h.past&&ok(h);
+   if(fly&&cur&&cur.day===h.day&&cur.end===h.t)cur.hrs.push(h),cur.end=h.t+36e5;else if(fly)out.push(cur={day:h.day,hrs:[h],end:h.t+36e5});}
+  return out.map(c=>{const a=Math.max(c.hrs[0].from,now),b=c.hrs[c.hrs.length-1].to,gold=c.hrs.filter(h=>h.gold).length;
+   return{a,b,gold,gmin:Math.min(...c.hrs.map(h=>h.g)),gmax:Math.max(...c.hrs.map(h=>h.g)),p:Math.max(...c.hrs.map(h=>h.p)),
+    val:(b-a)/6e4+gold*45-c.hrs.reduce((s,h)=>s+h.g,0)/c.hrs.length*2}}).filter(c=>c.b-c.a>=30*6e4).sort((x,y)=>y.val-x.val).slice(0,3)};
+ let wins=pick(h=>h.rate==='good'),gusty=false;
+ if(!wins.length){wins=pick(h=>h.rate!=='bad');gusty=true}
+ const list=wins.length?`<ol class="plan">${wins.map((c,i)=>`<li><b>${dayName(c.a,off,now)} ${hm(c.a)}–${hm(c.b)}</b>${i?'':' <span class="acc open">Best</span>'}<br>
+   gusts ${Math.round(c.gmin)===Math.round(c.gmax)?Math.round(c.gmax):Math.round(c.gmin)+"–"+Math.round(c.gmax)} km/h · ${c.p<10?'dry':c.p+'% rain chance'}${c.gold?' · <span class="g">golden hour</span>':''}${gusty?' · gusty, careful':''}</li>`).join('')}</ol>`
+  :'<p class="status">No calm, dry daylight window in the next 3 days.</p>';
+ const days=[...new Set(hrs.map(h=>h.day))].map(d=>{const hs=hrs.filter(h=>h.day===d&&h.light);if(!hs.length)return'';
+  return`<div class="pday"><span>${dayName(hs[0].t+36e5/2,off,now)}</span><div class="cells">${hs.map(h=>`<i class="${h.rate}${h.gold?' gold':''}${h.past?' past':''}" title="${hm(h.t)} · gusts ${Math.round(h.g)} km/h · ${h.p}% rain"></i>`).join('')}</div></div>`}).join('');
+ return`<div class="planbox"><h4>Best times to fly, next 3 days</h4>${list}<div class="pdays">${days}</div>
+  <div class="legend"><i class="good"></i>calm <i class="ok"></i>gusty <i class="bad"></i>too windy or rain <i class="good gold"></i>golden hour · daylight hours only</div></div>`;
+}
 async function weather(lat,lon){
  const box=$('#wx');tzOff=null;
  try{
-  const u=`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&current=wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation,temperature_2m&hourly=wind_gusts_10m,precipitation_probability&forecast_hours=8&wind_speed_unit=kmh&timezone=auto`;
+  const u=`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&current=wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation,temperature_2m&hourly=wind_speed_10m,wind_gusts_10m,precipitation_probability,precipitation&forecast_days=3&wind_speed_unit=kmh&timezone=auto`;
   const w=await (await fetch(u)).json(),c=w.current;tzOff=w.utc_offset_seconds??null;
   const g=c.wind_gusts_10m,v=g<25&&c.precipitation<0.2?['Good to fly','var(--good)']:g<40&&c.precipitation<1?['Gusty: careful','var(--ok)']:['Stay grounded','var(--bad)'];
-  const hrs=w.hourly.time.map((tm,i)=>({h:tm.slice(11,13),g:w.hourly.wind_gusts_10m[i],p:w.hourly.precipitation_probability[i]}));
+  const off=w.utc_offset_seconds||0,now=Date.now();
+  const all=w.hourly.time.map((tm,i)=>({t:Date.parse(tm+'Z')-off*1000,h:tm.slice(11,13),g:w.hourly.wind_gusts_10m[i],p:w.hourly.precipitation_probability[i]??0}));
+  const i0=Math.max(0,all.findIndex(h=>h.t+36e5>now)),hrs=all.slice(i0,i0+8);
   const mx=Math.max(50,...hrs.map(h=>h.g));
   box.innerHTML=`<div class="wx-top"><span class="wx-big">${Math.round(c.wind_speed_10m)} <small>km/h wind</small></span><span class="wx-big">${Math.round(g)} <small>gusts</small></span>
    <span title="Wind from ${Math.round(c.wind_direction_10m)}°" style="display:inline-block;transform:rotate(${c.wind_direction_10m+180}deg);font-size:20px">↑</span>
    <span class="verdict" style="background:${v[1]}">${v[0]}</span></div>
    <div class="hours" aria-label="Gusts, next 8 hours">${hrs.map(h=>`<div title="${h.g} km/h gusts, ${h.p}% rain"><i style="height:${Math.round(h.g/mx*40)+2}px;background:${h.g<25?'var(--good)':h.g<40?'var(--ok)':'var(--bad)'}"></i>${h.h}h</div>`).join('')}</div>
-   <div class="status">${Math.round(c.temperature_2m)}°C · gusts for the next 8 hours · Open-Meteo</div>${sunHTML(lat,lon,w.utc_offset_seconds)}`;
+   <div class="status">${Math.round(c.temperature_2m)}°C · gusts for the next 8 hours · Open-Meteo</div>${sunHTML(lat,lon,w.utc_offset_seconds)}${planHTML(w,lat,lon)}`;
   box.hidden=false;
- }catch{box.innerHTML=sunHTML(lat,lon,null);box.hidden=false}
+ }catch(e){console.warn(e);box.innerHTML=sunHTML(lat,lon,null);box.hidden=false}
 }
 
 /* ---------- scan ---------- */
 let current={spots:[],H:null};
+async function retry(fn,stop=()=>false,tries=3){let err;
+ for(let i=0;i<tries;i++){try{return await fn()}catch(e){err=e;if(stop(e))break;await new Promise(r=>setTimeout(r,3000*(i+1)))}}throw err}
 async function scan(lat,lon){
  const r=+$('#radius').value,minArea=+$('#minArea').value,btn=$('#scanBtn');
  store.set('fpv.last',{lat,lon});setProj(lat,lon);btn.disabled=true;$('#retryBtn').hidden=true;$('#airInfo').hidden=true;
@@ -907,9 +1031,10 @@ async function scan(lat,lon){
  map.fitBounds(scanCircle.getBounds(),{padding:[10,10]});
  weather(lat,lon);
  const big=r>10000,t0=Date.now(),tick=setInterval(()=>status(`Searching OpenStreetMap${$('#useWd').checked?' and Wikidata':''}… ${Math.round((Date.now()-t0)/1000)} s (${big?'large areas can take 2–3 minutes':'public servers can take up to a minute'})`),500);
- const wdP=$('#useWd').checked?wikidata(lat,lon,r).catch(()=>null):Promise.resolve([]);
- const lcP=$('#useLc').checked?landcover(lat,lon,r).catch(()=>null):Promise.resolve(null);
- const oaP=openaip(lat,lon,r,$('#oaipKey').value.trim()).catch(e=>({err:e.message}));
+ // every source is tried up to 3 times: slower, but a busy server does not silently drop results
+ const wdP=$('#useWd').checked?retry(()=>wikidata(lat,lon,r)).catch(()=>null):Promise.resolve([]);
+ const lcP=$('#useLc').checked?retry(()=>landcover(lat,lon,r)).catch(()=>null):Promise.resolve(null);
+ const oaP=retry(()=>openaip(lat,lon,r,$('#oaipKey').value.trim()),e=>/key/.test(e.message)).catch(e=>({err:e.message}));
  try{
   const data=await overpass(buildQuery(lat,lon,r),big);clearInterval(tick);
   const parsed=parse(data,minArea),H=parsed.H,spots=parsed.spots.filter(s=>Math.hypot(...s.p)<=r);
@@ -918,12 +1043,12 @@ async function scan(lat,lon){
   const wd=await wdP;
   if(wd)mergeExtra(spots,wd,'wikidata',r);
   for(const l of lists)mergeExtra(spots,l.places.map(x=>({...x,kind:'bando',label:'From “'+l.name+'”',list:l.name})),'import',r);
-  if(!wd)status('Wikidata did not answer; showing OpenStreetMap results.');
+  H.missing=[];if(!wd)H.missing.push('Wikidata places');
   const lc=await lcP;
   if(lc){lcSpots(lc,spots,minArea,r);for(const s of spots)s.lc=lcStats(lc,s)}
-  else if($('#useLc').checked)status('Satellite land cover did not load; showing map data only.');
+  else if($('#useLc').checked)H.missing.push('satellite land cover');
   spots.forEach(s=>score(s,H));
-  current={spots,H};render();
+  current={spots,H,r};linkSaved();render();saveLast();
   btn.disabled=false;
   await refine();
  }catch(e){clearInterval(tick);status('Could not reach OpenStreetMap ('+e.message+'). Try again in a minute or use a smaller radius.',true)}
@@ -931,13 +1056,57 @@ async function scan(lat,lon){
 }
 const status=(m,err)=>{const s=$('#status');s.textContent=m;s.classList.toggle('err',!!err)};
 
+/* ---------- last scan kept on the device; saved spots linked to new scans ---------- */
+function saveLast(){const c=current;if(!c.H||c.H.restored)return;
+ try{const top=new Set([...c.spots].sort((a,b)=>b.score-a.score).slice(0,80));
+  const keep=c.spots.filter(s=>!s.restricted).map(s=>({id:s.id,src:s.src,label:s.label,kind:s.kind,name:s.name,ll:{lat:+s.ll.lat.toFixed(6),lon:+s.ll.lon.toFixed(6)},
+   area:s.area,relief:s.relief,score:s.score,why:s.why,flags:s.flags,calc:s.calc,access:s.access,private:s.private,desc:s.desc,wd:s.wd,list:s.list,also:s.also,isPoint:s.isPoint,saved:s.saved,
+   rings:top.has(s)?s.rings.map(g=>g.map(p=>({lat:+p.lat.toFixed(5),lon:+p.lon.toFixed(5)}))):[]}));
+  localStorage.setItem('fpv.lastScan',JSON.stringify({lat:P0.lat,lon:P0.lon,r:c.r,date:Date.now(),style:$('#style').value,spots:keep}))}catch{}}
+function restoreLast(){const L0=store.get('fpv.lastScan',null);if(!L0||!Array.isArray(L0.spots))return false;
+ setProj(L0.lat,L0.lon);
+ for(const s of L0.spots){s.p=pr(s.ll.lat,s.ll.lon);s.rings=s.rings||[];s.flags=s.flags||[];s.why=s.why||[]}
+ current={spots:L0.spots,r:L0.r,H:{restored:true,date:L0.date,style:L0.style,air:[],sens:[],zones:[],priv:[],privLines:[],privPts:[],parks:[],power:[],mil:[]}};
+ scanCircle=L.circle([L0.lat,L0.lon],{radius:L0.r,color:'#ff5a1f',weight:1.5,dashArray:'6 6',fill:false,interactive:false}).addTo(map);
+ render();weather(L0.lat,L0.lon);
+ status(`Showing your last scan from ${new Date(L0.date).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})}. Press “Scan map centre” to refresh it.`);
+ return true}
+// what a saved spot remembers from the latest scan that found it
+const snapOf=s=>({label:s.label,kind:s.kind,score:s.score,calc:s.calc,access:s.access,flags:s.flags,why:s.why,area:s.area,restricted:s.restricted,style:styleNow().name,date:new Date().toISOString().slice(0,10)});
+function linkSaved(){const c=current;if(!c.H||c.H.restored)return;let n=0;
+ for(const s of c.spots)s.saved=null;
+ for(const m of mine){let best=null,bd=Infinity;
+  for(const s of c.spots){const d=mDist(m,s.ll),reach=Math.max(60,Math.min(300,Math.sqrt(s.area||0)/2));if(d<reach&&d<bd){bd=d;best=s}}
+  if(best){best.saved=m.id;if(best.checked||!m.snap){m.snap=snapOf(best);n++}}}
+ if(n){store.set('fpv.mine',mine);renderMine()}}
+
 /* ---------- render ---------- */
+// open / fenced / private badge
+const ACC={public:['Public land','open','A park, beach, common or land marked as public'],
+ nofence:['No fence mapped','maybe','No fence, private gate or private road on the map, and a public road or track reaches it. Fences are often not mapped: check the satellite photo'],
+ usual:['Usually private','part','Quarries, dams, works and building sites are usually owned and often guarded: ask first'],
+ part:['Partly fenced','part','A fence or wall is mapped along part of it'],
+ fenced:['Fenced','closed','A fence or wall is mapped around it'],
+ private:['Private','closed','Private land, a private gate, or only private roads lead here'],
+ unsure:['Access unclear','unsure','No road or track on the map reaches it']};
+const accBadge=s=>s.access&&ACC[s.access]?`<span class="acc ${ACC[s.access][1]}" title="${ACC[s.access][2]}">${ACC[s.access][0]}</span>`:'';
+// satellite snapshot of a spot (Esri World Imagery)
+const satImg=(lat,lon,half,w,h)=>{const dy=half/110540,dx=half*(w/h)/(111320*Math.cos(lat*Math.PI/180));
+ return`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=${(lon-dx).toFixed(6)},${(lat-dy).toFixed(6)},${(lon+dx).toFixed(6)},${(lat+dy).toFixed(6)}&bboxSR=4326&imageSR=3857&size=${w},${h}&format=jpg&f=image`};
+const spotHalf=s=>clamp(Math.sqrt(s.area||0)*.7,120,700);
+// spots you marked "not a good spot": hidden on every scan from now on
+let hiddenSpots=store.get('fpv.hidden',[]);
+const mDist=(a,b)=>Math.hypot((a.lat-b.lat)*110540,(a.lon-b.lon)*111320*Math.cos(a.lat*Math.PI/180));
+const isHidden=s=>hiddenSpots.some(h=>mDist(h,s.ll)<h.r);
 // spots the user chose to leave out
-const skipped=s=>($('#skipWater').checked&&s.kind==='water')||($('#skipPriv').checked&&!!s.private);
+const skipped=s=>($('#skipWater').checked&&s.kind==='water')||($('#skipPriv').checked&&!!s.private)||isHidden(s);
 function render(){
  const {spots,H}=current;if(!H)return;
  const hide=$('#hideRestricted').checked;
  const list=spots.filter(s=>!(hide&&s.restricted)&&!skipped(s)).sort((a,b)=>b.score-a.score);
+ const sortBy=$('#sortBy').value,from=sortBy==='me'&&myPos?myPos:null;
+ const away=s=>from?mDist(from,s.ll):d2(s.p,[0,0]);
+ const view=sortBy==='score'?list:[...list].sort(sortBy==='kind'?(a,b)=>a.label.localeCompare(b.label)||b.score-a.score:(a,b)=>away(a)-away(b));
  spotLayer.clearLayers();areaLayer.clearLayers();hazLayer.clearLayers();
  list.forEach((s,i)=>{
   const top=i<60,sz=top?30:16,col=hexFor(s);
@@ -946,7 +1115,7 @@ function render(){
    .bindPopup(()=>popup(s),{maxWidth:280}).addTo(spotLayer);
   if(top)s.rings.forEach(g=>L.polyline(g.map(p=>[p.lat,p.lon]),{color:col,weight:2,opacity:.8,interactive:false}).addTo(areaLayer));
  });
- if($('#showHaz').checked){
+ if($('#showHaz').checked&&!H.restored){
   const inv=p=>[p[1]/P0.ky+P0.lat,p[0]/P0.kx+P0.lon];
   (H.zones||[]).forEach(z=>{const col=z.level==='no'?'#d93025':'#d99a00',tip=`${esc(z.label)}: ${esc(z.name)} (${esc(z.lim)}) · openAIP`;
    z.rings.forEach(g=>L.polygon(g.pts.map(inv),{stroke:false,fillColor:col,fillOpacity:.1}).bindTooltip(tip,{sticky:true}).addTo(hazLayer));
@@ -970,6 +1139,8 @@ function render(){
   H.mil.forEach(m=>L.polygon(m.pts.map(inv),{color:'#d93025',weight:1,fillOpacity:.12}).bindTooltip(esc(m.name)).addTo(hazLayer));
  }
  // nearest airport to the scan centre, even when it is outside the search circle
+ $('#airInfo').hidden=!!H.restored;
+ if(!H.restored){
  const apts=H.air.filter(a=>a.cls!=='heli').map(a=>({a,d:airDist(a,[0,0])})).sort((x,y)=>x.d-y.d);
  $('#airInfo').hidden=false;
  $('#airInfo').textContent=apts.length?`Nearest airfield: ${apts[0].a.name}, ${fmtDist(apts[0].d)} from the scan centre (keep-out ${fmtDist(airR(apts[0].a))}).`
@@ -977,32 +1148,37 @@ function render(){
  const oa=H.oaip;
  $('#airInfo').textContent+=!oa?' Add an OpenAIP key in the settings for official airspace.'
   :oa.err?` OpenAIP: ${oa.err}.`:` OpenAIP: ${oa.zones.length?oa.zones.length+(oa.zones.length>1?' airspace zones reach':' airspace zone reaches')+' down to drone height here.':'no airspace zones down to drone height here.'}`;
+ }
  $('#nRes').textContent=list.length?`(${list.length})`:'';
- $('#results').innerHTML=list.length?list.slice(0,60).map((s,i)=>`<li class="item" data-i="${i}" tabindex="0">
+ $('#results').innerHTML=view.length?view.slice(0,60).map((s,i)=>`<li class="item" data-i="${i}" tabindex="0">
   <span class="badge" style="background:${colorFor(s)}">${s.restricted?'✕':s.score}</span>
-  <div><h3>${esc(s.name||s.label)}</h3><p>${s.name?esc(s.label)+' · ':''}${fmtDist(d2(s.p,[0,0]))} away${s.area?' · '+fmtArea(s.area):''}${s.relief>=10?' · '+Math.round(s.relief)+' m relief':''}${srcNote(s)}</p>
-  ${s.flags.length?`<div class="chips">${s.flags.map(f=>`<span class="chip ${f[0]}">${esc(f[1])}</span>`).join('')}</div>`:''}${links(s.ll.lat,s.ll.lon)}</div></li>`).join('')
+  <div><h3>${s.saved?'<span class="saved" title="In My spots">★</span> ':''}${esc(s.name||s.label)} ${accBadge(s)}</h3><p>${s.name?esc(s.label)+' · ':''}${fmtDist(away(s))} ${from?'from you':'away'}${s.area?' · '+fmtArea(s.area):''}${s.relief>=10?' · '+Math.round(s.relief)+' m relief':''}${srcNote(s)}</p>
+  ${s.flags.length?`<div class="chips">${s.flags.map(f=>`<span class="chip ${f[0]}">${esc(f[1])}</span>`).join('')}</div>`:''}${links(s.ll.lat,s.ll.lon)}</div>
+  <img class="thumb" src="${satImg(s.ll.lat,s.ll.lon,spotHalf(s),144,144)}" width="72" height="72" alt="" loading="lazy" crossorigin="anonymous"></li>`).join('')
   :'<li class="empty">No spots match. Try a bigger radius or a smaller minimum area.</li>';
- current.list=list;
+ current.list=view;
 }
 // the score worked out step by step
-function calcHTML(s){
+function calcHTML(s,styleName=styleNow().name){
  const c=s.calc;if(!c)return'';
  const r1=v=>Math.round(v*10)/10,sg=v=>(v>0?'+':'−')+Math.abs(r1(v));
  const rows=c.parts.map(([l,v],i)=>`<tr><td>${esc(l)}</td><td class="${i?v>0?'up':'down':''}">${i?sg(v):r1(v)}</td></tr>`).join('');
  return`<details class="calc"><summary>How the score is worked out</summary>
   <table>${rows}<tr class="tot"><td>Points</td><td>${r1(c.total)}</td></tr></table>
   <div>Score = ${r1(c.total)} ÷ ${r1(c.max)} × 100 = <b>${s.score}</b>${c.total<0||c.total>c.max?' (kept between 0 and 100)':''}.
-  ${r1(c.max)} is 85% of the most a spot can get in ${esc(styleNow().name)} style, so a great spot reaches 100.</div>
+  ${r1(c.max)} is 85% of the most a spot can get in ${esc(styleName)} style, so a great spot reaches 100.</div>
   ${s.restricted?'<div class="down">This spot is marked no-fly, so the score does not count.</div>':''}</details>`;
 }
 function popup(s){
  const ll=`${s.ll.lat.toFixed(5)},${s.ll.lon.toFixed(5)}`;
- return `<div class="pop"><h4>${esc(s.name||s.label)}</h4><div>${esc(s.label)} · score <b>${s.restricted?'no-fly':s.score}</b> for ${esc(styleNow().name)}</div>
+ return `<div class="pop"><h4>${esc(s.name||s.label)} ${accBadge(s)}</h4>
+ <div class="snap"><img src="${satImg(s.ll.lat,s.ll.lon,spotHalf(s),504,300)}" width="252" height="150" alt="Satellite view around this spot" crossorigin="anonymous"><i></i></div>
+ <div>${esc(s.label)} · score <b>${s.restricted?'no-fly':s.score}</b> for ${esc(styleNow().name)}</div>
  <ul>${s.why.map(w=>`<li>${esc(w)}</li>`).join('')}${s.flags.map(f=>`<li style="color:${f[0]==='no'?'#d93025':'inherit'}">${esc(f[1])}</li>`).join('')}</ul>
  ${s.desc?`<p>${esc(s.desc)}</p>`:''}${sunLine(s.ll.lat,s.ll.lon)}${srcNote(s)?`<div class="status">${srcNote(s).slice(3)}${s.wd?` · <a href="https://www.wikidata.org/wiki/${esc(s.wd)}" target="_blank" rel="noopener">Wikidata page</a>`:''}</div>`:''}
 ${calcHTML(s)}
  <div class="row"><button type="button" data-act="sat" data-ll="${ll}">Satellite</button><button type="button" data-act="save" data-id="${esc(s.id)}">Save</button></div>
+ <div class="row"><button type="button" data-act="share" data-ll="${ll}" data-name="${esc(s.name||s.label)}">Share</button><button type="button" data-act="hide" data-id="${esc(s.id)}">Not a good spot</button></div>
  ${links(s.ll.lat,s.ll.lon)}</div>`;
 }
 const srcNote=s=>s.src==='landcover'?' · found on satellite land cover, not on the map':s.src==='wikidata'?' · from Wikidata':s.src==='import'?' · from your list “'+esc(s.list)+'”':s.also==='wikidata'?' · also on Wikidata':s.also==='import'?' · also in your list':'';
@@ -1013,12 +1189,20 @@ let mine=store.get('fpv.mine',[]),editing=null,rating=0;
 function renderMine(){
  store.set('fpv.mine',mine);mineLayer.clearLayers();
  mine.forEach(m=>L.marker([m.lat,m.lon],{icon:L.divIcon({className:'',html:'<div class="star">★</div>',iconSize:[22,22]}),zIndexOffset:2000})
-  .bindPopup(`<div class="pop"><h4>${esc(m.name)}</h4><div>${'★'.repeat(m.rating)}${'☆'.repeat(5-m.rating)}</div><p>${esc(m.notes)}</p>
-   <div class="row"><button type="button" data-act="edit" data-id="${esc(m.id)}">Edit</button></div>${links(m.lat,m.lon)}</div>`).addTo(mineLayer));
+  .bindPopup(()=>minePopup(m),{maxWidth:280}).addTo(mineLayer));
  $('#nMine').textContent=mine.length?`(${mine.length})`:'';
  $('#mineList').innerHTML=mine.map(m=>`<li class="item" data-mid="${esc(m.id)}" tabindex="0"><span class="badge" style="background:var(--accent)">${m.rating||'★'}</span>
   <div><h3>${esc(m.name)}</h3><p>${esc(m.notes||'No notes')}</p>${links(m.lat,m.lon)}</div></li>`).join('');
 }
+function minePopup(m){const sn=m.snap,ll=`${m.lat.toFixed(5)},${m.lon.toFixed(5)}`;
+ return`<div class="pop"><h4>${esc(m.name)} ${sn?accBadge(sn):''}</h4>
+ <div class="snap"><img src="${satImg(m.lat,m.lon,sn?spotHalf(sn):150,504,300)}" width="252" height="150" alt="Satellite view around this spot" crossorigin="anonymous"><i></i></div>
+ <div>${'★'.repeat(m.rating||0)}${'☆'.repeat(5-(m.rating||0))}</div>${m.notes?`<p>${esc(m.notes)}</p>`:''}
+ ${sn?`<div>${esc(sn.label)} · score <b>${sn.restricted?'no-fly':sn.score}</b> for ${esc(sn.style)} <span class="status">(checked ${esc(sn.date)})</span></div>
+ ${(sn.flags||[]).length?`<ul>${sn.flags.map(f=>`<li style="color:${f[0]==='no'?'#d93025':'inherit'}">${esc(f[1])}</li>`).join('')}</ul>`:''}${calcHTML(sn,sn.style)}`
+ :'<div class="status">Scan this area to check it and score it.</div>'}
+ ${sunLine(m.lat,m.lon)}
+ <div class="row"><button type="button" data-act="edit" data-id="${esc(m.id)}">Edit</button><button type="button" data-act="share" data-ll="${ll}" data-name="${esc(m.name)}">Share</button></div>${links(m.lat,m.lon)}</div>`}
 function openDlg(o){
  editing=o;rating=o.rating||0;$('#dlgTitle').textContent=o.id?'Edit spot':'Save spot';
  $('#fName').value=o.name||'';$('#fNotes').value=o.notes||'';$('#fCoords').textContent=`${o.lat.toFixed(5)}, ${o.lon.toFixed(5)}`;
@@ -1039,10 +1223,17 @@ $('#exportBtn').onclick=()=>{const a=document.createElement('a');a.href=URL.crea
 $('#importFile').onchange=async e=>{
  try{const arr=JSON.parse(await e.target.files[0].text());if(!Array.isArray(arr))throw 0;
   const ids=new Set(mine.map(m=>m.id));
-  for(const m of arr)if(m&&typeof m.lat==='number'&&typeof m.lon==='number'&&!ids.has(m.id))mine.push({id:String(m.id||'s'+Math.random().toString(36).slice(2)),name:String(m.name||'Spot'),notes:String(m.notes||''),rating:clamp(+m.rating||0,0,5),lat:m.lat,lon:m.lon,added:String(m.added||'')});
+  for(const m of arr)if(m&&typeof m.lat==='number'&&typeof m.lon==='number'&&!ids.has(m.id))mine.push({id:String(m.id||'s'+Math.random().toString(36).slice(2)),name:String(m.name||'Spot'),notes:String(m.notes||''),rating:clamp(+m.rating||0,0,5),lat:m.lat,lon:m.lon,added:String(m.added||''),...(m.snap&&typeof m.snap==='object'?{snap:m.snap}:{})});
   renderMine();status(`Imported spots. You now have ${mine.length}.`)}catch{status('That file is not a spot export.',true)}
  e.target.value='';
 };
+
+function renderHidden(){
+ $('#nHidden').textContent=hiddenSpots.length?`(${hiddenSpots.length})`:'';
+ const by={};hiddenSpots.forEach(h=>by[h.label]=(by[h.label]||0)+1);
+ $('#hiddenSum').textContent=hiddenSpots.length?'You hid: '+Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`${n}× ${k}`).join(', ')+'.':'None yet.';
+ $('#hiddenList').innerHTML=hiddenSpots.map((h,i)=>`<li class="lrow"><span><b>${esc(h.name)}</b> · ${esc(h.date||'')}</span><button type="button" data-act="unhide" data-i="${i}">Show again</button></li>`).join('');
+}
 
 /* ---------- imported place lists (urbex / bando maps) ---------- */
 let lists=store.get('fpv.lists',[]);
@@ -1107,11 +1298,38 @@ $('#listFile').onchange=async e=>{
  }catch(err){status('Could not import: '+err.message,true)}
 };
 
+/* ---------- share a spot as a link ---------- */
+async function shareSpot(lat,lon,name){
+ const url=`${location.origin}${location.pathname}#spot=${(+lat).toFixed(6)},${(+lon).toFixed(6)}${name?'&n='+encodeURIComponent(name):''}`;
+ if(navigator.share){try{await navigator.share({title:name||'FPV spot',text:`${name||'FPV spot'} (FPV Spot Finder)`,url});return}catch(e){if(e.name==='AbortError')return}}
+ try{await navigator.clipboard.writeText(url);status('Link copied. Paste it in a chat to share the spot.')}catch{prompt('Copy this link:',url)}
+}
+const sharedLayer=L.layerGroup().addTo(map);
+function openShared(){
+ const h=new URLSearchParams(location.hash.slice(1)),m=(h.get('spot')||'').match(/^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/);
+ if(!m||!okLL(+m[1],+m[2]))return false;
+ const lat=+m[1],lon=+m[2],name=(h.get('n')||'Shared spot').slice(0,100),ll=`${lat},${lon}`;
+ map.setView([lat,lon],16);
+ L.marker([lat,lon],{icon:L.divIcon({className:'',html:'<div class="star">★</div>',iconSize:[22,22]}),zIndexOffset:3000}).addTo(sharedLayer)
+  .bindPopup(()=>`<div class="pop"><h4>${esc(name)}</h4><div class="status">Shared with you</div>
+   <div class="snap"><img src="${satImg(lat,lon,150,504,300)}" width="252" height="150" alt="Satellite view around this spot" crossorigin="anonymous"><i></i></div>${sunLine(lat,lon)}
+   <div class="row"><button type="button" data-act="scanAt" data-ll="${ll}">Scan around it</button><button type="button" data-act="saveAt" data-ll="${ll}" data-name="${esc(name)}">Save</button></div>${links(lat,lon)}</div>`,{maxWidth:280}).openPopup();
+ status('Opened a shared spot. Scan around it to score it, or save it to My spots.');
+ history.replaceState(null,'',location.pathname+location.search); // a reload goes back to the normal start
+ return true}
+
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-act]');if(!b)return;
  if(b.dataset.act==='sat'){const[la,lo]=b.dataset.ll.split(',').map(Number);Object.values(bases).forEach(l=>map.removeLayer(l));bases.Satellite.addTo(map);map.setView([la,lo],17)}
- if(b.dataset.act==='save'){const s=current.spots.find(x=>x.id===b.dataset.id);if(s)openDlg({lat:s.ll.lat,lon:s.ll.lon,name:s.name||s.label})}
+ if(b.dataset.act==='save'){const s=current.spots.find(x=>x.id===b.dataset.id);if(s)openDlg({lat:s.ll.lat,lon:s.ll.lon,name:s.name||s.label,snap:snapOf(s)})}
+ if(b.dataset.act==='hide'){const s=current.spots.find(x=>x.id===b.dataset.id);if(s){
+  hiddenSpots.push({lat:+s.ll.lat.toFixed(6),lon:+s.ll.lon.toFixed(6),r:Math.max(80,Math.min(400,Math.sqrt(s.area||0)/2)),name:s.name||s.label,kind:s.kind,label:s.label,src:s.src,date:new Date().toISOString().slice(0,10)});
+  store.set('fpv.hidden',hiddenSpots);map.closePopup();render();renderHidden();refine();status('Hidden. It will not be suggested again; you can bring it back under My spots.')}}
+ if(b.dataset.act==='unhide'){hiddenSpots.splice(+b.dataset.i,1);store.set('fpv.hidden',hiddenSpots);renderHidden();if(current.H){render();refine()}}
+ if(b.dataset.act==='share'){const[la,lo]=b.dataset.ll.split(',').map(Number);shareSpot(la,lo,b.dataset.name)}
+ if(b.dataset.act==='scanAt'){const[la,lo]=b.dataset.ll.split(',').map(Number);map.closePopup();scan(la,lo)}
+ if(b.dataset.act==='saveAt'){const[la,lo]=b.dataset.ll.split(',').map(Number);openDlg({lat:la,lon:lo,name:b.dataset.name})}
  if(b.dataset.act==='edit'){const m=mine.find(x=>x.id===b.dataset.id);if(m)openDlg(m)}
  if(b.dataset.act==='dropList'){lists=lists.filter(l=>l.id!==b.dataset.id);renderLists();status('List removed.')}
 });
@@ -1124,6 +1342,7 @@ document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
  $('#tab-results').hidden=b.dataset.tab!=='results';$('#tab-mine').hidden=b.dataset.tab!=='mine'});
 $('#style').value=store.get('fpv.style','all');
 $('#style').onchange=()=>{store.set('fpv.style',$('#style').value);
+ if(current.H&&current.H.restored)return status('Scan again to score these spots for the new style.');
  if(!current.H)return;current.spots.forEach(s=>score(s,current.H));render();refine()};
 $('#airBuf').value=store.get('fpv.airBuf','9000');
 let oaipLayer=null;
@@ -1133,20 +1352,29 @@ function setOaipLayer(){const k=$('#oaipKey').value.trim();
 $('#oaipKey').value=store.get('fpv.oaipKey','');setOaipLayer();
 $('#oaipKey').onchange=()=>{store.set('fpv.oaipKey',$('#oaipKey').value.trim());setOaipLayer();if(current.H)status('OpenAIP key saved. Scan again to load official airspace.')};
 $('#airBuf').onchange=()=>{store.set('fpv.airBuf',$('#airBuf').value);
+ if(current.H&&current.H.restored)return status('Scan again to apply the new airport distance.');
  if(!current.H)return;current.spots.forEach(s=>score(s,current.H));render();refine()};
 $('#retryBtn').onclick=()=>{$('#retryBtn').hidden=true;refine()};
 for(const id of ['skipWater','skipPriv']){const el=$('#'+id);el.checked=store.get('fpv.'+id,true);el.onchange=()=>{store.set('fpv.'+id,el.checked);render();refine()}}
 // opening the score breakdown makes the popup taller: move the map so it stays in view
-document.addEventListener('toggle',e=>{const pop=e.target.closest&&e.target.closest('.leaflet-popup');if(!pop||!e.target.open)return;
- const m=$('#map').getBoundingClientRect(),body=pop.querySelector('.leaflet-popup-content');
- body.style.maxHeight=Math.max(220,m.height-70)+'px';body.style.overflowY='auto'; // scroll inside the popup on small screens
- const r=pop.getBoundingClientRect(),dy=r.top-m.top-10;if(dy<0)map.panBy([0,dy],{animate:false})},true);
+// popups never grow taller than the map: they scroll inside, and the map moves so the top shows
+function fitPopup(pop){if(!pop)return;const m=$('#map').getBoundingClientRect(),body=pop.querySelector('.leaflet-popup-content');
+ body.style.maxHeight=Math.max(220,m.height-70)+'px';body.style.overflowY='auto';
+ const r=pop.getBoundingClientRect(),dy=r.top-m.top-10;if(dy<0)map.panBy([0,dy],{animate:false})}
+document.addEventListener('toggle',e=>{const pop=e.target.closest&&e.target.closest('.leaflet-popup');if(pop&&e.target.open)fitPopup(pop)},true);
+map.on('popupopen',e=>setTimeout(()=>fitPopup(e.popup.getElement()),60));
 $('#hideRestricted').onchange=render;$('#showHaz').onchange=render;
 $('#scanBtn').onclick=()=>{const c=map.getCenter();scan(c.lat,c.lng)};
+let myPos=null;
+$('#sortBy').value=store.get('fpv.sortBy','score');
+$('#sortBy').onchange=()=>{store.set('fpv.sortBy',$('#sortBy').value);
+ if($('#sortBy').value==='me'&&!myPos&&navigator.geolocation){status('Getting your location to sort by distance…');
+  navigator.geolocation.getCurrentPosition(p=>{myPos={lat:p.coords.latitude,lon:p.coords.longitude};status('Sorted by distance from you.');render()},()=>{status('Location blocked: sorting from the scan centre instead.',true);render()},{timeout:15000})}
+ render()};
 $('#locBtn').onclick=()=>{
  if(!navigator.geolocation)return status('Location is not available in this browser.',true);
  status('Getting your location…');
- navigator.geolocation.getCurrentPosition(p=>scan(p.coords.latitude,p.coords.longitude),
+ navigator.geolocation.getCurrentPosition(p=>{myPos={lat:p.coords.latitude,lon:p.coords.longitude};scan(myPos.lat,myPos.lon)},
   ()=>status('Location blocked. Allow it, or open the app over https / localhost.',true),{enableHighAccuracy:true,timeout:15000});
 };
 $('#searchForm').addEventListener('submit',async e=>{
@@ -1158,8 +1386,11 @@ $('#searchForm').addEventListener('submit',async e=>{
   const f=r.features&&r.features[0];if(!f)return status('No place found for “'+q+'”.',true);
   const[lo,la]=f.geometry.coordinates;scan(la,lo)}catch{status('Place search failed. Try lat, lon instead.',true)}
 });
-renderMine();renderLists();
-if(last)status('Last area loaded. Press “Scan map centre” to search it.');
+renderMine();renderLists();renderHidden();
+// works offline and can be added to the home screen (needs https or localhost)
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+addEventListener('hashchange',openShared); // a shared link opened while the app is already open
+if(!openShared()&&!restoreLast()&&last)status('Last area loaded. Press “Scan map centre” to search it.');
 }
 </script>
 </body>

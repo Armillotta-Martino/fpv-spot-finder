@@ -16,6 +16,16 @@ A map app that suggests places to fly FPV: open ground, abandoned buildings, qua
 - Places to avoid: royal palaces, prisons, embassies, government buildings, power stations, military areas, helipads, plus warnings near hospitals, schools, police, stadiums, ports, national parks and railways
 - Candidates and hazards come from OpenStreetMap (Overpass API)
 - Official airspace from openAIP (optional): paste your free openaip.net API key in the settings. Prohibited, restricted and danger areas and aerodrome traffic zones that reach down to drone height make a spot no-fly; control zones (CTR) give a warning. It also adds airfields that OpenStreetMap is missing, and an airspace chart layer. The key is saved only in your browser, never in this code. Airspace data © openAIP (CC BY-NC 4.0).
+- Access badge on each checked spot: Public land, No fence mapped, Partly fenced, Fenced, Private (private road or gate), Usually private (quarries, dams, works) or Access unclear. Fences are often missing from the map, so "No fence mapped" is a hint, not a promise: look at the satellite photo
+- Satellite photo of each spot in the list and in its popup
+- "Not a good spot" hides a spot from future scans too; hidden spots are listed under My spots and can be shown again
+- Thorough scans: every data source is retried, and the slow checks (buildings, terrain, fences) run until the top spots are all checked
+- Your last scan is kept and shown again when you reopen the app
+- Saved spots are linked to the matching spot in each new scan, so their score, access and date update; scans never change or delete your saved spots
+- 3-day planner: the best times to fly from the hourly wind, gusts and rain forecast, with golden hour marked
+- Sort the list by score, distance from the scan centre, distance from you, or type
+- Share a spot as a link; the link opens it on the map with "Scan around it" and "Save"
+- Installable app (Add to Home Screen): opens offline with your saved spots, last scan and the map tiles you have already viewed. Live searches and weather need a connection
 - Wind, gusts and terrain relief come from Open-Meteo
 - Sunrise, sunset, golden hour and first/last light for the scanned place, in its local time (calculated in the app, no extra service)
 - Place search uses Photon
