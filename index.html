@@ -101,6 +101,7 @@ button.on{border-color:var(--accent);color:var(--accent)}
 .star{font-size:22px;line-height:1;color:var(--accent);text-shadow:0 0 2px #fff,0 1px 3px #0008}
 .leaflet-popup-content{font:14px/1.45 Barlow,sans-serif;margin:12px 8px 12px 14px;padding-right:6px;min-width:220px;scrollbar-gutter:stable;scrollbar-width:thin}
 .pop h4{margin:0 0 4px;font-size:16px}
+.pop .down{color:#d93025}
 .pop ul{margin:6px 0;padding-left:18px}
 .sunline{font-size:13px;margin:4px 0}
 .calc{font-size:13px;margin:6px 0}.calc summary{cursor:pointer;font-weight:600;min-height:28px;display:flex;align-items:center}
@@ -1191,8 +1192,8 @@ const status=(m,err)=>{const s=$('#status');s.textContent=m;s.classList.toggle('
 /* ---------- last scan kept on the device; saved spots linked to new scans ---------- */
 function saveLast(){const c=current;if(!c.H||c.H.restored)return;
  try{const top=new Set([...c.spots].sort((a,b)=>b.score-a.score).slice(0,80));
-  const keep=c.spots.filter(s=>!s.restricted).map(s=>({id:s.id,src:s.src,label:s.label,kind:s.kind,name:s.name,ll:{lat:+s.ll.lat.toFixed(6),lon:+s.ll.lon.toFixed(6)},
-   area:s.area,relief:s.relief,score:s.score,why:s.why,flags:s.flags,calc:s.calc,access:s.access,acc:s.acc,park:s.park,private:s.private,desc:s.desc,wd:s.wd,list:s.list,also:s.also,isPoint:s.isPoint,saved:s.saved,
+  const keep=c.spots.map(s=>({id:s.id,src:s.src,label:s.label,kind:s.kind,name:s.name,ll:{lat:+s.ll.lat.toFixed(6),lon:+s.ll.lon.toFixed(6)},
+   area:s.area,relief:s.relief,score:s.score,why:s.why,flags:s.flags,calc:s.calc,restricted:s.restricted,access:s.access,acc:s.acc,park:s.park,private:s.private,desc:s.desc,wd:s.wd,list:s.list,also:s.also,isPoint:s.isPoint,saved:s.saved,
    rings:top.has(s)?s.rings.map(g=>g.map(p=>({lat:+p.lat.toFixed(5),lon:+p.lon.toFixed(5)}))):[]}));
   localStorage.setItem('fpv.lastScan',JSON.stringify({lat:P0.lat,lon:P0.lon,r:c.r,date:Date.now(),style:$('#style').value,spots:keep}))}catch{}}
 function restoreLast(){const L0=store.get('fpv.lastScan',null);if(!L0||!Array.isArray(L0.spots))return false;
@@ -1286,7 +1287,7 @@ function render(){
  }
  $('#nRes').textContent=list.length?`(${list.length})`:'';
  $('#results').innerHTML=view.length?view.slice(0,60).map((s,i)=>`<li class="item" data-i="${i}" tabindex="0">
-  <span class="badge" style="background:${colorFor(s)}">${s.restricted?'✕':s.score}</span>
+  <span class="badge" style="background:${colorFor(s)}"${s.restricted?' title="No-fly"':''}>${s.score}</span>
   <div><h3>${s.saved?'<span class="saved" title="In My spots">★</span> ':''}${esc(s.name||s.label)} ${accBadge(s)}</h3><p>${s.name?esc(s.label)+' · ':''}${fmtDist(away(s))} ${from?'from you':'away'}${s.area?' · '+fmtArea(s.area):''}${s.park&&s.park.d<=2000?' · parking '+fmtDist(s.park.d):''}${s.relief>=10?' · '+Math.round(s.relief)+' m relief':''}${srcNote(s)}</p>
   ${s.flags.length?`<div class="chips">${s.flags.map(f=>`<span class="chip ${f[0]}">${esc(f[1])}</span>`).join('')}</div>`:''}${links(s.ll.lat,s.ll.lon)}</div>
   <img class="thumb" src="${satImg(s.ll.lat,s.ll.lon,spotHalf(s),144,144)}" width="72" height="72" alt="" loading="lazy" crossorigin="anonymous"></li>`).join('')
@@ -1295,44 +1296,44 @@ function render(){
 }
 // the score worked out step by step
 // each bonus as got / most possible, then the points lost, then the score out of 100
-function calcRows(s,styleName){const c=s.calc,f=v=>{const r=Math.round(v*10)/10;return Number.isInteger(r)?String(r):r.toFixed(1)};
+function calcRows(s,styleName){const c=s.calc,f=v=>{const r=Math.round(v*10)/10,t=Number.isInteger(r)?String(Math.abs(r)):Math.abs(r).toFixed(1);return(r<0?'−':'')+t};
  const rows=c.rows.map(([l,g,m,n])=>{const full=g>=m-.05;
   return`<tr class="${full?'full':g<=.05?'zero':'part'}"><td>${esc(l)}${n&&!full?`<small>${esc(n)}</small>`:''}</td><td>${f(g)}/${f(m)}</td></tr>`}).join('');
  const pen=c.pen.map(([l,v])=>`<tr><td>${esc(l)}</td><td class="down">−${f(-v)}</td></tr>`).join('');
- return`<details class="calc"><summary><span>Score ${s.restricted?'no-fly':`<b>${s.score}/100</b>`}: how it is worked out</span></summary>
+ return`<details class="calc"><summary><span>Score <b>${s.score}/100</b>${s.restricted?' <span class="down">(no-fly)</span>':''}: how it is worked out</span></summary>
   <table><tr class="hd"><td>Bonuses</td><td>got/max</td></tr>${rows}
   ${pen?`<tr class="hd"><td>Points lost</td><td></td></tr>${pen}`:''}
   <tr class="tot"><td>Points</td><td>${f(c.total)}</td></tr></table>
   <div>A spot reaches 100/100 at ${f(c.max)} points (85% of the most possible in ${esc(styleName)} style), so it doesn't need every bonus.
   ${f(c.total)} ÷ ${f(c.max)} = <b>${s.score}/100</b>${c.total>c.max?' (capped at 100)':c.total<0?' (kept at 0)':''}.</div>
-  ${s.restricted?'<div class="down">This spot is marked no-fly, so the score does not count.</div>':''}</details>`}
+  ${s.restricted?'<div class="down">This spot is in a no-fly area: the score shows how good it would be, but you cannot fly here without permission.</div>':''}</details>`}
 function calcHTML(s,styleName=styleNow().name){
  const c=s.calc;if(!c)return'';if(c.rows)return calcRows(s,styleName);
  const r1=v=>Math.round(v*10)/10,sg=v=>(v>0?'+':'−')+Math.abs(r1(v));
  const rows=c.parts.map(([l,v],i)=>`<tr><td>${esc(l)}</td><td class="${i?v>0?'up':'down':''}">${i?sg(v):r1(v)}</td></tr>`).join('');
  const m=c.miss,need=c.max-c.total;
  const missRows=(arr,cls,sign)=>arr.map(([l,v])=>`<tr><td>${esc(l)}</td><td class="${cls}">${sign}${Math.abs(r1(v))}</td></tr>`).join('');
- const why100=!m||s.restricted?'':need<=0?'<div class="up">Full marks: it already has enough points for 100.</div>'
+ const why100=!m?'':need<=0?'<div class="up">Full marks: it already has enough points for 100.</div>'
   :`<div class="miss"><b>Why not 100:</b> it needs ${r1(need)} more points.
    ${m.lost.length?`<div>Points lost</div><table>${missRows(m.lost,'down','−')}</table>`:''}
    ${m.gain.length?`<div>Bonuses it did not get</div><table>${missRows(m.gain,'up','+')}</table>`:''}
    <div class="status">It doesn't need all of these: 100 is reached at 85% of the maximum.</div></div>`;
- return`<details class="calc"><summary>How the score is worked out${m&&need>0&&!s.restricted?', and why not 100':''}</summary>
+ return`<details class="calc"><summary>How the score is worked out${m&&need>0?', and why not 100':''}</summary>
   <table>${rows}<tr class="tot"><td>Points</td><td>${r1(c.total)}</td></tr></table>
   <div>Score = ${r1(c.total)} ÷ ${r1(c.max)} × 100 = <b>${s.score}</b>${c.total<0||c.total>c.max?' (kept between 0 and 100)':''}.
   ${r1(c.max)} is 85% of the most a spot can get in ${esc(styleName)} style, so a great spot reaches 100.</div>
   ${why100}
-  ${s.restricted?'<div class="down">This spot is marked no-fly, so the score does not count.</div>':''}</details>`;
+  ${s.restricted?'<div class="down">This spot is in a no-fly area: the score shows how good it would be, but you cannot fly here without permission.</div>':''}</details>`;
 }
 // one line in the popup: the biggest things holding the score back
-function missLine(s){const m=s.calc&&s.calc.miss;if(!m||s.restricted||s.score>=100)return'';
+function missLine(s){const m=s.calc&&s.calc.miss;if(!m||s.score>=100)return'';
  const top=[...m.lost.map(([l,v])=>[l,v,1]),...m.gain.map(([l,v])=>[l,-v,0])].sort((a,b)=>a[1]-b[1]).slice(0,3);
  return top.length?`<div class="missline">Why not 100: ${top.map(([l,v,lost])=>`${esc(l.replace(/:.*$/,'').replace(/ \(.*\)$/,''))} <span class="${lost?'down':'gap'}">${lost?'−':'+'}${Math.round(-v)}${lost?'':' missed'}</span>`).join(' · ')}</div>`:''}
 function popup(s){
  const ll=`${s.ll.lat.toFixed(5)},${s.ll.lon.toFixed(5)}`;
  return `<div class="pop"><h4>${esc(s.name||s.label)} ${accBadge(s)}</h4>
  <div class="snap"><img src="${satImg(s.ll.lat,s.ll.lon,spotHalf(s),504,300)}" width="252" height="150" alt="Satellite view around this spot" crossorigin="anonymous"><i></i></div>
- <div>${esc(s.label)} · score <b>${s.restricted?'no-fly':s.score+'/100'}</b> for ${esc(styleNow().name)}</div>${missLine(s)}
+ <div>${esc(s.label)} · score <b>${s.score}/100</b> for ${esc(styleNow().name)}${s.restricted?' · <b class="down">no-fly</b>':''}</div>${missLine(s)}
  <ul>${s.why.map(w=>`<li>${esc(w)}</li>`).join('')}${s.flags.map(f=>`<li style="color:${f[0]==='no'?'#d93025':'inherit'}">${esc(f[1])}</li>`).join('')}</ul>
  ${s.desc?`<p>${esc(s.desc)}</p>`:''}${getThere(s,s.ll.lat,s.ll.lon)}${sunLine(s.ll.lat,s.ll.lon)}${sunDirHTML(s.ll.lat,s.ll.lon)}${srcNote(s)?`<div class="status">${srcNote(s).slice(3)}${s.wd?` · <a href="https://www.wikidata.org/wiki/${esc(s.wd)}" target="_blank" rel="noopener">Wikidata page</a>`:''}</div>`:''}
 ${calcHTML(s)}
@@ -1365,7 +1366,7 @@ function minePopup(m){const sn=m.snap,ll=`${m.lat.toFixed(5)},${m.lon.toFixed(5)
  return`<div class="pop"><h4>${esc(m.name)} ${sn?accBadge(sn):''}</h4>
  <div class="snap"><img src="${satImg(m.lat,m.lon,sn?spotHalf(sn):150,504,300)}" width="252" height="150" alt="Satellite view around this spot" crossorigin="anonymous"><i></i></div>
  <div>${'★'.repeat(m.rating||0)}${'☆'.repeat(5-(m.rating||0))}</div>${m.notes?`<p>${esc(m.notes)}</p>`:''}${flightsHTML(m)}
- ${sn?`<div>${esc(sn.label)} · score <b>${sn.restricted?'no-fly':sn.score+'/100'}</b> for ${esc(sn.style)} <span class="status">(checked ${esc(sn.date)})</span></div>${missLine(sn)}
+ ${sn?`<div>${esc(sn.label)} · score <b>${sn.score}/100</b> for ${esc(sn.style)}${sn.restricted?' · <b class="down">no-fly</b>':''} <span class="status">(checked ${esc(sn.date)})</span></div>${missLine(sn)}
  ${(sn.flags||[]).length?`<ul>${sn.flags.map(f=>`<li style="color:${f[0]==='no'?'#d93025':'inherit'}">${esc(f[1])}</li>`).join('')}</ul>`:''}${getThere(sn,m.lat,m.lon)}${calcHTML(sn,sn.style)}`
  :'<div class="status">Scan this area to check it and score it.</div>'}
  ${sunLine(m.lat,m.lon)}${sunDirHTML(m.lat,m.lon)}
@@ -1701,7 +1702,8 @@ map.on('popupopen',e=>{sunLayer.clearLayers();const el=e.popup.getElement();if(!
  [[d.rise,'#f0b429','Sunrise'],[d.set,'#e8590c','Sunset']].forEach(([a,col,n])=>L.polyline([[c.lat,c.lng],end(a,600)],{color:col,weight:3,dashArray:'2 7',lineCap:'round',interactive:false}).addTo(sunLayer)
   .bindTooltip(n,{permanent:false}))});
 map.on('popupclose',()=>sunLayer.clearLayers());
-$('#hideRestricted').onchange=render;$('#showHaz').onchange=render;
+$('#hideRestricted').checked=store.get('fpv.hideRestricted',true);
+$('#hideRestricted').onchange=()=>{store.set('fpv.hideRestricted',$('#hideRestricted').checked);render()};$('#showHaz').onchange=render;
 $('#scanBtn').onclick=()=>{const c=map.getCenter();scan(c.lat,c.lng)};
 let myPos=null;
 $('#sortBy').value=store.get('fpv.sortBy','score');
