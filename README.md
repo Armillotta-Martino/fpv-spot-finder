@@ -19,4 +19,6 @@ A map app that suggests places to fly FPV: open ground, abandoned buildings, qua
 
 Suggestions only. The airfield rings are rough distances, not official no-fly zones. Before flying, check your country's drone rules, the official airspace map and the landowner's permission.
 
+Live: https://armillotta-martino.github.io/fpv-spot-finder/
+
 Run locally with `python -m http.server 8765` and open http://localhost:8765.
