@@ -64,6 +64,9 @@ button:disabled{opacity:.55;cursor:wait}
 .chip{font-size:13px;padding:1px 8px;border-radius:99px;background:var(--soft);border:1px solid var(--line)}
 .chip.warn{border-color:#e0a10066;color:light-dark(#8a5a00,#f0c14b)}
 .chip.no{border-color:#d9302566;color:var(--bad)}
+.links{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.links a{display:inline-flex;align-items:center;min-height:36px;padding:4px 12px;border:1px solid var(--line);border-radius:99px;font-size:14px;font-weight:600;color:var(--ink);text-decoration:none;background:var(--soft)}
+.links a:hover{border-color:var(--accent);color:var(--accent)}
 .empty{color:var(--muted);font-size:15px;padding:12px 0}
 .fine{font-size:13px;color:var(--muted);margin-top:auto;border-top:1px solid var(--line);padding-top:12px}
 .fine a{color:inherit}
@@ -186,6 +189,9 @@ function inPoly(p,pts){let c=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++
 const closed=g=>g.length>3&&g[0].lat===g[g.length-1].lat&&g[0].lon===g[g.length-1].lon;
 function bbox(lat,lon,r){const dLat=r/110540,dLon=r/(111320*Math.cos(lat*Math.PI/180));return [lat-dLat,lon-dLon,lat+dLat,lon+dLon].map(v=>v.toFixed(5)).join(',')}
 const fmtArea=a=>a>=1e6?(a/1e6).toFixed(1)+' km²':a>=1e4?(a/1e4).toFixed(1)+' ha':Math.round(a)+' m²';
+const gmaps=(la,lo)=>`https://www.google.com/maps/search/?api=1&query=${(+la).toFixed(6)},${(+lo).toFixed(6)}`;
+const sview=(la,lo)=>`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${(+la).toFixed(6)},${(+lo).toFixed(6)}`;
+const links=(la,lo)=>`<div class="links"><a href="${gmaps(la,lo)}" target="_blank" rel="noopener">Open in Maps</a><a href="${sview(la,lo)}" target="_blank" rel="noopener">Street View</a></div>`;
 const fmtDist=m=>m>=1000?(m/1000).toFixed(1)+' km':Math.round(m)+' m';
 
 /* ---------- classification ---------- */
@@ -398,7 +404,7 @@ function render(){
  $('#results').innerHTML=list.length?list.slice(0,60).map((s,i)=>`<li class="item" data-i="${i}" tabindex="0">
   <span class="badge" style="background:${colorFor(s)}">${s.restricted?'✕':s.score}</span>
   <div><h3>${esc(s.name||s.label)}</h3><p>${s.name?esc(s.label)+' · ':''}${fmtDist(d2(s.p,[0,0]))} away${s.area?' · '+fmtArea(s.area):''}${s.relief>=10?' · '+Math.round(s.relief)+' m relief':''}</p>
-  ${s.flags.length?`<div class="chips">${s.flags.map(f=>`<span class="chip ${f[0]}">${esc(f[1])}</span>`).join('')}</div>`:''}</div></li>`).join('')
+  ${s.flags.length?`<div class="chips">${s.flags.map(f=>`<span class="chip ${f[0]}">${esc(f[1])}</span>`).join('')}</div>`:''}${links(s.ll.lat,s.ll.lon)}</div></li>`).join('')
   :'<li class="empty">No spots match. Try a bigger radius or a smaller minimum area.</li>';
  current.list=list;
 }
@@ -406,8 +412,8 @@ function popup(s){
  const ll=`${s.ll.lat.toFixed(5)},${s.ll.lon.toFixed(5)}`;
  return `<div class="pop"><h4>${esc(s.name||s.label)}</h4><div>${esc(s.label)} · score <b>${s.restricted?'no-fly':s.score}</b></div>
  <ul>${s.why.map(w=>`<li>${esc(w)}</li>`).join('')}${s.flags.map(f=>`<li style="color:${f[0]==='no'?'#d93025':'inherit'}">${esc(f[1])}</li>`).join('')}</ul>
- <div class="row"><button type="button" data-act="sat" data-ll="${ll}">Satellite</button><button type="button" data-act="save" data-id="${esc(s.id)}">Save</button>
- <a class="btn" href="https://www.google.com/maps/search/?api=1&query=${ll}" target="_blank" rel="noopener">Directions</a></div></div>`;
+ <div class="row"><button type="button" data-act="sat" data-ll="${ll}">Satellite</button><button type="button" data-act="save" data-id="${esc(s.id)}">Save</button></div>
+ ${links(s.ll.lat,s.ll.lon)}</div>`;
 }
 function focusSpot(s){map.setView([s.ll.lat,s.ll.lon],Math.max(map.getZoom(),16));setTimeout(()=>s.marker.openPopup(),400);if(innerWidth<=760)$('#map').scrollIntoView({behavior:'smooth'})}
 
@@ -417,10 +423,10 @@ function renderMine(){
  store.set('fpv.mine',mine);mineLayer.clearLayers();
  mine.forEach(m=>L.marker([m.lat,m.lon],{icon:L.divIcon({className:'',html:'<div class="star">★</div>',iconSize:[22,22]}),zIndexOffset:2000})
   .bindPopup(`<div class="pop"><h4>${esc(m.name)}</h4><div>${'★'.repeat(m.rating)}${'☆'.repeat(5-m.rating)}</div><p>${esc(m.notes)}</p>
-   <div class="row"><button type="button" data-act="edit" data-id="${esc(m.id)}">Edit</button><a class="btn" href="https://www.google.com/maps/search/?api=1&query=${m.lat},${m.lon}" target="_blank" rel="noopener">Directions</a></div></div>`).addTo(mineLayer));
+   <div class="row"><button type="button" data-act="edit" data-id="${esc(m.id)}">Edit</button></div>${links(m.lat,m.lon)}</div>`).addTo(mineLayer));
  $('#nMine').textContent=mine.length?`(${mine.length})`:'';
  $('#mineList').innerHTML=mine.map(m=>`<li class="item" data-mid="${esc(m.id)}" tabindex="0"><span class="badge" style="background:var(--accent)">${m.rating||'★'}</span>
-  <div><h3>${esc(m.name)}</h3><p>${esc(m.notes||'No notes')}</p></div></li>`).join('');
+  <div><h3>${esc(m.name)}</h3><p>${esc(m.notes||'No notes')}</p>${links(m.lat,m.lon)}</div></li>`).join('');
 }
 function openDlg(o){
  editing=o;rating=o.rating||0;$('#dlgTitle').textContent=o.id?'Edit spot':'Save spot';
@@ -454,7 +460,7 @@ document.addEventListener('click',e=>{
  if(b.dataset.act==='save'){const s=current.spots.find(x=>x.id===b.dataset.id);if(s)openDlg({lat:s.ll.lat,lon:s.ll.lon,name:s.name||s.label})}
  if(b.dataset.act==='edit'){const m=mine.find(x=>x.id===b.dataset.id);if(m)openDlg(m)}
 });
-const pick=(sel,fn)=>e=>{if(e.type==='keydown'&&e.key!=='Enter')return;const li=e.target.closest(sel);if(li)fn(li)};
+const pick=(sel,fn)=>e=>{if(e.type==='keydown'&&e.key!=='Enter')return;if(e.target.closest('a'))return;const li=e.target.closest(sel);if(li)fn(li)};
 const onRes=pick('[data-i]',li=>focusSpot(current.list[+li.dataset.i]));
 const onMine=pick('[data-mid]',li=>{const m=mine.find(x=>x.id===li.dataset.mid);if(m){map.setView([m.lat,m.lon],16);openDlg(m)}});
 ['click','keydown'].forEach(t=>{$('#results').addEventListener(t,onRes);$('#mineList').addEventListener(t,onMine)});
