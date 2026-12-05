@@ -51,6 +51,10 @@ button:disabled{opacity:.55;cursor:wait}
 .hours{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;align-items:end;height:58px}
 .hours div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:11px;color:var(--muted)}
 .hours i{display:block;width:100%;border-radius:3px 3px 0 0;min-height:2px}
+.sun{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr) minmax(0,1.2fr) minmax(0,.8fr);gap:4px;border-top:1px solid var(--line);padding-top:8px;text-align:center}
+.sun b{display:block;font:700 18px/1.1 "Barlow Condensed",sans-serif;white-space:nowrap}
+.sun small{font-size:12px;color:var(--muted)}
+.sun .gold b{color:#e8a33d}
 .tabs{display:flex;border-bottom:1px solid var(--line);gap:4px}
 .tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--muted)}
 .tabs button.on{color:var(--ink);border-color:var(--accent)}
@@ -829,6 +833,38 @@ async function refine(){
  status(`${spots.length} candidate spots, ${spots.filter(s=>s.restricted).length} inside no-fly rings, ${spots.filter(skipped).length} skipped (lakes or private land). Top spots checked for terrain and buildings${miss.length?'; unavailable: '+miss.join(', '):''}.`);
 }
 
+/* ---------- sun: sunrise, sunset, golden hour (standard solar position formulas) ---------- */
+function sunTimes(date,lat,lon){
+ const rad=Math.PI/180,day=864e5,J2000=2451545,e=rad*23.4397,J0=.0009;
+ const d=date/day-.5+2440588-J2000,lw=-lon*rad,phi=lat*rad;
+ const n=Math.round(d-J0-lw/(2*Math.PI)),ds=J0+lw/(2*Math.PI)+n;
+ const M=rad*(357.5291+.98560028*ds),C=rad*(1.9148*Math.sin(M)+.02*Math.sin(2*M)+.0003*Math.sin(3*M)),L=M+C+rad*102.9372+Math.PI;
+ const dec=Math.asin(Math.sin(e)*Math.sin(L)),noon=J2000+ds+.0053*Math.sin(M)-.0069*Math.sin(2*L);
+ const toDate=j=>new Date((j+.5-2440588)*day);
+ const at=h=>{const w=Math.acos((Math.sin(h*rad)-Math.sin(phi)*Math.sin(dec))/(Math.cos(phi)*Math.cos(dec)));if(isNaN(w))return null;
+  const set=J2000+(J0+(w+lw)/(2*Math.PI)+n)+.0053*Math.sin(M)-.0069*Math.sin(2*L);return[toDate(noon-(set-noon)),toDate(set)]};
+ const sr=at(-.833),gh=at(6),cv=at(-6); // golden hour: sun below 6°; civil dawn/dusk: sun 6° below the horizon
+ return sr&&gh&&{sunrise:sr[0],sunset:sr[1],goldAmEnd:gh[0],goldPmStart:gh[1],dawn:cv&&cv[0],dusk:cv&&cv[1]};
+}
+function sunHTML(lat,lon,off){
+ const now=new Date();let t=sunTimes(now,lat,lon),tag='Today';
+ if(t&&now>t.sunset){t=sunTimes(new Date(+now+864e5),lat,lon);tag='Tomorrow'}
+ if(!t)return'<div class="status">No sunrise or sunset here today.</div>';
+ // show the place's own clock time when the forecast gave its time zone, else this device's
+ const hm=d=>off!=null?new Date(+d+off*1000).toISOString().slice(11,16):d.toTimeString().slice(0,5);
+ const mins=d=>{const m=Math.round((d-now)/6e4);return m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')+' min'};
+ const gold=(now>=t.sunrise&&now<t.goldAmEnd)||(now>=t.goldPmStart&&now<t.sunset);
+ const next=gold?`Golden hour now, ends in ${mins(now<t.goldAmEnd?t.goldAmEnd:t.sunset)}`
+  :now<t.sunrise?`Golden hour starts at sunrise, in ${mins(t.sunrise)}`
+  :now<t.goldPmStart?`Evening golden hour in ${mins(t.goldPmStart)}`:'';
+ return`<div class="sun" aria-label="Sun times, ${tag.toLowerCase()}">
+  <div><b>${hm(t.sunrise)}</b><small>Sunrise</small></div>
+  <div class="gold"><b>${hm(t.sunrise)}–${hm(t.goldAmEnd)}</b><small>Golden hour</small></div>
+  <div class="gold"><b>${hm(t.goldPmStart)}–${hm(t.sunset)}</b><small>Golden hour</small></div>
+  <div><b>${hm(t.sunset)}</b><small>Sunset</small></div></div>
+  <div class="status">${tag}${next?' · '+next:''}${t.dusk?` · first light ${hm(t.dawn)}, last light ${hm(t.dusk)}`:''}</div>`;
+}
+
 /* ---------- weather ---------- */
 async function weather(lat,lon){
  const box=$('#wx');
@@ -842,9 +878,9 @@ async function weather(lat,lon){
    <span title="Wind from ${Math.round(c.wind_direction_10m)}°" style="display:inline-block;transform:rotate(${c.wind_direction_10m+180}deg);font-size:20px">↑</span>
    <span class="verdict" style="background:${v[1]}">${v[0]}</span></div>
    <div class="hours" aria-label="Gusts, next 8 hours">${hrs.map(h=>`<div title="${h.g} km/h gusts, ${h.p}% rain"><i style="height:${Math.round(h.g/mx*40)+2}px;background:${h.g<25?'var(--good)':h.g<40?'var(--ok)':'var(--bad)'}"></i>${h.h}h</div>`).join('')}</div>
-   <div class="status">${Math.round(c.temperature_2m)}°C · gusts for the next 8 hours · Open-Meteo</div>`;
+   <div class="status">${Math.round(c.temperature_2m)}°C · gusts for the next 8 hours · Open-Meteo</div>${sunHTML(lat,lon,w.utc_offset_seconds)}`;
   box.hidden=false;
- }catch{box.hidden=true}
+ }catch{box.innerHTML=sunHTML(lat,lon,null);box.hidden=false}
 }
 
 /* ---------- scan ---------- */

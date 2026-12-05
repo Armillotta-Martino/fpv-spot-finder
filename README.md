@@ -16,6 +16,7 @@ A map app that suggests places to fly FPV: open ground, abandoned buildings, qua
 - Candidates and hazards come from OpenStreetMap (Overpass API)
 - Official airspace from openAIP (optional): paste your free openaip.net API key in the settings. Prohibited, restricted and danger areas and aerodrome traffic zones that reach down to drone height make a spot no-fly; control zones (CTR) give a warning. It also adds airfields that OpenStreetMap is missing, and an airspace chart layer. The key is saved only in your browser, never in this code. Airspace data © openAIP (CC BY-NC 4.0).
 - Wind, gusts and terrain relief come from Open-Meteo
+- Sunrise, sunset, golden hour and first/last light for the scanned place, in its local time (calculated in the app, no extra service)
 - Place search uses Photon
 - Your own spots are saved in your browser, with JSON export and import
 
