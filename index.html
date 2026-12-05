@@ -133,6 +133,7 @@ dialog h2{margin:0;font:700 24px/1.1 "Barlow Condensed",sans-serif}
    <label class="chk"><input type="checkbox" id="hideRestricted" checked> Hide no-fly spots</label>
    <label class="chk"><input type="checkbox" id="showHaz" checked> Show hazards</label>
    <label class="chk wide"><input type="checkbox" id="useWd" checked> Include Wikidata abandoned places &amp; ruins</label>
+   <label class="chk wide"><input type="checkbox" id="useLc" checked> Find unmapped open land from satellite land cover</label>
   </div>
   <div id="status" class="status" role="status">Search a place or pan the map, then scan.</div>
   <button type="button" id="retryBtn" hidden>Retry building check</button>
@@ -156,7 +157,7 @@ dialog h2{margin:0;font:700 24px/1.1 "Barlow Condensed",sans-serif}
   </div>
   <footer class="fine">
    Suggestions only. Airfield rings are rough distances, not official zones. Before you fly, check your country's drone rules, the official no-fly map and the landowner's permission.
-   Data: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, <a href="https://www.wikidata.org" target="_blank" rel="noopener">Wikidata</a>, Open-Meteo, Photon.
+   Data: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, <a href="https://www.wikidata.org" target="_blank" rel="noopener">Wikidata</a>, Esri Sentinel-2 Land Cover (Impact Observatory), Open-Meteo, Photon.
   </footer>
  </aside>
  <main id="map"></main>
@@ -235,6 +236,9 @@ const TYPES=[
  [t=>t.landuse==='construction'||t.building==='construction','Construction site (may be stalled)','site',1],
  [t=>/^(abandoned|disused)$/.test(t.railway||''),'Abandoned railway','rail',1],
  [t=>t.landuse==='quarry','Quarry','quarry',1],
+ [t=>t.waterway==='dam'||t.man_made==='dam','Dam','dam',1],
+ [t=>t.tourism==='viewpoint','Viewpoint','view',1],
+ [t=>t.natural==='water'||t.landuse==='reservoir'||t.landuse==='basin','Lake / reservoir','water',0],
  [t=>t.natural==='cliff','Cliff / ridge','cliff',1],
  [t=>t.natural==='peak','Hilltop / peak','peak',1],
  [t=>t.landuse==='brownfield'||t.landuse==='landfill','Brownfield / empty lot','lot',1],
@@ -251,19 +255,19 @@ const typeOf=t=>TYPES.find(([f])=>f(t));
 /* Flying styles: base points per spot type, plus weights for size, terrain and crowding */
 const STYLES={
  all:      {name:'All-round',size:1,relief:1,crowd:1,
-            base:{bando:32,ruins:28,works:30,site:24,rail:18,quarry:30,cliff:24,peak:22,lot:24,beach:20,open:20,meadow:20,farm:12,grass:9,park:10,reserve:4}},
+            base:{dam:30,view:22,water:18,bando:32,ruins:28,works:30,site:24,rail:18,quarry:30,cliff:24,peak:22,lot:24,beach:20,open:20,meadow:20,farm:12,grass:9,park:10,reserve:4}},
  freestyle:{name:'Freestyle',size:.6,relief:.5,crowd:.8,
-            base:{bando:42,ruins:34,works:38,site:32,rail:22,quarry:30,cliff:18,peak:10,lot:28,beach:14,open:16,meadow:18,farm:10,grass:8,park:10,reserve:2}},
+            base:{dam:30,view:10,water:10,bando:42,ruins:34,works:38,site:32,rail:22,quarry:30,cliff:18,peak:10,lot:28,beach:14,open:16,meadow:18,farm:10,grass:8,park:10,reserve:2}},
  cinematic:{name:'Cinematic / cruising',size:1.2,relief:1,crowd:1,
-            base:{bando:14,ruins:22,works:10,site:6,rail:16,quarry:24,cliff:30,peak:32,lot:8,beach:32,open:26,meadow:22,farm:16,grass:6,park:8,reserve:6}},
+            base:{dam:34,view:32,water:30,bando:14,ruins:22,works:10,site:6,rail:16,quarry:24,cliff:30,peak:32,lot:8,beach:32,open:26,meadow:22,farm:16,grass:6,park:8,reserve:6}},
  mountain: {name:'Mountain surfing / dives',size:.6,relief:2,crowd:.8,
-            base:{bando:6,ruins:10,works:6,site:4,rail:6,quarry:30,cliff:36,peak:36,lot:4,beach:10,open:22,meadow:14,farm:8,grass:4,park:6,reserve:6}},
+            base:{dam:30,view:30,water:14,bando:6,ruins:10,works:6,site:4,rail:6,quarry:30,cliff:36,peak:36,lot:4,beach:10,open:22,meadow:14,farm:8,grass:4,park:6,reserve:6}},
  whoop:    {name:'Tiny whoop',size:.3,relief:0,crowd:1.2,
-            base:{bando:30,ruins:24,works:20,site:16,rail:12,quarry:10,cliff:6,peak:8,lot:20,beach:16,open:16,meadow:22,farm:8,grass:18,park:22,reserve:2}},
+            base:{dam:6,view:6,water:4,bando:30,ruins:24,works:20,site:16,rail:12,quarry:10,cliff:6,peak:8,lot:20,beach:16,open:16,meadow:22,farm:8,grass:18,park:22,reserve:2}},
 };
 const styleNow=()=>STYLES[$('#style').value]||STYLES.all;
 // rough best possible raw score for a style, used to scale scores to 0-100
-const styleMax=st=>Math.max(...Object.values(st.base))+25*st.size+15*st.relief+8;
+const styleMax=st=>Math.max(...Object.values(st.base))+25*st.size+15*st.relief+20; // +20: building, satellite, water and parking bonuses
 
 function buildQuery(lat,lon,r){
  const b=bbox(lat,lon,r),w=bbox(lat,lon,r+10000),big=r>10000;
@@ -295,6 +299,13 @@ function buildQuery(lat,lon,r){
  way["building"="construction"](${b});
  way["railway"~"^(abandoned|disused)$"](${b});
  node["natural"="peak"](${b});
+ way["waterway"="dam"](${b});
+ way["man_made"="dam"](${b});
+ node["tourism"="viewpoint"](${b});
+ way["natural"="water"]["water"~"^(reservoir|lake|lagoon|basin)$"](${b});
+ way["natural"="water"][!"water"](${b});
+ relation["natural"="water"]["water"!~"^(river|canal|stream|ditch|drain|wastewater)$"](${b});
+ way["landuse"~"^(reservoir|basin)$"](${b});
  way["power"="line"](${b});
  way["highway"~"^(motorway|trunk|primary)$"](${b});
  way["landuse"="military"](${b});
@@ -305,6 +316,7 @@ out tags geom qt;
 (
  nwr["aeroway"~"^(aerodrome|airstrip|helipad|heliport)$"](${w});
  nwr["amenity"~"^(school|kindergarten|hospital|prison)$"](${b});
+ nwr["amenity"="parking"](${b});
  ${big?'':`way["highway"~"^(residential|living_street)$"](${b});`}
 );
 out tags center qt;${big?`
@@ -338,7 +350,7 @@ async function overpass(q,big){
 
 /* ---------- parse OSM into spots + hazards ---------- */
 function parse(data,minArea){
- const spots=[],H={air:[],sens:[],res:[],streets:[],power:[],road:[],mil:[]},seen=new Set();
+ const spots=[],H={air:[],sens:[],res:[],streets:[],parking:[],power:[],road:[],mil:[]},seen=new Set();
  for(const el of data.elements){
   const t=el.tags||{},key=el.type+el.id;
   const pt=el.center||(el.lat!=null?{lat:el.lat,lon:el.lon}:null);
@@ -348,6 +360,7 @@ function parse(data,minArea){
    if(pt)H.air.push({c:pr(pt.lat,pt.lon),ll:pt,cls,name:t.name||(heli?'Helipad':'Airfield')});
    continue;
   }
+  if(t.amenity==='parking'){if(pt)H.parking.push(pr(pt.lat,pt.lon));continue}
   if(t.amenity&&pt){H.sens.push({c:pr(pt.lat,pt.lon),ll:pt,kind:t.amenity,name:t.name||t.amenity});continue}
   const geo=()=>el.geometry.map(g=>pr(g.lat,g.lon));
   if(t.landuse==='residential'){
@@ -374,10 +387,11 @@ function parse(data,minArea){
   }else continue;
   const isPoint=!!ty[3];
   if(area<minArea&&!(isPoint&&el.type!=='relation'))continue;
+  if(ty[2]==='water'&&area<Math.max(minArea,20000))continue; // skip ponds
   if(t.access==='no'&&!isPoint)continue;
-  spots.push({id:key,src:'osm',tags:t,label:ty[1],kind:ty[2],isPoint,name:t.name||'',ll:c,p:pr(c.lat,c.lon),area,rings,poly,relief:null,bld:null});
+  spots.push({id:key,src:'osm',tags:t,label:ty[1],kind:ty[2],isPoint,name:t.name||'',ll:c,p:pr(c.lat,c.lon),area,rings,poly,bb:poly?shape(poly).bb:null,relief:null,bld:null});
  }
- H.sg=grid(H.streets);
+ H.sg=grid(H.streets);H.pg=grid(H.parking,400);
  return {spots,H};
 }
 
@@ -399,6 +413,14 @@ function score(s,H){
   else if(d<300&&x.kind!=='prison'){pts-=d<150?20:10;flags.push(['warn',`${x.kind==='hospital'?'Hospital':'School'} ${fmtDist(d)} away`]);break}}
  const urban=s.kind==='bando'||s.kind==='ruins'||s.kind==='works'||s.kind==='site'; // these are in towns by nature
  if(s.src==='import'){pts+=10;why.push('On your own list')}
+ if(s.lc){ // satellite land cover check
+  const o=s.lc.open,checkOpen=!urban&&!['water','dam','view','peak','cliff','quarry','rail'].includes(s.kind);
+  if(checkOpen&&o>=.6){pts+=6;why.push(`Satellite: ${Math.round(o*100)}% open ground`)}
+  else if(checkOpen&&o<.25){pts-=12;flags.push(['warn',`Satellite: mostly ${s.lc.trees>=s.lc.built?'trees':'buildings'}`])}
+  if(s.kind!=='water'&&s.lc.nearWater>=.08){pts+=st===STYLES.whoop?0:4;why.push('Next to water')}
+ }
+ if(H.pg){let pd=Infinity;for(const q of nearPts(H.pg,s.p,400))pd=Math.min(pd,d2(s.p,q));
+  if(pd<=400){pts+=3;why.push(`Parking ${fmtDist(pd)} away`)}}
  if(s.bld){ // real building count from OpenStreetMap
   const dens=s.bld.n/(Math.PI*s.bld.D**2/1e4); // buildings per hectare around the spot
   if(urban){
@@ -424,10 +446,12 @@ function score(s,H){
  if(H.road.some(l=>nearBB(s.p,l.bb,120)&&lineDist(s.p,l.pts)<120)){pts-=8;flags.push(['warn','Busy road nearby'])}
  const t=s.tags;
  if(t.access==='private'||t.access==='no'){pts-=8;flags.push(['warn','Private: ask owner'])}
- if(t.landuse==='farmland')flags.push(['warn','Ask the landowner']);
+ if(s.kind==='farm')flags.push(['warn','Ask the landowner']);
  if(t.leisure==='nature_reserve'||t.boundary==='protected_area')flags.push(['warn','Reserves often ban drones']);
  if(t.leisure==='park')flags.push(['warn','Check park rules']);
  if(s.kind==='site')flags.push(['warn','Could be an active site: no entry']);
+ if(s.kind==='water')flags.push(['warn','Over water a crash means a lost quad; launch from the shore']);
+ if(s.kind==='dam')flags.push(['warn','Dams may be guarded: check signs and ask']);
  if(s.kind==='bando'||s.kind==='works')flags.push(['warn','Check it is safe and not fenced off']);
  if(/^(wat\b|วัด)|temple|church|mosque|shrine|pagoda|chedi/i.test(s.name))flags.push(['warn','Religious site: be respectful, ask first']);
  else if(s.src==='wikidata'&&s.kind==='ruins')flags.push(['warn','Historic site: drone rules may apply']);
@@ -493,6 +517,83 @@ async function wikidata(lat,lon,r){
  }finally{clearTimeout(to)}
 }
 
+/* ---------- satellite land cover (Esri / Impact Observatory, Sentinel-2, 10 m) ----------
+   classes: 1 water, 2 trees, 4 flooded vegetation, 5 crops, 7 built-up, 8 bare ground, 10 clouds, 11 rangeland/open */
+const LC_URL='https://ic.imagery1.arcgis.com/arcgis/rest/services/Sentinel2_10m_LandCover/ImageServer';
+let lcTime=null;
+async function landcover(lat,lon,r){
+ if(!lcTime){try{const end=(await (await fetch(LC_URL+'?f=json')).json()).timeInfo.timeExtent[1];lcTime=[end-365*864e5,end]}catch{lcTime=[1735689600000,1767225599000]}}
+ const dLat=r/110540,dLon=r/(111320*Math.cos(lat*Math.PI/180));
+ const box=[lon-dLon,lat-dLat,lon+dLon,lat+dLat].map(v=>v.toFixed(6)).join(',');
+ const px=Math.min(1200,Math.round(2*r/10)); // 10 m pixels for small areas, coarser for big ones
+ const u=`${LC_URL}/exportImage?bbox=${box}&bboxSR=4326&imageSR=4326&size=${px},${px}&format=png&time=${lcTime.join(',')}&renderingRule=${encodeURIComponent('{"rasterFunction":"None"}')}&f=image`;
+ const ac=new AbortController(),to=setTimeout(()=>ac.abort(),40000);
+ try{
+  const res=await fetch(u,{signal:ac.signal});if(!res.ok)throw new Error('land cover '+res.status);
+  const bmp=await createImageBitmap(await res.blob()),W=bmp.width,H=bmp.height;
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;
+  const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.drawImage(bmp,0,0);
+  const d=ctx.getImageData(0,0,W,H).data,cls=new Uint8Array(W*H);
+  for(let i=0;i<W*H;i++)cls[i]=d[i*4];
+  return {cls,W,H,r,cw:2*r/W,ch:2*r/H};
+ }finally{clearTimeout(to)}
+}
+const lcIdx=(L,p)=>{const x=Math.floor((p[0]+L.r)/L.cw),y=Math.floor((L.r-p[1])/L.ch);return x<0||y<0||x>=L.W||y>=L.H?-1:y*L.W+x};
+const lcP=(L,x,y)=>[(x+.5)*L.cw-L.r,L.r-(y+.5)*L.ch];
+const OPEN=c=>c===5||c===8||c===11;
+
+/* share of open ground / trees / buildings / water inside a spot (or within its radius) */
+function lcStats(L,s){
+ let bb,test;
+ if(s.poly){bb=s.bb;test=p=>inPoly(p,s.poly)}
+ else{const rr=s.area?Math.sqrt(s.area/Math.PI):60;bb=[s.p[0]-rr,s.p[1]-rr,s.p[0]+rr,s.p[1]+rr];test=p=>d2(p,s.p)<=rr}
+ const x0=clamp(Math.floor((bb[0]+L.r)/L.cw),0,L.W-1),x1=clamp(Math.floor((bb[2]+L.r)/L.cw),0,L.W-1);
+ const y0=clamp(Math.floor((L.r-bb[3])/L.ch),0,L.H-1),y1=clamp(Math.floor((L.r-bb[1])/L.ch),0,L.H-1);
+ const step=Math.max(1,Math.ceil(Math.sqrt((x1-x0+1)*(y1-y0+1)/400)));
+ let n=0,open=0,trees=0,built=0,water=0;
+ const add=c=>{if(!c||c===10)return;n++;if(OPEN(c))open++;else if(c===2)trees++;else if(c===7)built++;else if(c===1)water++};
+ for(let y=y0;y<=y1;y+=step)for(let x=x0;x<=x1;x+=step)if(test(lcP(L,x,y)))add(L.cls[y*L.W+x]);
+ if(!n){const i=lcIdx(L,s.p);if(i>=0)add(L.cls[i])}
+ // water within 250 m (for "next to water")
+ let wn=0,wt=0;for(let dy=-250;dy<=250;dy+=50)for(let dx=-250;dx<=250;dx+=50){const i=lcIdx(L,[s.p[0]+dx,s.p[1]+dy]);if(i<0)continue;wt++;if(L.cls[i]===1)wn++}
+ return n?{open:open/n,trees:trees/n,built:built/n,water:water/n,nearWater:wt?wn/wt:0}:null;
+}
+
+/* open land that OpenStreetMap doesn't tag: connected patches of open ground / bare earth, and of fields */
+function lcSpots(L,spots,minArea,r){
+ const {cls,W,H}=L,cell=L.cw*L.ch,grp=c=>c===8||c===11?1:c===5?2:0;
+ const lab=new Int32Array(W*H),stack=new Int32Array(W*H),blobs=[];
+ for(let i=0;i<W*H;i++){const g=grp(cls[i]);if(!g||lab[i])continue;
+  const id=blobs.length+1;let sp=0,n=0,sx=0,sy=0,bare=0,minx=W,miny=H,maxx=0,maxy=0;
+  stack[sp++]=i;lab[i]=id;
+  while(sp){const j=stack[--sp],x=j%W,y=(j/W)|0;n++;sx+=x;sy+=y;if(cls[j]===8)bare++;
+   if(x<minx)minx=x;if(x>maxx)maxx=x;if(y<miny)miny=y;if(y>maxy)maxy=y;
+   if(x>0&&!lab[j-1]&&grp(cls[j-1])===g){lab[j-1]=id;stack[sp++]=j-1}
+   if(x<W-1&&!lab[j+1]&&grp(cls[j+1])===g){lab[j+1]=id;stack[sp++]=j+1}
+   if(y>0&&!lab[j-W]&&grp(cls[j-W])===g){lab[j-W]=id;stack[sp++]=j-W}
+   if(y<H-1&&!lab[j+W]&&grp(cls[j+W])===g){lab[j+W]=id;stack[sp++]=j+W}}
+  blobs.push({id,g,n,area:n*cell,cx:sx/n,cy:sy/n,bare:bare/n,bb:[minx,miny,maxx,maxy]});
+ }
+ const OPENK=new Set(['open','meadow','farm','grass','park','lot','beach','reserve','quarry','water']);
+ const big=blobs.filter(b=>b.area>=Math.max(minArea,10000)).sort((a,b)=>b.area-a.area).slice(0,300);
+ let added=0;
+ for(const b of big){
+  // representative point: the blob pixel closest to its centre (the centre itself may fall outside a curved patch)
+  let best=-1,bd=Infinity;const st=Math.max(1,Math.ceil(Math.sqrt(b.n/2500)));
+  for(let y=b.bb[1];y<=b.bb[3];y+=st)for(let x=b.bb[0];x<=b.bb[2];x+=st){const j=y*W+x;if(lab[j]!==b.id)continue;const dd=(x-b.cx)**2+(y-b.cy)**2;if(dd<bd){bd=dd;best=j}}
+  if(best<0)continue;
+  const p=lcP(L,best%W,(best/W)|0);if(Math.hypot(...p)>r)continue;
+  // already covered by an OpenStreetMap open area? then skip
+  if(spots.some(s=>OPENK.has(s.kind)&&(s.poly?nearBB(p,s.bb,0)&&inPoly(p,s.poly):d2(p,s.p)<Math.max(100,Math.sqrt(s.area||0)/2))))continue;
+  const ll={lat:P0.lat+p[1]/P0.ky,lon:P0.lon+p[0]/P0.kx};
+  const kind=b.g===2?'farm':b.bare>.5?'lot':'open';
+  spots.push({id:'lc:'+b.id,src:'landcover',tags:{},kind,isPoint:false,name:'',ll,p,area:b.area,rings:[],poly:null,relief:null,bld:null,
+   label:b.g===2?'Fields (satellite)':b.bare>.5?'Bare ground (satellite)':'Open land (satellite)'});
+  added++;
+ }
+ return added;
+}
+
 /* extra places (Wikidata, imported lists) join the candidates; ones on top of an OSM spot just add their name */
 function mergeExtra(spots,extra,src,r){
  for(const x of extra){
@@ -549,6 +650,7 @@ async function scan(lat,lon){
  weather(lat,lon);
  const big=r>10000,t0=Date.now(),tick=setInterval(()=>status(`Searching OpenStreetMap${$('#useWd').checked?' and Wikidata':''}… ${Math.round((Date.now()-t0)/1000)} s (${big?'large areas can take 2–3 minutes':'public servers can take up to a minute'})`),500);
  const wdP=$('#useWd').checked?wikidata(lat,lon,r).catch(()=>null):Promise.resolve([]);
+ const lcP=$('#useLc').checked?landcover(lat,lon,r).catch(()=>null):Promise.resolve(null);
  try{
   const data=await overpass(buildQuery(lat,lon,r),big);clearInterval(tick);
   const parsed=parse(data,minArea),H=parsed.H,spots=parsed.spots.filter(s=>Math.hypot(...s.p)<=r);
@@ -557,6 +659,9 @@ async function scan(lat,lon){
   if(wd)mergeExtra(spots,wd,'wikidata',r);
   for(const l of lists)mergeExtra(spots,l.places.map(x=>({...x,kind:'bando',label:'From “'+l.name+'”',list:l.name})),'import',r);
   if(!wd)status('Wikidata did not answer; showing OpenStreetMap results.');
+  const lc=await lcP;
+  if(lc){lcSpots(lc,spots,minArea,r);for(const s of spots)s.lc=lcStats(lc,s)}
+  else if($('#useLc').checked)status('Satellite land cover did not load; showing map data only.');
   spots.forEach(s=>score(s,H));
   current={spots,H};render();
   btn.disabled=false;
@@ -604,7 +709,7 @@ function popup(s){
  <div class="row"><button type="button" data-act="sat" data-ll="${ll}">Satellite</button><button type="button" data-act="save" data-id="${esc(s.id)}">Save</button></div>
  ${links(s.ll.lat,s.ll.lon)}</div>`;
 }
-const srcNote=s=>s.src==='wikidata'?' · from Wikidata':s.src==='import'?' · from your list “'+esc(s.list)+'”':s.also==='wikidata'?' · also on Wikidata':s.also==='import'?' · also in your list':'';
+const srcNote=s=>s.src==='landcover'?' · found on satellite land cover, not on the map':s.src==='wikidata'?' · from Wikidata':s.src==='import'?' · from your list “'+esc(s.list)+'”':s.also==='wikidata'?' · also on Wikidata':s.also==='import'?' · also in your list':'';
 function focusSpot(s){map.setView([s.ll.lat,s.ll.lon],Math.max(map.getZoom(),16));setTimeout(()=>s.marker.openPopup(),400);if(innerWidth<=760)$('#map').scrollIntoView({behavior:'smooth'})}
 
 /* ---------- my spots ---------- */
