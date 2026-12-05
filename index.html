@@ -76,6 +76,7 @@ button:disabled{opacity:.55;cursor:wait}
 .fine{font-size:13px;color:var(--muted);margin-top:auto;border-top:1px solid var(--line);padding-top:12px}
 .fine a{color:inherit}
 .pin{display:grid;place-items:center;border-radius:50%;color:#fff;font:700 14px/1 "Barlow Condensed",sans-serif;border:2px solid #fff;box-shadow:0 1px 4px #0006}
+.apt{width:24px;height:24px;border-radius:50%;background:#d93025;color:#fff;display:grid;place-items:center;font-size:14px;border:2px solid #fff;box-shadow:0 1px 4px #0006}
 .star{font-size:22px;line-height:1;color:var(--accent);text-shadow:0 0 2px #fff,0 1px 3px #0008}
 .leaflet-popup-content{font:14px/1.45 Barlow,sans-serif;margin:12px 14px;min-width:220px}
 .pop h4{margin:0 0 4px;font-size:16px}
@@ -136,6 +137,7 @@ dialog h2{margin:0;font:700 24px/1.1 "Barlow Condensed",sans-serif}
    <label class="chk wide"><input type="checkbox" id="useLc" checked> Find unmapped open land from satellite land cover</label>
   </div>
   <div id="status" class="status" role="status">Search a place or pan the map, then scan.</div>
+  <div id="airInfo" class="status" hidden></div>
   <button type="button" id="retryBtn" hidden>Retry building check</button>
   <section id="wx" class="wx" hidden></section>
   <nav class="tabs">
@@ -269,8 +271,23 @@ const styleNow=()=>STYLES[$('#style').value]||STYLES.all;
 // rough best possible raw score for a style, used to scale scores to 0-100
 const styleMax=st=>Math.max(...Object.values(st.base))+25*st.size+15*st.relief+20; // +20: building, satellite, water and parking bonuses
 
+/* places to avoid: [test, label, no-fly within (m), warn within (m), score penalty] — rough distances, not official zones */
+const AVOID=[
+ [t=>t.historic==='palace'||t.building==='palace'||/royal palace|พระราชวัง|พระตำหนัก/i.test(t.name||''),'Royal palace',1000,2000,20],
+ [t=>t.amenity==='prison','Prison',500,800,15],
+ [t=>t.office==='diplomatic'||t.amenity==='embassy','Embassy',150,300,15],
+ [t=>t.office==='government'||t.amenity==='townhall'||t.amenity==='courthouse','Government building',100,300,10],
+ [t=>t.power==='plant'||t.power==='substation','Power station',100,250,10],
+ [t=>t.amenity==='hospital','Hospital',0,300,15],
+ [t=>t.amenity==='school'||t.amenity==='kindergarten','School',0,300,15],
+ [t=>t.amenity==='police','Police station',0,200,6],
+ [t=>t.leisure==='stadium','Stadium (crowds on event days)',0,300,8],
+ [t=>t.landuse==='port'||t.industrial==='port','Port',0,300,6],
+];
+const avoidOf=t=>AVOID.find(([f])=>f(t));
+
 function buildQuery(lat,lon,r){
- const b=bbox(lat,lon,r),w=bbox(lat,lon,r+10000),big=r>10000;
+ const b=bbox(lat,lon,r),w=bbox(lat,lon,r+30000),e=bbox(lat,lon,r+2000),big=r>10000;
  // big areas: skip small grass patches and street-level detail, and fetch only outlines' boxes for housing
  return `[out:json][timeout:${big?180:90}];
 (
@@ -311,11 +328,25 @@ function buildQuery(lat,lon,r){
  way["landuse"="military"](${b});
  way["military"](${b});
  ${big?'':`way["landuse"="residential"](${b});`}
+ way["railway"="rail"](${b});
+ way["boundary"="national_park"](${b});
+ relation["boundary"="national_park"](${b});
+ relation["boundary"="protected_area"]["protect_class"~"^(1a|1b|2)$"](${b});
+ way["boundary"="protected_area"]["protect_class"~"^(1a|1b|2)$"](${b});
+ nwr["aeroway"~"^(aerodrome|airstrip)$"](${w});
+ way["aeroway"="runway"](${w});
 );
 out tags geom qt;
 (
- nwr["aeroway"~"^(aerodrome|airstrip|helipad|heliport)$"](${w});
- nwr["amenity"~"^(school|kindergarten|hospital|prison)$"](${b});
+ nwr["aeroway"~"^(helipad|heliport)$"](${e});
+ nwr["amenity"~"^(school|kindergarten|hospital|prison|police|townhall|courthouse|embassy)$"](${e});
+ nwr["office"~"^(government|diplomatic)$"](${e});
+ nwr["historic"="palace"](${e});
+ nwr["building"="palace"](${e});
+ nwr["name"~"Royal Palace|พระราชวัง|พระตำหนัก",i](${bbox(lat,lon,r+3000)});
+ nwr["power"~"^(plant|substation)$"](${e});
+ nwr["leisure"="stadium"](${e});
+ nwr["landuse"="port"](${e});
  nwr["amenity"="parking"](${b});
  ${big?'':`way["highway"~"^(residential|living_street)$"](${b});`}
 );
@@ -350,18 +381,27 @@ async function overpass(q,big){
 
 /* ---------- parse OSM into spots + hazards ---------- */
 function parse(data,minArea){
- const spots=[],H={air:[],sens:[],res:[],streets:[],parking:[],power:[],road:[],mil:[]},seen=new Set();
+ const spots=[],H={air:[],sens:[],res:[],streets:[],parking:[],power:[],road:[],mil:[],rail:[],parks:[]},seen=new Set(),runways=[];
+ // all line pieces of a way / relation, in local metres
+ const lines=el=>el.geometry?[el.geometry.map(g=>pr(g.lat,g.lon))]:el.members?el.members.filter(m=>m.geometry&&m.role!=='inner').map(m=>m.geometry.map(g=>pr(g.lat,g.lon))):[];
  for(const el of data.elements){
   const t=el.tags||{},key=el.type+el.id;
-  const pt=el.center||(el.lat!=null?{lat:el.lat,lon:el.lon}:null);
-  if(t.aeroway){
-   const heli=t.aeroway==='helipad'||t.aeroway==='heliport';
-   const cls=heli?'heli':(t.icao||t.iata||/international|regional|public/.test(t['aerodrome:type']||t.aerodrome||''))?'major':t.aeroway==='airstrip'?'strip':'minor';
-   if(pt)H.air.push({c:pr(pt.lat,pt.lon),ll:pt,cls,name:t.name||(heli?'Helipad':'Airfield')});
+  const pt=el.center||(el.lat!=null?{lat:el.lat,lon:el.lon}:null)||(el.bounds?{lat:(el.bounds.minlat+el.bounds.maxlat)/2,lon:(el.bounds.minlon+el.bounds.maxlon)/2}:null);
+  if(t.aeroway==='helipad'||t.aeroway==='heliport'){if(pt)H.air.push({cls:'heli',c:pr(pt.lat,pt.lon),ll:pt,segs:[],polys:[],name:t.name||'Helipad'});continue}
+  if(t.aeroway==='runway'){const L=lines(el);if(L.length)runways.push({L,t});continue}
+  if(t.aeroway==='aerodrome'||t.aeroway==='airstrip'){
+   if(!pt)continue;
+   const big=t.icao||t.iata||t.military||/international|regional|public|military/.test((t['aerodrome:type']||'')+(t.aerodrome||''));
+   const L=lines(el),segs=L.map(shape);
+   H.air.push({cls:big?'major':t.aeroway==='airstrip'?'strip':'minor',c:pr(pt.lat,pt.lon),ll:pt,segs,polys:segs.filter(s=>s.pts.length>3&&d2(s.pts[0],s.pts[s.pts.length-1])<1),
+    name:t.name||t['name:en']||(t.aeroway==='airstrip'?'Airstrip':'Airfield')});
    continue;
   }
   if(t.amenity==='parking'){if(pt)H.parking.push(pr(pt.lat,pt.lon));continue}
-  if(t.amenity&&pt){H.sens.push({c:pr(pt.lat,pt.lon),ll:pt,kind:t.amenity,name:t.name||t.amenity});continue}
+  const av=avoidOf(t);
+  if(av&&pt){H.sens.push({c:pr(pt.lat,pt.lon),ll:pt,av,name:t.name||t['name:en']||av[1]});continue}
+  if(t.boundary&&el.type!=='node'){const L=lines(el);if(L.length){const all=L.flat();H.parks.push({ways:L,bb:shape(all).bb,name:t.name||t['name:en']||'Protected area'})}continue}
+  if(t.railway==='rail'&&el.geometry){H.rail.push(shape(el.geometry.map(g=>pr(g.lat,g.lon))));continue}
   const geo=()=>el.geometry.map(g=>pr(g.lat,g.lon));
   if(t.landuse==='residential'){
    if(el.geometry)H.res.push(shape(geo()));
@@ -391,6 +431,15 @@ function parse(data,minArea){
   if(t.access==='no'&&!isPoint)continue;
   spots.push({id:key,src:'osm',tags:t,label:ty[1],kind:ty[2],isPoint,name:t.name||'',ll:c,p:pr(c.lat,c.lon),area,rings,poly,bb:poly?shape(poly).bb:null,relief:null,bld:null});
  }
+ // runways belong to the airport around them (or nearest within 5 km); a lone runway counts as an airfield
+ for(const rw of runways){
+  const m=rw.L[0][Math.floor(rw.L[0].length/2)];
+  let host=H.air.find(a=>a.cls!=='heli'&&a.polys.some(p=>nearBB(m,p.bb,0)&&inPoly(m,p.pts)));
+  if(!host){let bd=5000;for(const a of H.air)if(a.cls!=='heli'&&d2(a.c,m)<bd){bd=d2(a.c,m);host=a}}
+  if(!host){host={cls:'minor',c:m,ll:{lat:P0.lat+m[1]/P0.ky,lon:P0.lon+m[0]/P0.kx},segs:[],polys:[],name:'Runway'};H.air.push(host)}
+  host.segs.push(...rw.L.map(shape));
+ }
+ for(const a of H.air)a.ext=Math.max(0,...a.segs.flatMap(s=>s.pts.map(p=>d2(p,a.c))));
  H.sg=grid(H.streets);H.pg=grid(H.parking,400);
  return {spots,H};
 }
@@ -402,15 +451,20 @@ function score(s,H){
  if(s.relief!=null){const r=clamp(s.relief/4,0,15)*st.relief;pts+=r;if(s.relief>=10)why.push(Math.round(s.relief)+' m of height change')}
  // airports: no-fly inside the ring (only the nearest one is listed); helipads: warning, no-fly only very close
  let air=null,heli=null;
- for(const a of H.air){const d=d2(s.p,a.c);if(d>=airR(a))continue;
+ for(const a of H.air){const R=airR(a);if(d2(s.p,a.c)>=R+a.ext)continue;const d=airDist(a,s.p);if(d>=R)continue;
   if(a.cls==='heli'){if(!heli||d<heli.d)heli={a,d}}else if(!air||d<air.d)air={a,d}}
- if(air){restricted=true;flags.push(['no',`${fmtDist(air.d)} from ${air.a.name}`])}
+ if(air){restricted=true;flags.push(['no',air.d?`${fmtDist(air.d)} from ${air.a.name}`:`Inside ${air.a.name}`])}
  if(heli){if(heli.d<150){restricted=true;flags.push(['no',`Helipad ${fmtDist(heli.d)} away`])}
   else{pts-=10;flags.push(['warn',`Helipad ${fmtDist(heli.d)} away: watch for helicopters`])}}
  for(const m of H.mil){if(nearBB(s.p,m.bb,300)&&(inPoly(s.p,m.pts)||lineDist(s.p,m.pts)<300)){restricted=true;flags.push(['no','Military area'])}}
- for(const x of H.sens){const d=d2(s.p,x.c);
-  if(x.kind==='prison'&&d<500){restricted=true;flags.push(['no','Prison nearby'])}
-  else if(d<300&&x.kind!=='prison'){pts-=d<150?20:10;flags.push(['warn',`${x.kind==='hospital'?'Hospital':'School'} ${fmtDist(d)} away`]);break}}
+ // places to avoid: nearest of each kind only
+ const nearest=new Map();
+ for(const x of H.sens){const d=d2(s.p,x.c);if(d>=x.av[3])continue;const k=x.av[1];if(!nearest.has(k)||d<nearest.get(k).d)nearest.set(k,{x,d})}
+ for(const {x,d} of nearest.values()){const [,label,noFly,warn,pen]=x.av;
+  if(d<noFly){restricted=true;flags.push(['no',`${label} ${fmtDist(d)} away`])}
+  else{pts-=d<warn/2?pen:pen/2;flags.push(['warn',`${label} ${fmtDist(d)} away`])}}
+ for(const pk of H.parks)if(nearBB(s.p,pk.bb,0)&&inSegs(s.p,pk.ways)){pts-=15;flags.push(['warn',`In ${pk.name}: drones need a park permit`]);break}
+ if(H.rail.some(l=>nearBB(s.p,l.bb,60)&&lineDist(s.p,l.pts)<60)){pts-=6;flags.push(['warn','Railway line nearby'])}
  const urban=s.kind==='bando'||s.kind==='ruins'||s.kind==='works'||s.kind==='site'; // these are in towns by nature
  if(s.src==='import'){pts+=10;why.push('On your own list')}
  if(s.lc){ // satellite land cover check
@@ -456,6 +510,23 @@ function score(s,H){
  if(/^(wat\b|วัด)|temple|church|mosque|shrine|pagoda|chedi/i.test(s.name))flags.push(['warn','Religious site: be respectful, ask first']);
  else if(s.src==='wikidata'&&s.kind==='ruins')flags.push(['warn','Historic site: drone rules may apply']);
  s.score=clamp(Math.round(pts*100/(styleMax(st)*.85)),0,100);s.why=why;s.flags=dedupe(flags);s.restricted=restricted;
+}
+// distance from an airport's boundary or runways (0 inside its boundary); helipads and untraced airfields use their point
+function airDist(a,p){
+ if(!a.segs.length)return d2(p,a.c);
+ if(a.polys.some(q=>nearBB(p,q.bb,0)&&inPoly(p,q.pts)))return 0;
+ let m=Infinity;for(const s of a.segs)m=Math.min(m,s.pts.length===1?d2(p,s.pts[0]):lineDist(p,s.pts));return m;
+}
+// point-in-area for multipolygon pieces that may not be joined into rings: count edge crossings over all pieces
+function inSegs(p,ways){let c=false;for(const w of ways)for(let i=1;i<w.length;i++){const a=w[i-1],b=w[i];
+ if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
+// keep-out outline around an airport: walk out along 72 directions until the distance reaches the ring size
+function airOutline(a,R){
+ const out=[],hi0=R+a.ext+10;
+ for(let k=0;k<72;k++){const u=[Math.cos(k*Math.PI/36),Math.sin(k*Math.PI/36)];let lo=0,hi=hi0;
+  for(let i=0;i<22;i++){const m=(lo+hi)/2;if(airDist(a,[a.c[0]+u[0]*m,a.c[1]+u[1]*m])<R)lo=m;else hi=m}
+  out.push([a.c[0]+u[0]*hi,a.c[1]+u[1]*hi])}
+ return out;
 }
 function airR(a){const buf=+$('#airBuf').value||9000;return a.cls==='heli'?800:a.cls==='major'?buf:a.cls==='strip'?Math.min(1500,buf):Math.min(3000,buf)}
 const dedupe=f=>[...new Map(f.map(x=>[x[1],x])).values()];
@@ -643,7 +714,7 @@ async function weather(lat,lon){
 let current={spots:[],H:null};
 async function scan(lat,lon){
  const r=+$('#radius').value,minArea=+$('#minArea').value,btn=$('#scanBtn');
- store.set('fpv.last',{lat,lon});setProj(lat,lon);btn.disabled=true;$('#retryBtn').hidden=true;
+ store.set('fpv.last',{lat,lon});setProj(lat,lon);btn.disabled=true;$('#retryBtn').hidden=true;$('#airInfo').hidden=true;
  if(scanCircle)scanCircle.remove();
  scanCircle=L.circle([lat,lon],{radius:r,color:'#ff5a1f',weight:1.5,dashArray:'6 6',fill:false,interactive:false}).addTo(map);
  map.fitBounds(scanCircle.getBounds(),{padding:[10,10]});
@@ -685,14 +756,27 @@ function render(){
   if(top)s.rings.forEach(g=>L.polyline(g.map(p=>[p.lat,p.lon]),{color:col,weight:2,opacity:.8,interactive:false}).addTo(areaLayer));
  });
  if($('#showHaz').checked){
-  H.air.forEach(a=>{const heli=a.cls==='heli',r=airR(a);
-   L.circle([a.ll.lat,a.ll.lon],{radius:r,color:heli?'#d99a00':'#d93025',weight:heli?1:1.5,dashArray:heli?'3 5':null,fillOpacity:heli?.03:.08})
-    .bindTooltip(heli?`${esc(a.name)}: watch for helicopters within ${fmtDist(r)}`:`${esc(a.name)}: approx. ${fmtDist(r)} keep-out`).addTo(hazLayer)});
-  H.sens.forEach(x=>L.circleMarker([x.ll.lat,x.ll.lon],{radius:6,color:'#d93025',fillColor:'#d93025',fillOpacity:.6,weight:1}).bindTooltip(esc(x.name)).addTo(hazLayer));
   const inv=p=>[p[1]/P0.ky+P0.lat,p[0]/P0.kx+P0.lon];
+  H.air.forEach(a=>{const r=airR(a);
+   if(a.cls==='heli'){L.circle([a.ll.lat,a.ll.lon],{radius:r,color:'#d99a00',weight:1,dashArray:'3 5',fillOpacity:.03})
+    .bindTooltip(`${esc(a.name)}: watch for helicopters within ${fmtDist(r)}`).addTo(hazLayer);return}
+   if(!a.outline||a.outlineR!==r){a.outline=airOutline(a,r).map(inv);a.outlineR=r} // cached: only redone when the distance setting changes
+   L.polygon(a.outline,{color:'#d93025',weight:1.5,fillOpacity:.07}).bindTooltip(`${esc(a.name)}: about ${fmtDist(r)} keep-out from runways and boundary`).addTo(hazLayer);
+   a.segs.forEach(sg=>L.polyline(sg.pts.map(inv),{color:'#d93025',weight:2,interactive:false}).addTo(hazLayer));
+   L.marker([a.ll.lat,a.ll.lon],{icon:L.divIcon({className:'',html:'<div class="apt">✈</div>',iconSize:[24,24]}),interactive:false}).addTo(hazLayer);
+  });
+  H.sens.forEach(x=>{const nf=x.av[2]>0;
+   L.circleMarker([x.ll.lat,x.ll.lon],{radius:6,color:nf?'#d93025':'#d99a00',fillColor:nf?'#d93025':'#d99a00',fillOpacity:.6,weight:1})
+    .bindTooltip(`${esc(x.name)}${x.name!==x.av[1]?' · '+esc(x.av[1]):''}${nf?`: no-fly within ${fmtDist(x.av[2])}`:''}`).addTo(hazLayer)});
+  H.parks.forEach(pk=>pk.ways.forEach(w=>L.polyline(w.map(inv),{color:'#1f9d55',weight:1.5,dashArray:'6 4',interactive:false}).addTo(hazLayer)));
   H.power.forEach(l=>L.polyline(l.pts.map(inv),{color:'#7b3fe4',weight:2,dashArray:'4 4',interactive:false}).addTo(hazLayer));
   H.mil.forEach(m=>L.polygon(m.pts.map(inv),{color:'#d93025',weight:1,fillOpacity:.12}).bindTooltip(esc(m.name)).addTo(hazLayer));
  }
+ // nearest airport to the scan centre, even when it is outside the search circle
+ const apts=H.air.filter(a=>a.cls!=='heli').map(a=>({a,d:airDist(a,[0,0])})).sort((x,y)=>x.d-y.d);
+ $('#airInfo').hidden=false;
+ $('#airInfo').textContent=apts.length?`Nearest airfield: ${apts[0].a.name}, ${fmtDist(apts[0].d)} from the scan centre (keep-out ${fmtDist(airR(apts[0].a))}).`
+  :`No airfield found within ${fmtDist(+$('#radius').value+30000)}.`;
  $('#nRes').textContent=list.length?`(${list.length})`:'';
  $('#results').innerHTML=list.length?list.slice(0,60).map((s,i)=>`<li class="item" data-i="${i}" tabindex="0">
   <span class="badge" style="background:${colorFor(s)}">${s.restricted?'✕':s.score}</span>
