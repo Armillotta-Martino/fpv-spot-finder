@@ -2,6 +2,9 @@
 
 A map app that suggests places to fly FPV: open ground, abandoned buildings, quarries and hills near you, scored and checked against airfields and sensitive places.
 
+- Flying styles (all-round, freestyle, cinematic, mountain surfing, tiny whoop) change what scores high
+- The top spots are checked against real building counts and terrain relief
+- Finds bandos from many tags: abandoned or disused buildings, industrial sites, stalled construction, abandoned railways
 - Candidates and hazards come from OpenStreetMap (Overpass API)
 - Wind, gusts and terrain relief come from Open-Meteo
 - Place search uses Photon

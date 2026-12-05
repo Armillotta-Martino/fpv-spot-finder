@@ -18,7 +18,7 @@
  --muted:light-dark(#5d6670,#9aa4ae);--line:light-dark(#e1e5e9,#2a2f35);--soft:light-dark(#f5f6f8,#20242a);
  --accent:#ff5a1f;--good:#1f9d55;--ok:#d99a00;--meh:#8a96a3;--bad:#d93025}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
 .app{display:grid;grid-template-columns:400px minmax(0,1fr);height:100dvh}
@@ -38,7 +38,7 @@ button:disabled{opacity:.55;cursor:wait}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
 .opts{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;font-size:14px;color:var(--muted)}
-.opts label{display:grid;gap:4px}
+.opts label{display:grid;gap:4px}.opts .wide{grid-column:1/-1}
 .opts .chk{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:15px;min-height:32px}
 .chk input{width:18px;height:18px;accent-color:var(--accent)}
 .status{font-size:14px;color:var(--muted);min-height:21px}
@@ -107,16 +107,29 @@ dialog h2{margin:0;font:700 24px/1.1 "Barlow Condensed",sans-serif}
    <button type="button" id="scanBtn" class="primary">Scan map centre</button>
   </div>
   <div class="opts">
+   <label class="wide">Flying style
+    <select id="style">
+     <option value="all">All-round</option>
+     <option value="freestyle">Freestyle: bandos, lots, obstacles</option>
+     <option value="cinematic">Cinematic / cruising: views, beaches, hills</option>
+     <option value="mountain">Mountain surfing / dives: steep terrain</option>
+     <option value="whoop">Tiny whoop: small quiet spots</option>
+    </select>
+   </label>
    <label>Search radius
     <select id="radius"><option value="2000">2 km</option><option value="4000" selected>4 km</option><option value="7000">7 km</option></select>
    </label>
    <label>Smallest area
     <select id="minArea"><option value="2000">0.2 ha</option><option value="5000" selected>0.5 ha</option><option value="20000">2 ha</option><option value="100000">10 ha</option></select>
    </label>
+   <label class="wide">Keep away from airports
+    <select id="airBuf"><option value="5000">5 km</option><option value="8000">8 km</option><option value="9000" selected>9 km (Thailand rule)</option></select>
+   </label>
    <label class="chk"><input type="checkbox" id="hideRestricted" checked> Hide no-fly spots</label>
    <label class="chk"><input type="checkbox" id="showHaz" checked> Show hazards</label>
   </div>
   <div id="status" class="status" role="status">Search a place or pan the map, then scan.</div>
+  <button type="button" id="retryBtn" hidden>Retry building check</button>
   <section id="wx" class="wx" hidden></section>
   <nav class="tabs">
    <button type="button" data-tab="results" class="on">Suggested <span id="nRes"></span></button>
@@ -161,7 +174,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
 
 /* ---------- map ---------- */
 const last=store.get('fpv.last',null);
@@ -195,25 +208,47 @@ const links=(la,lo)=>`<div class="links"><a href="${gmaps(la,lo)}" target="_blan
 const fmtDist=m=>m>=1000?(m/1000).toFixed(1)+' km':Math.round(m)+' m';
 
 /* ---------- classification ---------- */
+const dis=t=>t.disused==='yes'||t.abandoned==='yes';
+// [test, label, key, isPointLike (kept even when smaller than the minimum area)]
 const TYPES=[
- [t=>t['abandoned:building']||(t.building&&(t.abandoned==='yes'||t.disused==='yes'))||t.building==='ruins','Abandoned building (bando)',32],
- [t=>t.historic==='ruins'||t.ruins==='yes','Ruins',28],
- [t=>t.landuse==='quarry','Quarry',30],
- [t=>t.natural==='cliff','Cliff / ridge',24],
- [t=>t.natural==='peak','Hilltop / peak',22],
- [t=>t.landuse==='brownfield'||t.landuse==='landfill','Brownfield / empty lot',24],
- [t=>t.natural==='beach'||t.natural==='sand','Beach / sand',20],
- [t=>/^(heath|grassland|scrub|bare_rock)$/.test(t.natural||''),'Open heath / grassland',20],
- [t=>/^(meadow|greenfield|village_green)$/.test(t.landuse||'')||t.leisure==='common','Meadow / open field',20],
- [t=>t.landuse==='farmland','Farmland',12],
- [t=>t.landuse==='grass','Grass area',9],
- [t=>t.leisure==='park','Park',10],
- [t=>t.leisure==='nature_reserve','Nature reserve',4],
+ [t=>t['abandoned:building']||t['disused:building']||(t.building&&dis(t))||t.building==='ruins'||t['abandoned:amenity']||t['disused:amenity'],'Abandoned building (bando)','bando',1],
+ [t=>t.historic==='ruins'||t.ruins==='yes','Ruins','ruins',1],
+ [t=>t['abandoned:man_made']||t['disused:man_made']||t['abandoned:landuse']||t['disused:landuse']||((t.landuse==='industrial'||t.man_made==='works')&&dis(t)),'Disused industrial site','works',1],
+ [t=>t.landuse==='construction'||t.building==='construction','Construction site (may be stalled)','site',1],
+ [t=>/^(abandoned|disused)$/.test(t.railway||''),'Abandoned railway','rail',1],
+ [t=>t.landuse==='quarry','Quarry','quarry',1],
+ [t=>t.natural==='cliff','Cliff / ridge','cliff',1],
+ [t=>t.natural==='peak','Hilltop / peak','peak',1],
+ [t=>t.landuse==='brownfield'||t.landuse==='landfill','Brownfield / empty lot','lot',1],
+ [t=>t.natural==='beach'||t.natural==='sand','Beach / sand','beach',0],
+ [t=>/^(heath|grassland|scrub|bare_rock)$/.test(t.natural||''),'Open heath / grassland','open',0],
+ [t=>/^(meadow|greenfield|village_green)$/.test(t.landuse||'')||t.leisure==='common','Meadow / open field','meadow',0],
+ [t=>t.landuse==='farmland','Farmland','farm',0],
+ [t=>t.landuse==='grass','Grass area','grass',0],
+ [t=>t.leisure==='park','Park','park',0],
+ [t=>t.leisure==='nature_reserve','Nature reserve','reserve',0],
 ];
 const typeOf=t=>TYPES.find(([f])=>f(t));
 
+/* Flying styles: base points per spot type, plus weights for size, terrain and crowding */
+const STYLES={
+ all:      {name:'All-round',size:1,relief:1,crowd:1,
+            base:{bando:32,ruins:28,works:30,site:24,rail:18,quarry:30,cliff:24,peak:22,lot:24,beach:20,open:20,meadow:20,farm:12,grass:9,park:10,reserve:4}},
+ freestyle:{name:'Freestyle',size:.6,relief:.5,crowd:.8,
+            base:{bando:42,ruins:34,works:38,site:32,rail:22,quarry:30,cliff:18,peak:10,lot:28,beach:14,open:16,meadow:18,farm:10,grass:8,park:10,reserve:2}},
+ cinematic:{name:'Cinematic / cruising',size:1.2,relief:1,crowd:1,
+            base:{bando:14,ruins:22,works:10,site:6,rail:16,quarry:24,cliff:30,peak:32,lot:8,beach:32,open:26,meadow:22,farm:16,grass:6,park:8,reserve:6}},
+ mountain: {name:'Mountain surfing / dives',size:.6,relief:2,crowd:.8,
+            base:{bando:6,ruins:10,works:6,site:4,rail:6,quarry:30,cliff:36,peak:36,lot:4,beach:10,open:22,meadow:14,farm:8,grass:4,park:6,reserve:6}},
+ whoop:    {name:'Tiny whoop',size:.3,relief:0,crowd:1.2,
+            base:{bando:30,ruins:24,works:20,site:16,rail:12,quarry:10,cliff:6,peak:8,lot:20,beach:16,open:16,meadow:22,farm:8,grass:18,park:22,reserve:2}},
+};
+const styleNow=()=>STYLES[$('#style').value]||STYLES.all;
+// rough best possible raw score for a style, used to scale scores to 0-100
+const styleMax=st=>Math.max(...Object.values(st.base))+25*st.size+15*st.relief+8;
+
 function buildQuery(lat,lon,r){
- const b=bbox(lat,lon,r),w=bbox(lat,lon,r+8000);
+ const b=bbox(lat,lon,r),w=bbox(lat,lon,r+10000);
  return `[out:json][timeout:90];
 (
  way["leisure"~"^(park|nature_reserve|common)$"](${b});
@@ -228,6 +263,18 @@ function buildQuery(lat,lon,r){
  nwr["building"]["abandoned"="yes"](${b});
  nwr["building"]["disused"="yes"](${b});
  nwr["building"="ruins"](${b});
+ nwr["disused:building"](${b});
+ nwr["abandoned:amenity"](${b});
+ nwr["disused:amenity"](${b});
+ nwr["abandoned:man_made"](${b});
+ nwr["disused:man_made"](${b});
+ nwr["abandoned:landuse"](${b});
+ nwr["disused:landuse"](${b});
+ way["landuse"="industrial"]["disused"="yes"](${b});
+ nwr["man_made"="works"]["disused"="yes"](${b});
+ way["landuse"="construction"](${b});
+ way["building"="construction"](${b});
+ way["railway"~"^(abandoned|disused)$"](${b});
  node["natural"="peak"](${b});
  way["power"="line"](${b});
  way["highway"~"^(motorway|trunk|primary)$"](${b});
@@ -244,18 +291,26 @@ out tags geom qt;
 out tags center qt;`;
 }
 
+async function overpassOnce(url,q,ms){
+ const ac=new AbortController(),to=setTimeout(()=>ac.abort(),ms);
+ try{
+  const r=await fetch(url,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ac.signal});
+  if(!r.ok){const e=new Error('HTTP '+r.status);e.busy=[429,502,503,504].includes(r.status);throw e}
+  const j=JSON.parse(await r.text()); // mirrors sometimes answer 200 with an HTML error page
+  if(!Array.isArray(j.elements)||(j.remark&&/error/i.test(j.remark)&&!j.elements.length))throw new Error('server error');
+  return j;
+ }catch(e){throw e.name==='AbortError'?new Error('timed out'):e}
+ finally{clearTimeout(to)}
+}
 async function overpass(q){
  let lastErr;
- for(const [i,url] of OVERPASS.entries()){
-  const ac=new AbortController(),to=setTimeout(()=>ac.abort(),i?40000:80000);
-  try{
-   const r=await fetch(url,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ac.signal});
-   if(!r.ok)throw new Error('HTTP '+r.status);
-   const j=JSON.parse(await r.text()); // mirrors sometimes answer 200 with an HTML error page
-   if(!Array.isArray(j.elements)||(j.remark&&/error/i.test(j.remark)&&!j.elements.length))throw new Error('server error');
-   return j;
-  }catch(e){lastErr=e.name==='AbortError'?new Error('timed out'):e}
-  finally{clearTimeout(to)}
+ // main server: up to 3 tries, waiting when it says it's busy (rate limit)
+ for(let a=0;a<3;a++){
+  try{return await overpassOnce(OVERPASS[0],q,80000)}
+  catch(e){lastErr=e;if(!e.busy||a===2)break;await new Promise(ok=>setTimeout(ok,(a+1)*8000))}
+ }
+ for(const url of OVERPASS.slice(1)){
+  try{return await overpassOnce(url,q,40000)}catch(e){lastErr=e}
  }
  throw lastErr;
 }
@@ -267,9 +322,9 @@ function parse(data,minArea){
   const t=el.tags||{},key=el.type+el.id;
   const pt=el.center||(el.lat!=null?{lat:el.lat,lon:el.lon}:null);
   if(t.aeroway){
-   const big=t.icao||t.iata||/international|regional|public/.test(t['aerodrome:type']||t.aerodrome||'');
-   const r=t.aeroway==='helipad'||t.aeroway==='heliport'?800:big?5000:t.aeroway==='airstrip'?1500:3000;
-   if(pt)H.air.push({c:pr(pt.lat,pt.lon),ll:pt,r,name:t.name||(t.aeroway==='helipad'?'Helipad':'Airfield'),kind:t.aeroway});
+   const heli=t.aeroway==='helipad'||t.aeroway==='heliport';
+   const cls=heli?'heli':(t.icao||t.iata||/international|regional|public/.test(t['aerodrome:type']||t.aerodrome||''))?'major':t.aeroway==='airstrip'?'strip':'minor';
+   if(pt)H.air.push({c:pr(pt.lat,pt.lon),ll:pt,cls,name:t.name||(heli?'Helipad':'Airfield')});
    continue;
   }
   if(t.amenity&&pt){H.sens.push({c:pr(pt.lat,pt.lon),ll:pt,kind:t.amenity,name:t.name||t.amenity});continue}
@@ -280,39 +335,58 @@ function parse(data,minArea){
   if((t.landuse==='military'||t.military)&&el.geometry){H.mil.push({pts:el.geometry.map(g=>pr(g.lat,g.lon)),name:t.name||'Military area'});continue}
   if(seen.has(key))continue;seen.add(key);
   const ty=typeOf(t);if(!ty)continue;
-  let c,area=0,rings=[];
+  let c,area=0,rings=[],poly=null;
   if(el.type==='node'){c={lat:el.lat,lon:el.lon}}
   else if(el.type==='way'&&el.geometry){
    const g=el.geometry;rings=[g];
    c={lat:g.reduce((s,p)=>s+p.lat,0)/g.length,lon:g.reduce((s,p)=>s+p.lon,0)/g.length};
-   if(closed(g))area=polyArea(g.map(p=>pr(p.lat,p.lon)));
+   if(closed(g)){poly=g.map(p=>pr(p.lat,p.lon));area=polyArea(poly)}
   }else if(el.type==='relation'&&el.members){
    const outs=el.members.filter(m=>m.role!=='inner'&&m.geometry);rings=outs.map(m=>m.geometry);
    const b=el.bounds;if(!b)continue;c={lat:(b.minlat+b.maxlat)/2,lon:(b.minlon+b.maxlon)/2};
    for(const m of outs)area+=closed(m.geometry)?polyArea(m.geometry.map(p=>pr(p.lat,p.lon))):0;
    if(!area){const a=pr(b.minlat,b.minlon),z=pr(b.maxlat,b.maxlon);area=Math.abs((z[0]-a[0])*(z[1]-a[1]))*.5}
   }else continue;
-  const isPoint=ty[2]>=22;
+  const isPoint=!!ty[3];
   if(area<minArea&&!(isPoint&&el.type!=='relation'))continue;
-  if(t.access==='no'&&ty[2]<22)continue;
-  spots.push({id:key,tags:t,label:ty[1],base:ty[2],name:t.name||'',ll:c,p:pr(c.lat,c.lon),area,rings,relief:null});
+  if(t.access==='no'&&!isPoint)continue;
+  spots.push({id:key,tags:t,label:ty[1],kind:ty[2],isPoint,name:t.name||'',ll:c,p:pr(c.lat,c.lon),area,rings,poly,relief:null,bld:null});
  }
  return {spots,H};
 }
 
 function score(s,H){
- let pts=s.base;const why=[],flags=[];let restricted=false;
- if(s.area){const z=clamp(10*Math.log10(s.area/1000),0,25);pts+=z;why.push('Size '+fmtArea(s.area))}
- if(s.relief!=null){const r=clamp(s.relief/4,0,15);pts+=r;if(s.relief>=10)why.push(Math.round(s.relief)+' m of height change')}
- for(const a of H.air){const d=d2(s.p,a.c);if(d<a.r){restricted=true;flags.push(['no',`${fmtDist(d)} from ${a.name}`])}}
+ const st=styleNow();
+ let pts=st.base[s.kind]??10;const why=[],flags=[];let restricted=false;
+ if(s.area){const z=clamp(10*Math.log10(s.area/1000),0,25)*st.size;pts+=z;why.push('Size '+fmtArea(s.area))}
+ if(s.relief!=null){const r=clamp(s.relief/4,0,15)*st.relief;pts+=r;if(s.relief>=10)why.push(Math.round(s.relief)+' m of height change')}
+ // airports: no-fly inside the ring (only the nearest one is listed); helipads: warning, no-fly only very close
+ let air=null,heli=null;
+ for(const a of H.air){const d=d2(s.p,a.c);if(d>=airR(a))continue;
+  if(a.cls==='heli'){if(!heli||d<heli.d)heli={a,d}}else if(!air||d<air.d)air={a,d}}
+ if(air){restricted=true;flags.push(['no',`${fmtDist(air.d)} from ${air.a.name}`])}
+ if(heli){if(heli.d<150){restricted=true;flags.push(['no',`Helipad ${fmtDist(heli.d)} away`])}
+  else{pts-=10;flags.push(['warn',`Helipad ${fmtDist(heli.d)} away: watch for helicopters`])}}
  for(const m of H.mil){if(inPoly(s.p,m.pts)||lineDist(s.p,m.pts)<300){restricted=true;flags.push(['no','Military area'])}}
  for(const x of H.sens){const d=d2(s.p,x.c);
   if(x.kind==='prison'&&d<500){restricted=true;flags.push(['no','Prison nearby'])}
   else if(d<300&&x.kind!=='prison'){pts-=20;flags.push(['warn',`${x.kind==='hospital'?'Hospital':'School'} ${fmtDist(d)} away`]);break}}
- const inRes=H.res.some(p=>inPoly(s.p,p)),nearRes=!inRes&&H.res.some(p=>lineDist(s.p,p)<200);
- const streets=H.streets.filter(q=>d2(s.p,q)<300).length;
- if(inRes||streets>=10){pts-=14;flags.push(['warn','In a built-up area'])}
- else if(nearRes||streets>=4){pts-=6;why.push('Some houses nearby')}else why.push('Away from housing');
+ if(s.bld){ // real building count from OpenStreetMap
+  const dens=s.bld.n/(Math.PI*s.bld.D**2/1e4); // buildings per hectare around the spot
+  if(s.kind==='bando'||s.kind==='ruins'||s.kind==='works'||s.kind==='site'){
+   if(dens>12){pts-=8*st.crowd;flags.push(['warn','Dense buildings around'])}
+  }
+  else if(dens<0.3){pts+=8;why.push('Almost no buildings around')}
+  else if(dens<1.5){pts+=3;why.push('Few buildings around')}
+  else if(dens<5){pts-=6*st.crowd;flags.push(['warn','Some buildings around'])}
+  else{pts-=16*st.crowd;flags.push(['warn','Dense buildings around'])}
+  if(!s.isPoint&&s.bld.inside>3){pts-=8;flags.push(['warn',`${s.bld.inside} buildings inside the area`])}
+ }else{ // fallback guess from residential areas and streets
+  const inRes=H.res.some(p=>inPoly(s.p,p)),nearRes=!inRes&&H.res.some(p=>lineDist(s.p,p)<200);
+  const streets=H.streets.filter(q=>d2(s.p,q)<300).length;
+  if(inRes||streets>=10){pts-=14*st.crowd;flags.push(['warn','In a built-up area'])}
+  else if(nearRes||streets>=4){pts-=6*st.crowd;why.push('Some houses nearby')}else why.push('Away from housing');
+ }
  if(H.power.some(l=>lineDist(s.p,l)<100)){pts-=10;flags.push(['warn','Power lines nearby'])}
  if(H.road.some(l=>lineDist(s.p,l)<120)){pts-=8;flags.push(['warn','Busy road nearby'])}
  const t=s.tags;
@@ -320,8 +394,11 @@ function score(s,H){
  if(t.landuse==='farmland')flags.push(['warn','Ask the landowner']);
  if(t.leisure==='nature_reserve'||t.boundary==='protected_area')flags.push(['warn','Reserves often ban drones']);
  if(t.leisure==='park')flags.push(['warn','Check park rules']);
- s.score=clamp(Math.round(pts*1.45),0,100);s.why=why;s.flags=dedupe(flags);s.restricted=restricted;
+ if(s.kind==='site')flags.push(['warn','Could be an active site: no entry']);
+ if(s.kind==='bando'||s.kind==='works')flags.push(['warn','Check it is safe and not fenced off']);
+ s.score=clamp(Math.round(pts*100/(styleMax(st)*.85)),0,100);s.why=why;s.flags=dedupe(flags);s.restricted=restricted;
 }
+function airR(a){const buf=+$('#airBuf').value||9000;return a.cls==='heli'?800:a.cls==='major'?buf:a.cls==='strip'?Math.min(1500,buf):Math.min(3000,buf)}
 const dedupe=f=>[...new Map(f.map(x=>[x[1],x])).values()];
 const colorFor=s=>s.restricted?'var(--bad)':s.score>=70?'var(--good)':s.score>=45?'var(--ok)':'var(--meh)';
 const hexFor=s=>s.restricted?'#d93025':s.score>=70?'#1f9d55':s.score>=45?'#d99a00':'#8a96a3';
@@ -337,6 +414,35 @@ async function addRelief(list){
   const u=`https://api.open-meteo.com/v1/elevation?latitude=${ch.map(p=>p[0].toFixed(5)).join(',')}&longitude=${ch.map(p=>p[1].toFixed(5)).join(',')}`;
   const r=await fetch(u);if(!r.ok)throw new Error('elevation '+r.status);out.push(...(await r.json()).elevation)}
  list.forEach((s,i)=>{const e=out.slice(i*5,i*5+5).filter(v=>v!=null);if(e.length)s.relief=Math.max(...e)-Math.min(...e)});
+}
+
+/* ---------- building density (real OSM buildings around the top spots) ---------- */
+async function addBuildings(list){
+ for(const s of list)s._D=clamp(Math.sqrt(s.area||0)/2,60,300)+100;
+ const q=`[out:json][timeout:60];(${list.map(s=>`way["building"](around:${Math.round(s._D)},${s.ll.lat.toFixed(6)},${s.ll.lon.toFixed(6)});`).join('')});out center qt;`;
+ const data=await overpass(q);
+ const B=data.elements.filter(e=>e.center).map(e=>pr(e.center.lat,e.center.lon));
+ if(!B.length&&current.H.streets.length>20)return false; // streets but no buildings: buildings just aren't mapped here
+ for(const s of list){let n=0,inside=0;
+  for(const b of B)if(d2(s.p,b)<=s._D){n++;if(s.poly&&inPoly(b,s.poly))inside++}
+  s.bld={n,inside,D:s._D}}
+ return true;
+}
+
+/* check terrain + buildings for the current top spots that haven't been checked yet */
+async function refine(){
+ const cur=current,{spots,H}=cur;if(!H)return;
+ const todo=spots.filter(s=>!s.restricted).sort((a,b)=>b.score-a.score).slice(0,40).filter(s=>!s.checked);
+ if(!todo.length)return;
+ todo.forEach(s=>s.checked=true);
+ status(`${spots.length} candidate spots. Checking terrain and buildings for the top ${todo.length}…`);
+ const [rel,bld]=await Promise.allSettled([addRelief(todo),addBuildings(todo)]);
+ if(current!==cur)return; // a new scan started meanwhile
+ if(bld.status==='rejected')todo.forEach(s=>s.checked=false); // allow a retry
+ $('#retryBtn').hidden=bld.status!=='rejected';
+ spots.forEach(s=>score(s,H));render();
+ const miss=[rel.status==='rejected'&&'terrain',bld.status==='rejected'&&'buildings',bld.value===false&&'buildings (not mapped here)'].filter(Boolean);
+ status(`${spots.length} candidate spots, ${spots.filter(s=>s.restricted).length} inside no-fly rings. Top spots checked for terrain and buildings${miss.length?'; unavailable: '+miss.join(', '):''}.`);
 }
 
 /* ---------- weather ---------- */
@@ -361,7 +467,7 @@ async function weather(lat,lon){
 let current={spots:[],H:null};
 async function scan(lat,lon){
  const r=+$('#radius').value,minArea=+$('#minArea').value,btn=$('#scanBtn');
- store.set('fpv.last',{lat,lon});setProj(lat,lon);btn.disabled=true;
+ store.set('fpv.last',{lat,lon});setProj(lat,lon);btn.disabled=true;$('#retryBtn').hidden=true;
  if(scanCircle)scanCircle.remove();
  scanCircle=L.circle([lat,lon],{radius:r,color:'#ff5a1f',weight:1.5,dashArray:'6 6',fill:false,interactive:false}).addTo(map);
  map.fitBounds(scanCircle.getBounds(),{padding:[10,10]});
@@ -372,10 +478,8 @@ async function scan(lat,lon){
   const parsed=parse(data,minArea),H=parsed.H,spots=parsed.spots.filter(s=>Math.hypot(...s.p)<=r);
   spots.forEach(s=>score(s,H));
   current={spots,H};render();
-  status(`Found ${spots.length} candidate spots. Checking terrain…`);
-  const top=spots.filter(s=>!s.restricted).sort((a,b)=>b.score-a.score).slice(0,40);
-  try{await addRelief(top);spots.forEach(s=>score(s,H));render();status(`${spots.length} candidate spots, ${spots.filter(s=>s.restricted).length} inside no-fly rings.`)}
-  catch{status(`${spots.length} candidate spots (terrain check unavailable).`)}
+  btn.disabled=false;
+  await refine();
  }catch(e){clearInterval(tick);status('Could not reach OpenStreetMap ('+e.message+'). Try again in a minute or use a smaller radius.',true)}
  finally{btn.disabled=false}
 }
@@ -394,7 +498,9 @@ function render(){
   if(top)s.rings.forEach(g=>L.polyline(g.map(p=>[p.lat,p.lon]),{color:col,weight:2,opacity:.8,interactive:false}).addTo(areaLayer));
  });
  if($('#showHaz').checked){
-  H.air.forEach(a=>L.circle([a.ll.lat,a.ll.lon],{radius:a.r,color:'#d93025',weight:1.5,fillOpacity:.08}).bindTooltip(`${esc(a.name)}: approx. ${fmtDist(a.r)} keep-out`).addTo(hazLayer));
+  H.air.forEach(a=>{const heli=a.cls==='heli',r=airR(a);
+   L.circle([a.ll.lat,a.ll.lon],{radius:r,color:heli?'#d99a00':'#d93025',weight:heli?1:1.5,dashArray:heli?'3 5':null,fillOpacity:heli?.03:.08})
+    .bindTooltip(heli?`${esc(a.name)}: watch for helicopters within ${fmtDist(r)}`:`${esc(a.name)}: approx. ${fmtDist(r)} keep-out`).addTo(hazLayer)});
   H.sens.forEach(x=>L.circleMarker([x.ll.lat,x.ll.lon],{radius:6,color:'#d93025',fillColor:'#d93025',fillOpacity:.6,weight:1}).bindTooltip(esc(x.name)).addTo(hazLayer));
   const inv=p=>[p[1]/P0.ky+P0.lat,p[0]/P0.kx+P0.lon];
   H.power.forEach(l=>L.polyline(l.map(inv),{color:'#7b3fe4',weight:2,dashArray:'4 4',interactive:false}).addTo(hazLayer));
@@ -410,7 +516,7 @@ function render(){
 }
 function popup(s){
  const ll=`${s.ll.lat.toFixed(5)},${s.ll.lon.toFixed(5)}`;
- return `<div class="pop"><h4>${esc(s.name||s.label)}</h4><div>${esc(s.label)} · score <b>${s.restricted?'no-fly':s.score}</b></div>
+ return `<div class="pop"><h4>${esc(s.name||s.label)}</h4><div>${esc(s.label)} · score <b>${s.restricted?'no-fly':s.score}</b> for ${esc(styleNow().name)}</div>
  <ul>${s.why.map(w=>`<li>${esc(w)}</li>`).join('')}${s.flags.map(f=>`<li style="color:${f[0]==='no'?'#d93025':'inherit'}">${esc(f[1])}</li>`).join('')}</ul>
  <div class="row"><button type="button" data-act="sat" data-ll="${ll}">Satellite</button><button type="button" data-act="save" data-id="${esc(s.id)}">Save</button></div>
  ${links(s.ll.lat,s.ll.lon)}</div>`;
@@ -467,6 +573,13 @@ const onMine=pick('[data-mid]',li=>{const m=mine.find(x=>x.id===li.dataset.mid);
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
  document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
  $('#tab-results').hidden=b.dataset.tab!=='results';$('#tab-mine').hidden=b.dataset.tab!=='mine'});
+$('#style').value=store.get('fpv.style','all');
+$('#style').onchange=()=>{store.set('fpv.style',$('#style').value);
+ if(!current.H)return;current.spots.forEach(s=>score(s,current.H));render();refine()};
+$('#airBuf').value=store.get('fpv.airBuf','9000');
+$('#airBuf').onchange=()=>{store.set('fpv.airBuf',$('#airBuf').value);
+ if(!current.H)return;current.spots.forEach(s=>score(s,current.H));render();refine()};
+$('#retryBtn').onclick=()=>{$('#retryBtn').hidden=true;refine()};
 $('#hideRestricted').onchange=render;$('#showHaz').onchange=render;
 $('#scanBtn').onclick=()=>{const c=map.getCenter();scan(c.lat,c.lng)};
 $('#locBtn').onclick=()=>{
