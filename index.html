@@ -97,14 +97,14 @@ i.good{background:var(--good)}i.ok{background:var(--ok)}i.bad{background:var(--b
 .pin{display:grid;place-items:center;border-radius:50%;color:#fff;font:700 14px/1 "Barlow Condensed",sans-serif;border:2px solid #fff;box-shadow:0 1px 4px #0006}
 .apt{width:24px;height:24px;border-radius:50%;background:#d93025;color:#fff;display:grid;place-items:center;font-size:14px;border:2px solid #fff;box-shadow:0 1px 4px #0006}
 .star{font-size:22px;line-height:1;color:var(--accent);text-shadow:0 0 2px #fff,0 1px 3px #0008}
-.leaflet-popup-content{font:14px/1.45 Barlow,sans-serif;margin:12px 14px;min-width:220px}
+.leaflet-popup-content{font:14px/1.45 Barlow,sans-serif;margin:12px 8px 12px 14px;padding-right:6px;min-width:220px;scrollbar-gutter:stable;scrollbar-width:thin}
 .pop h4{margin:0 0 4px;font-size:16px}
 .pop ul{margin:6px 0;padding-left:18px}
 .sunline{font-size:13px;margin:4px 0}
 .calc{font-size:13px;margin:6px 0}.calc summary{cursor:pointer;font-weight:600;min-height:28px;display:flex;align-items:center}
 .calc table{width:100%;border-collapse:collapse;margin:4px 0}.calc td{padding:2px 0;border-bottom:1px solid #eee}
 .calc td+td{text-align:right;white-space:nowrap;padding-left:8px;font-variant-numeric:tabular-nums}
-.missline{font-size:13px;margin:2px 0 4px;color:var(--muted)}.missline .down,.missline .gap{font-weight:600}.missline .gap{color:#8a5a00}.miss{margin-top:6px;padding-top:6px;border-top:1px solid #ddd}.miss>div:not(.status){font-weight:600;margin-top:4px}.there{font-size:13px;margin:4px 0}.there .links{margin-top:4px}.sundir{display:flex;gap:8px;align-items:center;font-size:12.5px;margin:4px 0}.sundir svg{flex:none;color:var(--muted)}.rules summary{cursor:pointer;min-height:28px}.rules ul{margin:6px 0;padding-left:18px;font-size:14px;display:grid;gap:3px}.flights{margin:4px 0;padding-left:18px;font-size:13px}.flights button{min-height:24px;padding:0 6px;font-size:12px;margin-left:4px}.calc .up{color:#1e8e3e}.calc .down{color:#d93025}.calc .tot td{font-weight:700;border-bottom:0}.sunline .g{color:#c77d12}
+.missline{font-size:13px;margin:2px 0 4px;color:var(--muted)}.missline .down,.missline .gap{font-weight:600}.missline .gap{color:#8a5a00}.miss{margin-top:6px;padding-top:6px;border-top:1px solid #ddd}.miss>div:not(.status){font-weight:600;margin-top:4px}.there{font-size:13px;margin:4px 0}.there .links{margin-top:4px}.sundir{display:flex;gap:8px;align-items:center;font-size:12.5px;margin:4px 0}.sundir svg{flex:none;color:var(--muted)}.rules summary{cursor:pointer;min-height:28px}.rules ul{margin:6px 0;padding-left:18px;font-size:14px;display:grid;gap:3px}.flights{margin:4px 0;padding-left:18px;font-size:13px}.flights button{min-height:24px;padding:0 6px;font-size:12px;margin-left:4px}.calc tr.hd td{font-weight:600;color:var(--muted);border-bottom:1px solid #ccc;padding-top:6px}.calc small{display:block;color:#888;font-size:11.5px;line-height:1.3}.calc tr.full td+td{color:#1e8e3e}.calc tr.zero td+td{color:#999}.calc tr.part td+td{color:#b07800}.calc .up{color:#1e8e3e}.calc .down{color:#d93025}.calc .tot td{font-weight:700;border-bottom:0}.sunline .g{color:#c77d12}
 .acc{display:inline-block;font:600 12px/1.6 Barlow,sans-serif;padding:0 7px;border-radius:99px;vertical-align:2px;white-space:nowrap}
 .acc.open{background:#1f9d5522;color:var(--good)}.acc.maybe{background:none;color:var(--good);box-shadow:inset 0 0 0 1px #1f9d5566}.acc.part{background:#d99a0022;color:light-dark(#8a5a00,#f0c14b)}.acc.closed{background:#d9302522;color:var(--bad)}.acc.unsure{background:#8a96a322;color:var(--muted)}
 #results .item{grid-template-columns:44px minmax(0,1fr) 72px}.thumb{width:72px;height:72px;border-radius:8px;object-fit:cover;background:var(--soft)}
@@ -648,8 +648,19 @@ function score(s,H){
  if(st!==STYLES.whoop&&s.kind!=='water'&&!has('Next to water'))gain.push(['Next to water',4]);
  if(!has('Parking nearby'))gain.push(['Parking within 400 m',3]);
  if(!has('Public land')&&!restricted)gain.push([has('No fence mapped, road or track reaches it')?'Public land (instead of just no fence mapped)':'Public land, or no fence and a road reaching it',has('No fence mapped, road or track reaches it')?2:5]);
+ // every bonus as got / most possible, then the points lost
+ const rows=[[`Type: ${s.label}`,b0,bv,bv>b0?`best in this style: ${KIND_LABEL[bk]}`:''],
+  [s.area?`Size ${fmtArea(s.area)}`:'Size (only a point on the map)',szGot,25*st.size,'full points from about 300 ha']];
+ if(st.relief)rows.push([s.relief!=null?`Terrain: ${Math.round(s.relief)} m height change`:'Terrain (not checked yet)',rfGot,15*st.relief,'full points from 60 m']);
+ if(!urban)rows.push([s.bld?'Few or no buildings around':'Buildings around (not checked yet)',has('Almost no buildings around')?8:has('Few buildings around')?3:0,8,'8 almost none, 3 a few']);
+ if(chkOpen)rows.push([s.lc?'Satellite: open ground':'Satellite (not checked)',has('Satellite: open ground')?6:0,6,'']);
+ if(st!==STYLES.whoop&&s.kind!=='water')rows.push(['Next to water',has('Next to water')?4:0,4,'']);
+ rows.push(['Parking within 400 m',has('Parking nearby')?3:0,3,'']);
+ rows.push(['Open access',has('Public land')?5:has('No fence mapped, road or track reaches it')?3:0,5,'5 public land, 3 no fence mapped and a road reaches it']);
+ if(s.src==='import')rows.push(['On your own list',10,10,'']);
+ if(tw&&tw.v>0)rows.push([`Your taste (${tw.why})`,tw.v,10,'']);
  const max=styleMax(st)*.85;s.score=clamp(Math.round(pts*100/max),0,100);
- s.calc={parts:calc,total:pts,max,miss:{lost:calc.slice(1).filter(c=>c[1]<0).sort((a,b)=>a[1]-b[1]),gain:gain.sort((a,b)=>b[1]-a[1])}};s.why=why;s.flags=dedupe(flags);s.restricted=restricted;
+ s.calc={parts:calc,rows,pen:calc.slice(1).filter(c=>c[1]<0).sort((a,b)=>a[1]-b[1]),total:pts,max,miss:{lost:calc.slice(1).filter(c=>c[1]<0).sort((a,b)=>a[1]-b[1]),gain:gain.sort((a,b)=>b[1]-a[1])}};s.why=why;s.flags=dedupe(flags);s.restricted=restricted;
 }
 // distance from an airport's boundary or runways (0 inside its boundary); helipads and untraced airfields use their point
 function airDist(a,p){
@@ -1262,8 +1273,20 @@ function render(){
  current.list=view;
 }
 // the score worked out step by step
+// each bonus as got / most possible, then the points lost, then the score out of 100
+function calcRows(s,styleName){const c=s.calc,f=v=>{const r=Math.round(v*10)/10;return Number.isInteger(r)?String(r):r.toFixed(1)};
+ const rows=c.rows.map(([l,g,m,n])=>{const full=g>=m-.05;
+  return`<tr class="${full?'full':g<=.05?'zero':'part'}"><td>${esc(l)}${n&&!full?`<small>${esc(n)}</small>`:''}</td><td>${f(g)}/${f(m)}</td></tr>`}).join('');
+ const pen=c.pen.map(([l,v])=>`<tr><td>${esc(l)}</td><td class="down">−${f(-v)}</td></tr>`).join('');
+ return`<details class="calc"><summary><span>Score ${s.restricted?'no-fly':`<b>${s.score}/100</b>`}: how it is worked out</span></summary>
+  <table><tr class="hd"><td>Bonuses</td><td>got/max</td></tr>${rows}
+  ${pen?`<tr class="hd"><td>Points lost</td><td></td></tr>${pen}`:''}
+  <tr class="tot"><td>Points</td><td>${f(c.total)}</td></tr></table>
+  <div>A spot reaches 100/100 at ${f(c.max)} points (85% of the most possible in ${esc(styleName)} style), so it doesn't need every bonus.
+  ${f(c.total)} ÷ ${f(c.max)} = <b>${s.score}/100</b>${c.total>c.max?' (capped at 100)':c.total<0?' (kept at 0)':''}.</div>
+  ${s.restricted?'<div class="down">This spot is marked no-fly, so the score does not count.</div>':''}</details>`}
 function calcHTML(s,styleName=styleNow().name){
- const c=s.calc;if(!c)return'';
+ const c=s.calc;if(!c)return'';if(c.rows)return calcRows(s,styleName);
  const r1=v=>Math.round(v*10)/10,sg=v=>(v>0?'+':'−')+Math.abs(r1(v));
  const rows=c.parts.map(([l,v],i)=>`<tr><td>${esc(l)}</td><td class="${i?v>0?'up':'down':''}">${i?sg(v):r1(v)}</td></tr>`).join('');
  const m=c.miss,need=c.max-c.total;
@@ -1288,7 +1311,7 @@ function popup(s){
  const ll=`${s.ll.lat.toFixed(5)},${s.ll.lon.toFixed(5)}`;
  return `<div class="pop"><h4>${esc(s.name||s.label)} ${accBadge(s)}</h4>
  <div class="snap"><img src="${satImg(s.ll.lat,s.ll.lon,spotHalf(s),504,300)}" width="252" height="150" alt="Satellite view around this spot" crossorigin="anonymous"><i></i></div>
- <div>${esc(s.label)} · score <b>${s.restricted?'no-fly':s.score}</b> for ${esc(styleNow().name)}</div>${missLine(s)}
+ <div>${esc(s.label)} · score <b>${s.restricted?'no-fly':s.score+'/100'}</b> for ${esc(styleNow().name)}</div>${missLine(s)}
  <ul>${s.why.map(w=>`<li>${esc(w)}</li>`).join('')}${s.flags.map(f=>`<li style="color:${f[0]==='no'?'#d93025':'inherit'}">${esc(f[1])}</li>`).join('')}</ul>
  ${s.desc?`<p>${esc(s.desc)}</p>`:''}${getThere(s,s.ll.lat,s.ll.lon)}${sunLine(s.ll.lat,s.ll.lon)}${sunDirHTML(s.ll.lat,s.ll.lon)}${srcNote(s)?`<div class="status">${srcNote(s).slice(3)}${s.wd?` · <a href="https://www.wikidata.org/wiki/${esc(s.wd)}" target="_blank" rel="noopener">Wikidata page</a>`:''}</div>`:''}
 ${calcHTML(s)}
@@ -1321,7 +1344,7 @@ function minePopup(m){const sn=m.snap,ll=`${m.lat.toFixed(5)},${m.lon.toFixed(5)
  return`<div class="pop"><h4>${esc(m.name)} ${sn?accBadge(sn):''}</h4>
  <div class="snap"><img src="${satImg(m.lat,m.lon,sn?spotHalf(sn):150,504,300)}" width="252" height="150" alt="Satellite view around this spot" crossorigin="anonymous"><i></i></div>
  <div>${'★'.repeat(m.rating||0)}${'☆'.repeat(5-(m.rating||0))}</div>${m.notes?`<p>${esc(m.notes)}</p>`:''}${flightsHTML(m)}
- ${sn?`<div>${esc(sn.label)} · score <b>${sn.restricted?'no-fly':sn.score}</b> for ${esc(sn.style)} <span class="status">(checked ${esc(sn.date)})</span></div>${missLine(sn)}
+ ${sn?`<div>${esc(sn.label)} · score <b>${sn.restricted?'no-fly':sn.score+'/100'}</b> for ${esc(sn.style)} <span class="status">(checked ${esc(sn.date)})</span></div>${missLine(sn)}
  ${(sn.flags||[]).length?`<ul>${sn.flags.map(f=>`<li style="color:${f[0]==='no'?'#d93025':'inherit'}">${esc(f[1])}</li>`).join('')}</ul>`:''}${getThere(sn,m.lat,m.lon)}${calcHTML(sn,sn.style)}`
  :'<div class="status">Scan this area to check it and score it.</div>'}
  ${sunLine(m.lat,m.lon)}${sunDirHTML(m.lat,m.lon)}

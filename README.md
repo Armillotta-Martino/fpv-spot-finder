@@ -26,7 +26,7 @@ A map app that suggests places to fly FPV: open ground, abandoned buildings, qua
 - Sort the list by score, distance from the scan centre, distance from you, or type
 - Share a spot as a link; the link opens it on the map with "Scan around it" and "Save"
 - Installable app (Add to Home Screen): opens offline with your saved spots, last scan and the map tiles you have already viewed. Live searches and weather need a connection
-- Each spot shows why it did not get 100: the points it lost and the bonuses it missed
+- Each spot shows its score out of 100, every bonus as points got out of the most possible (for example 0/4 next to water), and the points it lost
 - Flight log: "Flew here" with a date, a 1–5 rating and notes. Your ratings, and the spots you hide, nudge the scores of that type of spot up or down (up to 10 points)
 - Sync between devices: saved spots, flights, hidden spots and place lists are kept in a secret Gist on your GitHub account (paste a token with only the "gist" permission on each device; it is stored only in that browser)
 - Offline map areas: save the satellite photos of the area on screen before going somewhere with no signal
