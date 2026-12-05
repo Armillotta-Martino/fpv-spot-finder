@@ -70,6 +70,19 @@ button:disabled{opacity:.55;cursor:wait}
 i.good{background:var(--good)}i.ok{background:var(--ok)}i.bad{background:var(--bad)}i.gold{box-shadow:inset 0 0 0 2px #ffd36a}i.past{opacity:.3}
 .sortby{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);margin-bottom:8px}.sortby select{flex:1;min-height:38px}
 .saved{color:var(--accent)}
+.busy,.besttime{font-size:13px;margin:4px 0}.besttime .g{color:#c77d12}
+.wb{margin:6px 0}.wbimg{position:relative;width:252px;height:150px;overflow:hidden;border-radius:8px;background:#ddd;margin:4px 0}.wbimg img{position:absolute;width:256px;height:256px;max-width:none}
+.wbimg i{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #0008}
+.wbyears{display:flex;flex-wrap:wrap;gap:4px}.wbyears button{min-height:30px;padding:2px 8px;font-size:13px}
+.rangectl{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:13px;box-shadow:0 1px 4px #0004;max-width:260px}
+.rangectl select{min-height:30px;padding:2px 6px;width:auto;font-size:13px}.rangectl button{min-height:28px;padding:0 8px;float:right}.rangectl label{margin-right:6px}
+.rangeimg{image-rendering:auto}
+.triptl{list-style:none;padding:0;margin:8px 0;display:grid;gap:6px;font-size:15px}.triptl .drive{font-size:13px;color:var(--muted);margin-bottom:2px}
+.wxgood{color:var(--good)}.wxok{color:#b07800}.wxbad{color:var(--bad)}
+.tripno{width:22px;height:22px;border-radius:50%;background:#7b3fe4;color:#fff;display:grid;place-items:center;font:700 13px/1 "Barlow Condensed",sans-serif;border:2px solid #fff;box-shadow:0 1px 3px #0007}
+.fphotos{display:flex;gap:4px;margin:3px 0}.fphotos img{width:56px;height:56px;object-fit:cover;border-radius:6px;cursor:pointer}
+.photodlg{max-width:min(96vw,900px);width:auto}.photodlg img{max-width:100%;max-height:75vh;display:block;margin:0 auto 8px;border-radius:8px}
+input[type=file]{font-size:14px}
 button.on{border-color:var(--accent);color:var(--accent)}
 #map.picking,#map.picking .leaflet-grab,#map.picking .leaflet-interactive{cursor:crosshair}
 .tabs{display:flex;border-bottom:1px solid var(--line);gap:4px}
@@ -182,6 +195,7 @@ dialog h2{margin:0;font:700 24px/1.1 "Barlow Condensed",sans-serif}
   <nav class="tabs">
    <button type="button" data-tab="results" class="on">Suggested <span id="nRes"></span></button>
    <button type="button" data-tab="mine">My spots <span id="nMine"></span></button>
+   <button type="button" data-tab="trip">Trip <span id="nTrip"></span></button>
   </nav>
   <div id="tab-results">
    <label class="sortby">Sort by <select id="sortBy"><option value="score">Best score</option><option value="dist">Closest to scan centre</option><option value="me">Closest to me</option><option value="kind">Type of spot</option></select></label>
@@ -214,6 +228,18 @@ dialog h2{margin:0;font:700 24px/1.1 "Barlow Condensed",sans-serif}
    <label class="btn">Import KML / GPX / GeoJSON / CSV<input type="file" id="listFile" accept=".kml,.gpx,.geojson,.json,.csv,.txt" hidden></label>
    <ul id="lists" class="list"></ul>
   </div>
+  <div id="tab-trip" hidden>
+   <p class="hint">Add 1 to 5 spots with “Add to trip” in their bubble. The app puts them in a good order and saves the best-scored spot for golden hour.</p>
+   <ul id="tripList" class="list"></ul>
+   <div class="opts" style="margin-top:10px">
+    <label>Day<select id="tripDay"><option value="0">Today</option><option value="1">Tomorrow</option><option value="2">The day after</option></select></label>
+    <label>Golden hour<select id="tripGold"><option value="pm">Evening</option><option value="am">Sunrise</option></select></label>
+    <label>Flying at each spot<select id="tripFly"><option value="30">30 min</option><option value="45" selected>45 min</option><option value="60">1 hour</option><option value="90">1 h 30</option></select></label>
+    <label>Start from<select id="tripFrom"><option value="me">My location</option><option value="first">The first spot</option></select></label>
+   </div>
+   <button type="button" id="tripBtn" class="primary" style="width:100%;margin-top:10px">Plan the trip</button>
+   <div id="tripOut"></div>
+  </div>
   <footer class="fine">
    Suggestions only. Airfield rings are rough distances, not official zones. Before you fly, check your country's drone rules, the official no-fly map and the landowner's permission.
    Data: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, <a href="https://www.wikidata.org" target="_blank" rel="noopener">Wikidata</a>, Esri Sentinel-2 Land Cover (Impact Observatory), Open-Meteo, Photon.
@@ -244,12 +270,19 @@ dialog h2{margin:0;font:700 24px/1.1 "Barlow Condensed",sans-serif}
   <label>Date<input type="date" id="flyDate" required></label>
   <div>How was it?<div class="stars" id="flyStars"></div></div>
   <label>Notes<textarea id="flyNotes" maxlength="500" placeholder="Wind, people, signal, what to try next time…"></textarea></label>
+  <label>Photos (up to 4)<input type="file" id="flyPhotos" accept="image/*" multiple></label>
   <p class="status err" id="flyErr" hidden>Pick a rating: it teaches the scores what you like.</p>
   <div class="row">
    <button type="button" id="flyCancel">Cancel</button>
    <button type="submit" class="primary">Save flight</button>
   </div>
  </form>
+</dialog>
+
+<dialog id="photoDlg" class="photodlg">
+ <img id="photoImg" alt="Flight photo">
+ <p class="status" id="photoNote" hidden>This is the small preview: the full photo is on the device where you added it.</p>
+ <button type="button" id="photoClose">Close</button>
 </dialog>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -302,6 +335,13 @@ const fmtDist=m=>m>=1000?(m/1000).toFixed(1)+' km':Math.round(m)+' m';
 
 /* ---------- classification ---------- */
 const dis=t=>t.disused==='yes'||t.abandoned==='yes';
+// names that say "abandoned": Thai ร้าง (but not สร้าง, "to build"), Italian "ex …", "rudere", "dismesso", and others
+const NAME_ABAND=/(?<!ส)ร้าง|abbandonat|dismess|\bruder[ei]\b|diroccat|fatiscent|\babandoned\b|\bderelict\b|\bdisused\b|verlassen|abandonn|abandonad/i;
+function nameBando(t){const n=[t.name,t['name:en'],t['name:it'],t['name:th']].filter(Boolean).join(' ');if(!n)return false;
+ if(t.highway||t.route||t.place||t.boundary||t.public_transport||t.waterway||t.admin_level||t.railway&&!/^(abandoned|disused)$/.test(t.railway))return false;
+ if(NAME_ABAND.test(n))return true;
+ // "Ex Fornace", "Ex Cava": only when nothing says it is an active business today
+ return /^ex[ -]\S/i.test(t.name||'')&&!t.shop&&!t.amenity&&!t.office&&!t.tourism&&!t.craft&&!t.healthcare&&!t.club&&!t.leisure&&!t.sport}
 // [test, label, key, isPointLike (kept even when smaller than the minimum area)]
 const TYPES=[
  // a shop or bar marked closed, with no abandoned building: usually the building is reused, so not a bando
@@ -318,6 +358,7 @@ const TYPES=[
  [t=>t.natural==='cliff','Cliff / ridge','cliff',1],
  [t=>t.natural==='peak','Hilltop / peak','peak',1],
  [t=>t.landuse==='brownfield'||t.landuse==='landfill','Brownfield / empty lot','lot',1],
+ [nameBando,'Likely abandoned (from its name)','bando',1],
  [t=>t.natural==='beach'||t.natural==='sand','Beach / sand','beach',0],
  [t=>/^(heath|grassland|scrub|bare_rock)$/.test(t.natural||''),'Open heath / grassland','open',0],
  [t=>/^(meadow|greenfield|village_green)$/.test(t.landuse||'')||t.leisure==='common','Meadow / open field','meadow',0],
@@ -327,7 +368,7 @@ const TYPES=[
  [t=>t.leisure==='nature_reserve','Nature reserve','reserve',0],
 ];
 const typeOf=t=>TYPES.find(([f])=>f(t));
-const KIND_LABEL=Object.fromEntries(TYPES.map(t=>[t[2],t[1]]));
+const KIND_LABEL=Object.fromEntries([...TYPES].reverse().map(t=>[t[2],t[1]])); // first label of each kind
 
 /* Flying styles: base points per spot type, plus weights for size, terrain and crowding */
 const STYLES={
@@ -397,6 +438,7 @@ function buildQuery(lat,lon,r){
  way["landuse"="construction"](${b});
  way["building"="construction"](${b});
  way["railway"~"^(abandoned|disused)$"](${b});
+ nwr["name"~"ร้าง|abbandonat|dismess|rudere|ruderi|diroccat|fatiscent|^ex[ -]|abandoned|derelict|disused|verlassen|abandonn|abandonad",i](${b});
  node["natural"="peak"](${b});
  way["waterway"="dam"](${b});
  way["man_made"="dam"](${b});
@@ -440,6 +482,7 @@ out tags geom qt;
  nwr["leisure"="stadium"](${e});
  nwr["landuse"="port"](${e});
  nwr["amenity"="parking"](${e});
+ nwr["amenity"~"^(place_of_worship|marketplace)$"](${e});
  ${big?'':`way["highway"~"^(residential|living_street)$"](${b});`}
 );
 out tags center qt;${big?`
@@ -478,7 +521,7 @@ function overpass(q,big){const run=opQueue.then(()=>overpassRun(q,big));opQueue=
 
 /* ---------- parse OSM into spots + hazards ---------- */
 function parse(data,minArea){
- const spots=[],H={air:[],sens:[],res:[],streets:[],parking:[],power:[],road:[],mil:[],rail:[],parks:[],priv:[],privPts:[],privLines:[]},seen=new Set(),runways=[];
+ const spots=[],H={air:[],sens:[],res:[],streets:[],parking:[],power:[],road:[],mil:[],rail:[],parks:[],priv:[],privPts:[],privLines:[],busy:[]},seen=new Set(),runways=[];
  // all line pieces of a way / relation, in local metres
  const lines=el=>el.geometry?[el.geometry.map(g=>pr(g.lat,g.lon))]:el.members?el.members.filter(m=>m.geometry&&m.role!=='inner').map(m=>m.geometry.map(g=>pr(g.lat,g.lon))):[];
  for(const el of data.elements){
@@ -501,6 +544,8 @@ function parse(data,minArea){
    else{const L=lines(el);
     if(el.type==='relation'||L.some(l=>l.length>3&&d2(l[0],l[l.length-1])<1))H.priv.push({ways:L,bb:shape(L.flat()).bb,what:pv,name});
     else L.forEach(l=>H.privLines.push({...shape(l),what:pv,name}))}} // e.g. golf holes drawn as lines
+  if(t.amenity==='place_of_worship'||t.amenity==='marketplace'){if(pt){const rel=t.religion||'';
+   H.busy.push({c:pr(pt.lat,pt.lon),k:t.amenity==='marketplace'?'market':rel==='buddhist'?'buddhist':rel==='christian'?'christian':rel==='muslim'?'muslim':'worship',name:t.name||t['name:en']||''})}continue}
   const av=avoidOf(t);
   if(av&&pt){H.sens.push({c:pr(pt.lat,pt.lon),ll:pt,av,name:t.name||t['name:en']||av[1]});continue}
   if(t.boundary&&el.type!=='node'){const L=lines(el);if(L.length){const all=L.flat();H.parks.push({ways:L,bb:shape(all).bb,name:t.name||t['name:en']||'Protected area'})}continue}
@@ -679,6 +724,7 @@ function score(s,H){
  rows.push(['Open access',has('Public land')?5:has('No fence mapped, road or track reaches it')?3:0,5,'5 public land, 3 no fence mapped and a road reaches it']);
  if(s.src==='import')rows.push(['On your own list',10,10,'']);
  if(tw&&tw.v>0)rows.push([`Your taste (${tw.why})`,tw.v,10,'']);
+ s.busy=busyOf(s,H);
  const max=styleMax(st)*.85;s.score=clamp(Math.round(pts*100/max),0,100);
  s.calc={parts:calc,rows,pen:calc.slice(1).filter(c=>c[1]<0).sort((a,b)=>a[1]-b[1]),total:pts,max,miss:{lost:calc.slice(1).filter(c=>c[1]<0).sort((a,b)=>a[1]-b[1]),gain:gain.sort((a,b)=>b[1]-a[1])}};s.why=why;s.flags=dedupe(flags);s.restricted=restricted;
 }
@@ -1074,20 +1120,27 @@ const rateHour=h=>h.g<25&&h.p<30&&h.r<.2?'good':h.g<35&&h.p<50&&h.r<.5?'ok':'bad
 function dayName(t,off,now){const k=d=>Math.floor((+d+off*1000)/864e5),dd=k(t)-k(now);
  return dd===0?'Today':dd===1?'Tomorrow':new Date(+t+off*1000).toLocaleDateString(undefined,{weekday:'long',timeZone:'UTC'})}
 // the next 3 days: best calm, dry daylight windows, golden hour preferred
-function planHTML(w,lat,lon){
- const off=w.utc_offset_seconds||0,H=w.hourly,now=Date.now(),hm=d=>hmAt(new Date(d),off);
+// the forecast as hours with a flying rating, daylight and golden hour marked
+function hoursOf(w,lat,lon){
+ const off=w.utc_offset_seconds||0,H=w.hourly,now=Date.now();
  const hrs=H.time.map((tm,i)=>({t:Date.parse(tm+'Z')-off*1000,day:tm.slice(0,10),g:H.wind_gusts_10m[i]??99,v:H.wind_speed_10m[i]??0,p:H.precipitation_probability[i]??0,r:H.precipitation[i]??0}));
  const sun={};for(const d of new Set(hrs.map(h=>h.day)))sun[d]=sunTimes(new Date(Date.parse(d+'T12:00Z')-off*1000),lat,lon);
  for(const h of hrs){const st=sun[h.day],a=h.t,b=h.t+36e5;h.rate=rateHour(h);
   h.from=st?Math.max(a,+st.sunrise):a;h.to=st?Math.min(b,+st.sunset):b;h.light=!!st&&h.to>h.from;
   h.gold=!!st&&((a<+st.goldAmEnd&&b>+st.sunrise)||(a<+st.sunset&&b>+st.goldPmStart));h.past=b<=now}
- // windows of back-to-back flyable daylight hours
- const pick=ok=>{const out=[];let cur=null;
-  for(const h of hrs){const fly=h.light&&!h.past&&ok(h);
-   if(fly&&cur&&cur.day===h.day&&cur.end===h.t)cur.hrs.push(h),cur.end=h.t+36e5;else if(fly)out.push(cur={day:h.day,hrs:[h],end:h.t+36e5});}
-  return out.map(c=>{const a=Math.max(c.hrs[0].from,now),b=c.hrs[c.hrs.length-1].to,gold=c.hrs.filter(h=>h.gold).length;
-   return{a,b,gold,gmin:Math.min(...c.hrs.map(h=>h.g)),gmax:Math.max(...c.hrs.map(h=>h.g)),p:Math.max(...c.hrs.map(h=>h.p)),
-    val:(b-a)/6e4+gold*45-c.hrs.reduce((s,h)=>s+h.g,0)/c.hrs.length*2}}).filter(c=>c.b-c.a>=30*6e4).sort((x,y)=>y.val-x.val).slice(0,3)};
+ return hrs}
+// windows of back-to-back flyable daylight hours, best first
+function windowsOf(hrs,ok,n=3){const now=Date.now(),out=[];let cur=null;
+ for(const h of hrs){const fly=h.light&&!h.past&&ok(h);
+  if(fly&&cur&&cur.day===h.day&&cur.end===h.t)cur.hrs.push(h),cur.end=h.t+36e5;else if(fly)out.push(cur={day:h.day,hrs:[h],end:h.t+36e5});}
+ return out.map(c=>{const a=Math.max(c.hrs[0].from,now),b=c.hrs[c.hrs.length-1].to,gold=c.hrs.filter(h=>h.gold).length;
+  return{a,b,gold,gmin:Math.min(...c.hrs.map(h=>h.g)),gmax:Math.max(...c.hrs.map(h=>h.g)),p:Math.max(...c.hrs.map(h=>h.p)),
+   val:(b-a)/6e4+gold*45-c.hrs.reduce((s,h)=>s+h.g,0)/c.hrs.length*2}}).filter(c=>c.b-c.a>=30*6e4).sort((x,y)=>y.val-x.val).slice(0,n)}
+let wxHrs=null,wxOff=0; // the latest forecast, for each spot's best time
+function planHTML(w,lat,lon){
+ const off=w.utc_offset_seconds||0,now=Date.now(),hm=d=>hmAt(new Date(d),off);
+ const hrs=hoursOf(w,lat,lon);wxHrs=hrs;wxOff=off;
+ const pick=ok=>windowsOf(hrs,ok);
  let wins=pick(h=>h.rate==='good'),gusty=false;
  if(!wins.length){wins=pick(h=>h.rate!=='bad');gusty=true}
  const list=wins.length?`<ol class="plan">${wins.map((c,i)=>`<li><b>${dayName(c.a,off,now)} ${hm(c.a)}–${hm(c.b)}</b>${i?'':' <span class="acc open">Best</span>'}<br>
@@ -1152,6 +1205,189 @@ async function showRules(lat,lon){const box=$('#rules');
 // official no-fly map link for the spot's country
 const ruleLink=(lat,lon)=>rulesCC==='IT'?`<a href="https://www.d-flight.it/web-app/" target="_blank" rel="noopener">D-Flight map</a>`:'';
 
+/* ---------- busy times: places near a spot that bring people at certain hours ---------- */
+// at(weekday 0=Sunday, hour) in the place's own time
+const BUSY={
+ school:{txt:'busy on school days 7–16',at:(wd,h)=>wd>=1&&wd<=5&&h>=7&&h<16},
+ hospital:{txt:'busy all day',at:(wd,h)=>h>=7&&h<20},
+ buddhist:{txt:'busy early mornings and on holy days',at:(wd,h)=>h>=6&&h<9},
+ christian:{txt:'busy on Sunday mornings',at:(wd,h)=>wd===0&&h>=8&&h<13},
+ muslim:{txt:'busy at Friday prayers',at:(wd,h)=>wd===5&&h>=11&&h<14},
+ worship:{txt:'busy at service times',at:(wd,h)=>wd===0&&h>=8&&h<12},
+ market:{txt:'busy mornings and evenings (check its market days)',at:(wd,h)=>(h>=6&&h<11)||(h>=16&&h<21)},
+ beach:{txt:'busy from late morning, more at weekends',at:(wd,h)=>h>=10&&h<18},
+ park:{txt:'busy early mornings, evenings and weekends',at:(wd,h)=>h<8||h>=16||wd===0||wd===6},
+ stadium:{txt:'busy on event days, mostly evenings',at:(wd,h)=>h>=17}};
+const BUSY_NAME={school:'School',hospital:'Hospital',buddhist:'Temple',christian:'Church',muslim:'Mosque',worship:'Place of worship',market:'Market',beach:'Beach',park:'Park',stadium:'Stadium'};
+function busyOf(s,H){const near=new Map(),put=(k,what,d)=>{const o=near.get(k);if(!o||d<o[2])near.set(k,[k,what,Math.round(d)])};
+ for(const x of H.sens||[]){const d=d2(s.p,x.c),l=x.av[1];
+  if(l==='School'&&d<300)put('school',x.name,d);else if(l==='Hospital'&&d<300)put('hospital',x.name,d);else if(/^Stadium/.test(l)&&d<400)put('stadium',x.name,d)}
+ for(const x of H.busy||[]){const d=d2(s.p,x.c);if(d<(x.k==='market'?300:200))put(x.k,x.name,d)}
+ if(s.kind==='beach')put('beach',s.name||'This beach',0);
+ if(s.kind==='park')put('park',s.name||'This park',0);
+ return[...near.values()].sort((a,b)=>a[2]-b[2])}
+const localWH=t=>{const d=new Date(t+wxOff*1000);return[d.getUTCDay(),d.getUTCHours()]};
+const busyAt=(s,t)=>(s.busy||[]).some(([k])=>BUSY[k]&&BUSY[k].at(...localWH(t)));
+function busyHTML(s){const b=s.busy;if(!b)return'';
+ return`<div class="busy"><b>People:</b> ${b.length?b.map(([k,what,d])=>`${esc(what&&what!==BUSY_NAME[k]?BUSY_NAME[k]+' “'+what+'”':BUSY_NAME[k])}${d?' '+fmtDist(d):''}: ${BUSY[k].txt}`).join(' · '):'no schools, temples, markets or busy beaches mapped close by'}</div>`}
+// the best calm, dry and quiet window here in the next 3 days
+function bestTimeHTML(s,lat,lon){if(!wxHrs||mDist({lat:P0.lat,lon:P0.lon},{lat,lon})>40000)return'';
+ const quiet=h=>!busyAt(s,h.t);let w=windowsOf(wxHrs,h=>h.rate==='good'&&quiet(h),1)[0],note='calm';
+ if(!w){w=windowsOf(wxHrs,h=>h.rate!=='bad'&&quiet(h),1)[0];note='gusty, careful'}
+ if(!w)return`<div class="besttime"><b>Best time here:</b> no calm, dry${(s.busy||[]).length?', quiet':''} daylight window in the next 3 days.</div>`;
+ const hm=d=>hmAt(new Date(d),wxOff);
+ return`<div class="besttime"><b>Best time here:</b> ${dayName(w.a,wxOff,Date.now())} ${hm(w.a)}–${hm(w.b)} · ${note}${(s.busy||[]).length?', quiet':''}${w.gold?', <span class="g">golden hour</span>':''}</div>`}
+
+/* ---------- then and now: older satellite photos (Esri World Imagery Wayback) ---------- */
+let wbReleases=null;const wbCache=new Map();
+async function wbList(){if(wbReleases)return wbReleases;
+ const d=await (await fetch('https://s3-us-west-2.amazonaws.com/config.maptiles.arcgis.com/waybackconfig.json')).json();
+ const all=Object.values(d).map(v=>({date:((v.itemTitle||'').match(/\d{4}-\d{2}-\d{2}/)||[''])[0],url:v.itemURL,meta:v.metadataLayerUrl})).filter(r=>r.date&&r.url&&r.meta).sort((a,b)=>a.date<b.date?-1:1);
+ const by=new Map();for(const r of all)by.set(r.date.slice(0,4),r); // the last release of each year
+ return wbReleases=[...by.values()]}
+// the photo date at this point in each yearly release; the same photo is listed once
+async function wbCaptures(lat,lon,prog=()=>{}){const rel=await wbList(),dx=.0005;let done=0;prog(0,rel.length);
+ const got=await Promise.all(rel.map(async r=>{try{
+  const j=await (await fetch(`${r.meta}/identify?geometry=${lon.toFixed(6)},${lat.toFixed(6)}&geometryType=esriGeometryPoint&sr=4326&layers=all&tolerance=0&mapExtent=${(lon-dx).toFixed(6)},${(lat-dx).toFixed(6)},${(lon+dx).toFixed(6)},${(lat+dx).toFixed(6)}&imageDisplay=400,400,96&returnGeometry=false&f=json`)).json();
+  const res=(j.results||[]).filter(x=>x.attributes&&x.attributes.SRC_DATE).sort((a,b)=>a.layerId-b.layerId);
+  const a=(res.find(x=>+x.attributes.MaxMapLevel>=17)||res[0]||{}).attributes;if(!a)return null;
+  let src=String(a.SRC_DATE);if(/^\d{9,}$/.test(src))src=new Date(+src).toISOString().slice(0,10).replace(/-/g,'');
+  return/^\d{8}$/.test(src)?{url:r.url,src}:null}catch{return null}finally{prog(++done,rel.length)}}));
+ const seen=new Set(),out=[];for(const g of got){if(!g||seen.has(g.src))continue;seen.add(g.src);out.push(g)}
+ return out.sort((a,b)=>a.src<b.src?-1:1)}
+const fmtCap=src=>new Date(Date.UTC(+src.slice(0,4),+src.slice(4,6)-1,1)).toLocaleDateString(undefined,{month:'short',year:'numeric',timeZone:'UTC'});
+function wbView(tpl,lat,lon,z=17,W=252,Hh=150){
+ const n=2**z,px=(lon+180)/360*n*256,py=(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*n*256,x0=px-W/2,y0=py-Hh/2,imgs=[];
+ for(let tx=Math.floor(x0/256);tx<=Math.floor((x0+W)/256);tx++)for(let ty=Math.floor(y0/256);ty<=Math.floor((y0+Hh)/256);ty++)
+  imgs.push(`<img src="${tpl.replace('{level}',z).replace('{row}',ty).replace('{col}',tx)}" style="left:${Math.round(tx*256-x0)}px;top:${Math.round(ty*256-y0)}px" alt="">`);
+ return`<div class="wbimg">${imgs.join('')}<i></i></div>`}
+function wbDraw(box,i){const caps=wbCache.get(box.dataset.ll),[lat,lon]=box.dataset.ll.split(',').map(Number),c=caps[i];
+ const yr=caps.map(x=>x.src.slice(0,4)),lbl=(x,k)=>yr.filter(y=>y===yr[k]).length>1?fmtCap(x.src):yr[k];
+ box.innerHTML=`<div class="status">Photo from <b>${fmtCap(c.src)}</b>${caps.length>1?(i===0?' (oldest)':i===caps.length-1?' (newest)':''):''}</div>${wbView(c.url,lat,lon)}
+  <div class="wbyears">${caps.map((x,k)=>`<button type="button" data-act="wbShow" data-i="${k}" class="${k===i?'on':''}">${lbl(x,k)}</button>`).join('')}</div>
+  <div class="status">${caps.length>1?'A building site that looks the same for years is probably stalled.':'Only one photo of this place in the archive.'}</div>`}
+async function showWayback(btn){const pop=btn.closest('.pop');let box=pop.querySelector('.wb');
+ if(!box){box=document.createElement('div');box.className='wb';btn.closest('.row').after(box)}
+ box.dataset.ll=btn.dataset.ll;box.innerHTML='<div class="status">Looking for older satellite photos…</div>';
+ try{if(!wbCache.has(btn.dataset.ll)){const [lat,lon]=btn.dataset.ll.split(',').map(Number);wbCache.set(btn.dataset.ll,await wbCaptures(lat,lon,(d,n)=>{box.innerHTML=`<div class="status">Looking for older satellite photos: checked ${d} of ${n} years…</div>`}))}
+  if(!wbCache.get(btn.dataset.ll).length){box.innerHTML='<div class="status">No older photos found here.</div>';wbCache.delete(btn.dataset.ll)}
+  else wbDraw(box,0)}
+ catch{box.innerHTML='<div class="status">Could not load older photos. Try again later.</div>'}
+ const lp=btn.closest('.leaflet-popup');if(lp)setTimeout(()=>fitPopup(lp),60)}
+
+/* ---------- video range: where hills block the line of sight from a takeoff point (terrain only) ---------- */
+const TERR='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/',terrCache=new Map();
+let rangeLayer=null,rangeCtl=null,rangeAt=null;
+function terrTile(z,x,y){const k=`${z}/${x}/${y}`;if(terrCache.has(k))return terrCache.get(k);
+ const p=(async()=>{const r=await fetch(`${TERR}${k}.png`);if(!r.ok)throw Error('terrain '+r.status);
+  const bmp=await createImageBitmap(await r.blob()),cv=document.createElement('canvas');cv.width=cv.height=256;
+  const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.drawImage(bmp,0,0);
+  const d=ctx.getImageData(0,0,256,256).data,e=new Float32Array(65536);
+  for(let i=0;i<65536;i++)e[i]=d[i*4]*256+d[i*4+1]+d[i*4+2]/256-32768;return e})();
+ terrCache.set(k,p);p.catch(()=>terrCache.delete(k));return p}
+async function rangeCheck(lat,lon){
+ rangeAt={lat,lon};const R=+store.get('fpv.rangeR',3000),hDrone=+store.get('fpv.rangeH',30),hEye=2,N=150;
+ status('Checking video range from here…');
+ const z=R>4000?12:13,n=2**z,kx=111320*Math.cos(lat*Math.PI/180),dLat=R/110540,dLon=R/kx;
+ const tx=lo=>(lo+180)/360*n,ty=la=>(1-Math.asinh(Math.tan(la*Math.PI/180))/Math.PI)/2*n;
+ const tiles=new Map(),jobs=[];
+ for(let x=Math.floor(tx(lon-dLon));x<=Math.floor(tx(lon+dLon));x++)for(let y=Math.floor(ty(lat+dLat));y<=Math.floor(ty(lat-dLat));y++)
+  jobs.push(terrTile(z,x,y).then(e=>tiles.set(x+','+y,e)));
+ try{await Promise.all(jobs)}catch{return status('Could not load terrain heights. Try again later.',true)}
+ if(!rangeAt||rangeAt.lat!==lat||rangeAt.lon!==lon)return; // another check started meanwhile
+ const elev=(la,lo)=>{const fx=tx(lo),fy=ty(la),x=Math.floor(fx),y=Math.floor(fy),t=tiles.get(x+','+y);if(!t)return 0;
+  return t[Math.min(255,Math.floor((fy-y)*256))*256+Math.min(255,Math.floor((fx-x)*256))]};
+ const cell=2*R/N,G=new Float32Array(N*N);
+ for(let j=0;j<N;j++)for(let i=0;i<N;i++)G[j*N+i]=elev(lat+(R-(j+.5)*cell)/110540,lon+(-R+(i+.5)*cell)/kx);
+ const c0=(N-1)/2,h0=elev(lat,lon)+hEye,vis=new Uint8Array(N*N);let seen=0,all=0;
+ for(let j=0;j<N;j++)for(let i=0;i<N;i++){const dx=i-c0,dy=j-c0,dc=Math.hypot(dx,dy),D=dc*cell;if(D>R)continue;all++;
+  const ht=G[j*N+i]+hDrone,steps=Math.max(1,Math.ceil(dc));let ok=true;
+  for(let k=1;k<steps;k++){const f=k/steps,dm=f*D,gi=Math.round(c0+dx*f),gj=Math.round(c0+dy*f);
+   // terrain plus the earth's curve (with normal radio refraction) against the straight line to the quad
+   if(G[gj*N+gi]+dm*(D-dm)/1.7e7>h0+(ht-h0)*f){ok=false;break}}
+  vis[j*N+i]=ok?1:2;if(ok)seen++}
+ const cv=document.createElement('canvas');cv.width=cv.height=N;const ctx=cv.getContext('2d'),img=ctx.createImageData(N,N);
+ for(let q=0;q<N*N;q++){if(!vis[q])continue;const o=q*4;if(vis[q]===2){img.data[o]=217;img.data[o+1]=48;img.data[o+2]=37;img.data[o+3]=120}else{img.data[o]=31;img.data[o+1]=157;img.data[o+2]=85;img.data[o+3]=35}}
+ ctx.putImageData(img,0,0);
+ clearRange(true);
+ rangeLayer=L.layerGroup([L.imageOverlay(cv.toDataURL(),[[lat-dLat,lon-dLon],[lat+dLat,lon+dLon]],{opacity:1,interactive:false,className:'rangeimg'}),
+  L.circle([lat,lon],{radius:R,color:'#7b3fe4',weight:1.5,fill:false,interactive:false}),
+  L.circleMarker([lat,lon],{radius:7,color:'#fff',weight:2,fillColor:'#7b3fe4',fillOpacity:1}).bindTooltip('Takeoff')]).addTo(map);
+ if(!rangeCtl){rangeCtl=L.control({position:'bottomleft'});
+  rangeCtl.onAdd=()=>{const d=L.DomUtil.create('div','rangectl');L.DomEvent.disableClickPropagation(d);
+   d.innerHTML=`<b>Video range</b> <label>quad at <select id="rangeH"><option value="10">10 m</option><option value="30">30 m</option><option value="60">60 m</option><option value="120">120 m</option></select></label>
+    <label>out to <select id="rangeR"><option value="1500">1.5 km</option><option value="3000">3 km</option><option value="5000">5 km</option><option value="10000">10 km</option></select></label>
+    <button type="button" data-act="rangeOff" aria-label="Close video range">✕</button><div class="legend"><i class="bad"></i>hills block the signal <i class="good"></i>in sight</div>`;
+   d.querySelector('#rangeH').value=String(store.get('fpv.rangeH',30));d.querySelector('#rangeR').value=String(store.get('fpv.rangeR',3000));
+   d.querySelectorAll('select').forEach(sel=>sel.onchange=()=>{store.set('fpv.'+sel.id,+sel.value);if(rangeAt)rangeCheck(rangeAt.lat,rangeAt.lon)});
+   return d};rangeCtl.addTo(map)}
+ if(!map.getBounds().contains(L.latLng(lat+dLat,lon+dLon))||!map.getBounds().contains(L.latLng(lat-dLat,lon-dLon)))map.fitBounds([[lat-dLat,lon-dLon],[lat+dLat,lon+dLon]]);
+ status(`Video range: ${Math.round(seen/all*100)}% of the ${fmtDist(R)} circle is in line of sight with the quad at ${hDrone} m. Red: hills block the signal. Terrain only: trees and buildings block it too.`)}
+function clearRange(keepCtl){if(rangeLayer){rangeLayer.remove();rangeLayer=null}if(!keepCtl){if(rangeCtl){rangeCtl.remove();rangeCtl=null}rangeAt=null}}
+
+/* ---------- day trip: a few spots in a good order, the best one at golden hour ---------- */
+let trip=store.get('fpv.trip',[]);const tripLayer=L.layerGroup().addTo(map);
+function renderTrip(){store.set('fpv.trip',trip);$('#nTrip').textContent=trip.length?`(${trip.length})`:'';
+ $('#tripList').innerHTML=trip.length?trip.map((t,i)=>`<li class="lrow"><span><b>${esc(t.name)}</b>${t.score!=null?' · score '+t.score:''}</span><button type="button" data-act="tripDrop" data-i="${i}" aria-label="Remove from trip">✕</button></li>`).join('')
+  :'<li class="empty">No spots yet. Tap “Add to trip” in a spot’s bubble.</li>'}
+function addTrip(o){if(trip.some(t=>mDist(t,o)<50))return status('That spot is already in your trip.');
+ if(trip.length>=5)return status('A trip can have up to 5 spots.',true);trip.push(o);renderTrip();status(`Added “${o.name}” to your trip (${trip.length}). Plan it in the Trip tab.`)}
+const perms=a=>a.length<2?[a]:a.flatMap((x,i)=>perms([...a.slice(0,i),...a.slice(i+1)]).map(p=>[x,...p]));
+const getPos=()=>new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>ok({lat:p.coords.latitude,lon:p.coords.longitude}),no,{timeout:15000}):no(Error('no location')));
+async function planTrip(){const out=$('#tripOut');if(!trip.length){out.innerHTML='<p class="status err">Add at least one spot first.</p>';return}
+ out.innerHTML='<p class="status">Working out the route…</p>';
+ const fly=+$('#tripFly').value*6e4,dayOff=+$('#tripDay').value,morning=$('#tripGold').value==='am';
+ let start=null;if($('#tripFrom').value==='me'){try{start=myPos||(myPos=await getPos())}catch{}}
+ const pts=[...(start?[{name:'Your start',lat:start.lat,lon:start.lon}]:[]),...trip],S=start?1:0;
+ let D,est=false; // drive times in seconds
+ try{const j=await (await fetch(`https://router.project-osrm.org/table/v1/driving/${pts.map(p=>(+p.lon).toFixed(5)+','+(+p.lat).toFixed(5)).join(';')}?annotations=duration`)).json();
+  if(j.code!=='Ok'||!j.durations)throw 0;D=j.durations.map(r=>r.map(v=>v??Infinity))}
+ catch{est=true;D=pts.map(a=>pts.map(b=>mDist(a,b)*1.4/35000*3600))}
+ const idx=trip.map((_,i)=>i+S),best=idx.reduce((a,i)=>(pts[i].score??-1)>(pts[a].score??-1)?i:a,idx[0]),others=idx.filter(i=>i!==best);
+ const cost=r=>r.slice(1).reduce((s,b,k)=>s+D[r[k]][b],0);
+ let route=null;for(const p of perms(others)){const r=[...(S?[0]:[]),...(morning?[best,...p]:[...p,best])];if(!route||cost(r)<cost(route))route=r}
+ const bp=pts[best],day=new Date(Date.now()+dayOff*864e5),sun=sunTimes(new Date(day.toDateString()+' 12:00'),bp.lat,bp.lon);
+ if(!sun){out.innerHTML='<p class="status err">No sunrise or sunset there on that day.</p>';return}
+ const stops=route.map(i=>({i,p:pts[i]}));const bi=stops.findIndex(x=>x.i===best);
+ // golden hour at the best spot, everything else timed around it
+ stops[bi].arr=morning?+sun.sunrise-15*6e4:+sun.goldPmStart-10*6e4;
+ const stay=x=>x.i>=S?fly:0; // time spent at a stop: flying at spots, none at the start
+ for(let k=bi-1;k>=0;k--)stops[k].arr=stops[k+1].arr-D[stops[k].i][stops[k+1].i]*1000-stay(stops[k]);
+ for(let k=bi+1;k<stops.length;k++)stops[k].arr=stops[k-1].arr+stay(stops[k-1])+D[stops[k-1].i][stops[k].i]*1000;
+ let late=false;const first=stops[0].arr;if(first<Date.now()+10*6e4){late=true;const sh=Date.now()+15*6e4-first;stops.forEach(x=>x.arr+=sh)}
+ const off=tzOff??-new Date().getTimezoneOffset()*60,hm=t=>hmAt(new Date(t),off);
+ const wx=t=>{if(!wxHrs)return'';const h=wxHrs.find(h=>t>=h.t&&t<h.t+36e5);return h?` · <span class="wx${h.rate}">${h.rate==='good'?'calm':h.rate==='ok'?'gusty':'too windy or rain'}</span>`:''};
+ const rows=stops.map((x,k)=>{const drive=k?Math.round(D[stops[k-1].i][x.i]/60):0,isStart=x.i<S;
+  return`<li>${k?`<div class="drive">🚗 ${drive} min drive</div>`:''}<b>${hm(x.arr)}</b> ${isStart?'Leave from your start':esc(x.p.name)}${x.i===best?` <span class="acc open">${morning?'sunrise':'golden hour'}</span>`:''}${!isStart?`<br><span class="status">fly until ${hm(x.arr+fly)}${wx(x.arr)}</span>`:''}</li>`}).join('');
+ const enc=p=>`${(+p.lat).toFixed(6)},${(+p.lon).toFixed(6)}`,ord=stops.map(x=>x.p),gm=`https://www.google.com/maps/dir/?api=1&origin=${enc(ord[0])}&destination=${enc(ord[ord.length-1])}${ord.length>2?'&waypoints='+ord.slice(1,-1).map(enc).join('%7C'):''}&travelmode=driving`;
+ out.innerHTML=`<h3 class="sub" style="font-size:18px">${dayName(+day,off,Date.now())}: ${stops.length-S} spot${stops.length-S>1?'s':''}</h3>
+  ${late?`<p class="status err">Too late to reach the ${morning?'sunrise':'golden hour'} slot today: this plan starts now instead.</p>`:''}
+  <ol class="triptl">${rows}</ol>
+  <div class="links"><a href="${gm}" target="_blank" rel="noopener">Open the route in Google Maps</a></div>
+  <p class="status">${est?'Drive times are rough guesses (the route service did not answer).':'Drive times from OSRM (OpenStreetMap routing), without traffic.'} The best-scored spot gets the ${morning?'sunrise':'evening golden hour'}.</p>`;
+ tripLayer.clearLayers();
+ L.polyline(ord.map(p=>[p.lat,p.lon]),{color:'#7b3fe4',weight:3,dashArray:'6 6',interactive:false}).addTo(tripLayer);
+ ord.forEach((p,k)=>L.marker([p.lat,p.lon],{icon:L.divIcon({className:'',html:`<div class="tripno">${k<S?'S':k+1-S}</div>`,iconSize:[22,22]}),interactive:false,zIndexOffset:5000}).addTo(tripLayer));
+ map.fitBounds(L.latLngBounds(ord.map(p=>[p.lat,p.lon])).pad(.2))}
+
+/* ---------- photos in the flight log: full size on this device, a small preview that syncs ---------- */
+const photoDB=(()=>{let p;return()=>p||(p=new Promise((ok,no)=>{const r=indexedDB.open('fpv-photos',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}))})();
+async function idb(mode,fn){const db=await photoDB();return new Promise((ok,no)=>{const tx=db.transaction('p',mode),rq=fn(tx.objectStore('p'));tx.oncomplete=()=>ok(rq&&rq.result);tx.onerror=()=>no(tx.error)})}
+async function shrink(file,max){const bmp=await createImageBitmap(file),k=Math.min(1,max/Math.max(bmp.width,bmp.height)),cv=document.createElement('canvas');
+ cv.width=Math.max(1,Math.round(bmp.width*k));cv.height=Math.max(1,Math.round(bmp.height*k));cv.getContext('2d').drawImage(bmp,0,0,cv.width,cv.height);return cv}
+async function addPhotos(m,f,files){const list=[...files].slice(0,4);if(!list.length)return;
+ f.photos=f.photos||[];
+ for(const file of list){try{const id=f.id+'_'+Math.random().toString(36).slice(2,7);
+  const big=await shrink(file,1600),blob=await new Promise(ok=>big.toBlob(ok,'image/jpeg',.85));await idb('readwrite',st=>st.put(blob,id));
+  f.photos.push({id,thumb:(await shrink(file,200)).toDataURL('image/jpeg',.7)})}catch(e){console.warn(e)}}
+ m.t=Date.now();renderMine()}
+const okThumb=u=>/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(u||'');
+async function openPhoto(pid,thumb){const d=$('#photoDlg'),img=$('#photoImg');let url=null;
+ try{const b=await idb('readonly',st=>st.get(pid));if(b)url=URL.createObjectURL(b)}catch{}
+ img.src=url||(okThumb(thumb)?thumb:'');$('#photoNote').hidden=!!url;d.showModal();
+ d.onclose=()=>{if(url)URL.revokeObjectURL(url)}}
+const dropPhotos=f=>(f.photos||[]).forEach(p=>idb('readwrite',st=>st.delete(p.id)).catch(()=>{}));
+
 /* ---------- scan ---------- */
 let current={spots:[],H:null};
 async function retry(fn,stop=()=>false,tries=3){let err;
@@ -1193,19 +1429,19 @@ const status=(m,err)=>{const s=$('#status');s.textContent=m;s.classList.toggle('
 function saveLast(){const c=current;if(!c.H||c.H.restored)return;
  try{const top=new Set([...c.spots].sort((a,b)=>b.score-a.score).slice(0,80));
   const keep=c.spots.map(s=>({id:s.id,src:s.src,label:s.label,kind:s.kind,name:s.name,ll:{lat:+s.ll.lat.toFixed(6),lon:+s.ll.lon.toFixed(6)},
-   area:s.area,relief:s.relief,score:s.score,why:s.why,flags:s.flags,calc:s.calc,restricted:s.restricted,access:s.access,acc:s.acc,park:s.park,private:s.private,desc:s.desc,wd:s.wd,list:s.list,also:s.also,isPoint:s.isPoint,saved:s.saved,
+   area:s.area,relief:s.relief,score:s.score,why:s.why,flags:s.flags,calc:s.calc,restricted:s.restricted,busy:s.busy,access:s.access,acc:s.acc,park:s.park,private:s.private,desc:s.desc,wd:s.wd,list:s.list,also:s.also,isPoint:s.isPoint,saved:s.saved,
    rings:top.has(s)?s.rings.map(g=>g.map(p=>({lat:+p.lat.toFixed(5),lon:+p.lon.toFixed(5)}))):[]}));
   localStorage.setItem('fpv.lastScan',JSON.stringify({lat:P0.lat,lon:P0.lon,r:c.r,date:Date.now(),style:$('#style').value,spots:keep}))}catch{}}
 function restoreLast(){const L0=store.get('fpv.lastScan',null);if(!L0||!Array.isArray(L0.spots))return false;
  setProj(L0.lat,L0.lon);
  for(const s of L0.spots){s.p=pr(s.ll.lat,s.ll.lon);s.rings=s.rings||[];s.flags=s.flags||[];s.why=s.why||[]}
- current={spots:L0.spots,r:L0.r,H:{restored:true,date:L0.date,style:L0.style,air:[],sens:[],zones:[],priv:[],privLines:[],privPts:[],parks:[],power:[],mil:[]}};
+ current={spots:L0.spots,r:L0.r,H:{restored:true,date:L0.date,style:L0.style,air:[],sens:[],zones:[],priv:[],privLines:[],privPts:[],parks:[],power:[],mil:[],busy:[]}};
  scanCircle=L.circle([L0.lat,L0.lon],{radius:L0.r,color:'#ff5a1f',weight:1.5,dashArray:'6 6',fill:false,interactive:false}).addTo(map);
  render();weather(L0.lat,L0.lon);showRules(L0.lat,L0.lon);
  status(`Showing your last scan from ${new Date(L0.date).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})}. Press “Scan map centre” to refresh it.`);
  return true}
 // what a saved spot remembers from the latest scan that found it
-const snapOf=s=>({label:s.label,kind:s.kind,score:s.score,calc:s.calc,access:s.access,acc:s.acc,park:s.park,flags:s.flags,why:s.why,area:s.area,restricted:s.restricted,style:styleNow().name,date:new Date().toISOString().slice(0,10)});
+const snapOf=s=>({label:s.label,kind:s.kind,busy:s.busy,score:s.score,calc:s.calc,access:s.access,acc:s.acc,park:s.park,flags:s.flags,why:s.why,area:s.area,restricted:s.restricted,style:styleNow().name,date:new Date().toISOString().slice(0,10)});
 function linkSaved(){const c=current;if(!c.H||c.H.restored)return;let n=0;
  for(const s of c.spots)s.saved=null;
  for(const m of mine){let best=null,bd=Infinity;
@@ -1335,11 +1571,12 @@ function popup(s){
  <div class="snap"><img src="${satImg(s.ll.lat,s.ll.lon,spotHalf(s),504,300)}" width="252" height="150" alt="Satellite view around this spot" crossorigin="anonymous"><i></i></div>
  <div>${esc(s.label)} · score <b>${s.score}/100</b> for ${esc(styleNow().name)}${s.restricted?' · <b class="down">no-fly</b>':''}</div>${missLine(s)}
  <ul>${s.why.map(w=>`<li>${esc(w)}</li>`).join('')}${s.flags.map(f=>`<li style="color:${f[0]==='no'?'#d93025':'inherit'}">${esc(f[1])}</li>`).join('')}</ul>
- ${s.desc?`<p>${esc(s.desc)}</p>`:''}${getThere(s,s.ll.lat,s.ll.lon)}${sunLine(s.ll.lat,s.ll.lon)}${sunDirHTML(s.ll.lat,s.ll.lon)}${srcNote(s)?`<div class="status">${srcNote(s).slice(3)}${s.wd?` · <a href="https://www.wikidata.org/wiki/${esc(s.wd)}" target="_blank" rel="noopener">Wikidata page</a>`:''}</div>`:''}
+ ${s.desc?`<p>${esc(s.desc)}</p>`:''}${getThere(s,s.ll.lat,s.ll.lon)}${busyHTML(s)}${bestTimeHTML(s,s.ll.lat,s.ll.lon)}${sunLine(s.ll.lat,s.ll.lon)}${sunDirHTML(s.ll.lat,s.ll.lon)}${srcNote(s)?`<div class="status">${srcNote(s).slice(3)}${s.wd?` · <a href="https://www.wikidata.org/wiki/${esc(s.wd)}" target="_blank" rel="noopener">Wikidata page</a>`:''}</div>`:''}
 ${calcHTML(s)}
  <div class="row"><button type="button" data-act="sat" data-ll="${ll}">Satellite</button><button type="button" data-act="save" data-id="${esc(s.id)}">Save</button></div>
  <div class="row"><button type="button" data-act="fly" data-id="${esc(s.id)}">Flew here</button><button type="button" data-act="share" data-ll="${ll}" data-name="${esc(s.name||s.label)}">Share</button></div>
- <div class="row"><button type="button" data-act="hide" data-id="${esc(s.id)}">Not a good spot</button></div>
+ <div class="row"><button type="button" data-act="wb" data-ll="${ll}">Then and now</button><button type="button" data-act="range" data-ll="${ll}">Video range</button></div>
+ <div class="row"><button type="button" data-act="trip" data-ll="${ll}" data-name="${esc(s.name||s.label)}" data-score="${s.score}">Add to trip</button><button type="button" data-act="hide" data-id="${esc(s.id)}">Not a good spot</button></div>
  ${links(s.ll.lat,s.ll.lon)}</div>`;
 }
 const srcNote=s=>s.src==='landcover'?' · found on satellite land cover, not on the map':s.src==='wikidata'?' · from Wikidata':s.src==='import'?' · from your list “'+esc(s.list)+'”':s.also==='wikidata'?' · also on Wikidata':s.also==='import'?' · also in your list':'';
@@ -1367,10 +1604,11 @@ function minePopup(m){const sn=m.snap,ll=`${m.lat.toFixed(5)},${m.lon.toFixed(5)
  <div class="snap"><img src="${satImg(m.lat,m.lon,sn?spotHalf(sn):150,504,300)}" width="252" height="150" alt="Satellite view around this spot" crossorigin="anonymous"><i></i></div>
  <div>${'★'.repeat(m.rating||0)}${'☆'.repeat(5-(m.rating||0))}</div>${m.notes?`<p>${esc(m.notes)}</p>`:''}${flightsHTML(m)}
  ${sn?`<div>${esc(sn.label)} · score <b>${sn.score}/100</b> for ${esc(sn.style)}${sn.restricted?' · <b class="down">no-fly</b>':''} <span class="status">(checked ${esc(sn.date)})</span></div>${missLine(sn)}
- ${(sn.flags||[]).length?`<ul>${sn.flags.map(f=>`<li style="color:${f[0]==='no'?'#d93025':'inherit'}">${esc(f[1])}</li>`).join('')}</ul>`:''}${getThere(sn,m.lat,m.lon)}${calcHTML(sn,sn.style)}`
+ ${(sn.flags||[]).length?`<ul>${sn.flags.map(f=>`<li style="color:${f[0]==='no'?'#d93025':'inherit'}">${esc(f[1])}</li>`).join('')}</ul>`:''}${getThere(sn,m.lat,m.lon)}${busyHTML(sn)}${bestTimeHTML(sn,m.lat,m.lon)}${calcHTML(sn,sn.style)}`
  :'<div class="status">Scan this area to check it and score it.</div>'}
  ${sunLine(m.lat,m.lon)}${sunDirHTML(m.lat,m.lon)}
- <div class="row"><button type="button" data-act="flyMine" data-id="${esc(m.id)}">Flew here</button><button type="button" data-act="edit" data-id="${esc(m.id)}">Edit</button><button type="button" data-act="share" data-ll="${ll}" data-name="${esc(m.name)}">Share</button></div>${links(m.lat,m.lon)}</div>`}
+ <div class="row"><button type="button" data-act="flyMine" data-id="${esc(m.id)}">Flew here</button><button type="button" data-act="edit" data-id="${esc(m.id)}">Edit</button><button type="button" data-act="share" data-ll="${ll}" data-name="${esc(m.name)}">Share</button></div>
+ <div class="row"><button type="button" data-act="wb" data-ll="${ll}">Then and now</button><button type="button" data-act="range" data-ll="${ll}">Video range</button><button type="button" data-act="trip" data-ll="${ll}" data-name="${esc(m.name)}" data-score="${sn?sn.score:''}">Add to trip</button></div>${links(m.lat,m.lon)}</div>`}
 function openDlg(o){
  editing=o;rating=o.rating||0;$('#dlgTitle').textContent=o.id?'Edit spot':'Save spot';
  $('#fName').value=o.name||'';$('#fNotes').value=o.notes||'';$('#fCoords').textContent=`${o.lat.toFixed(5)}, ${o.lon.toFixed(5)}`;
@@ -1394,6 +1632,7 @@ function pinPopup(){const c=pin.getLatLng(),ll=`${c.lat.toFixed(6)},${c.lng.toFi
  return`<div class="pop"><h4>Your pin</h4><div class="status">${c.lat.toFixed(5)}, ${c.lng.toFixed(5)} · drag the pin to move it</div>
  <div class="row"><button type="button" class="primary" data-act="scanAt" data-ll="${ll}">Scan ${kmTxt(r)} around here</button></div>
  <div class="status">The dashed circle is the search area. Change it with “Search radius”.</div>
+ <div class="row"><button type="button" data-act="range" data-ll="${ll}">Check video range from here</button></div>
  <div class="row"><button type="button" data-act="saveAt" data-ll="${ll}" data-name="">Save as my spot</button><button type="button" data-act="pinClear">Remove pin</button></div></div>`}
 function dropPin(ll){setPicking(false);const r=+$('#radius').value;
  if(!pin){pin=L.marker(ll,{icon:PIN_ICON,draggable:true,autoPan:true,zIndexOffset:4000}).addTo(map).bindPopup(pinPopup,{maxWidth:280});
@@ -1459,10 +1698,13 @@ $('#flyForm').addEventListener('submit',e=>{
  let m=flying.m;const now=Date.now();
  if(!m){const s=flying.s;m=mine.find(x=>x.id===s.saved);
   if(!m){m={id:'s'+now.toString(36),name:s.name||s.label,notes:'',rating:flyRating,lat:+s.ll.lat.toFixed(6),lon:+s.ll.lon.toFixed(6),added:new Date().toLocaleDateString(),snap:snapOf(s)};mine.unshift(m);s.saved=m.id}}
- m.flights=[{id:'f'+now.toString(36),d:$('#flyDate').value||today(),r:flyRating,n:$('#flyNotes').value.trim()},...(m.flights||[])].sort((a,b)=>a.d<b.d?1:-1);
- m.t=now;renderMine();rescore();map.closePopup();status(`Flight saved to “${m.name}”. Your ratings now nudge the scores of ${m.snap?m.snap.label:'similar'} spots.`)});
+ const fl={id:'f'+now.toString(36),d:$('#flyDate').value||today(),r:flyRating,n:$('#flyNotes').value.trim()},files=[...$('#flyPhotos').files]; // a copy: the field is cleared below
+ m.flights=[fl,...(m.flights||[])].sort((a,b)=>a.d<b.d?1:-1);
+ m.t=now;renderMine();rescore();map.closePopup();status(`Flight saved to “${m.name}”. Your ratings now nudge the scores of ${m.snap?m.snap.label:'similar'} spots.`);
+ if(files&&files.length){const mm=m;addPhotos(mm,fl,files).then(()=>status(`Flight and ${Math.min(4,files.length)} photo${files.length>1?'s':''} saved to “${mm.name}”.`))}
+ $('#flyPhotos').value=''});
 function flightsHTML(m){const f=m.flights||[];if(!f.length)return'';
- return`<div><b>Flown ${f.length} time${f.length>1?'s':''}</b></div><ul class="flights">${f.slice(0,5).map(x=>`<li>${esc(x.d)} ${'★'.repeat(x.r)}${x.n?' · '+esc(x.n):''}<button type="button" data-act="delFlight" data-id="${esc(m.id)}" data-f="${esc(x.id)}" aria-label="Delete this flight">✕</button></li>`).join('')}</ul>${f.length>5?`<div class="status">and ${f.length-5} more</div>`:''}`}
+ return`<div><b>Flown ${f.length} time${f.length>1?'s':''}</b></div><ul class="flights">${f.slice(0,5).map(x=>`<li>${esc(x.d)} ${'★'.repeat(x.r)}${x.n?' · '+esc(x.n):''}${(x.photos||[]).filter(ph=>okThumb(ph.thumb)).length?`<div class="fphotos">${x.photos.filter(ph=>okThumb(ph.thumb)).map(ph=>`<img src="${ph.thumb}" alt="Flight photo" data-act="photo" data-pid="${esc(ph.id)}" data-id="${esc(m.id)}" data-f="${esc(x.id)}" tabindex="0">`).join('')}</div>`:''}<button type="button" data-act="delFlight" data-id="${esc(m.id)}" data-f="${esc(x.id)}" aria-label="Delete this flight">✕</button></li>`).join('')}</ul>${f.length>5?`<div class="status">and ${f.length-5} more</div>`:''}`}
 
 /* ---------- imported place lists (urbex / bando maps) ---------- */
 let lists=store.get('fpv.lists',[]);
@@ -1653,12 +1895,19 @@ document.addEventListener('click',e=>{
   store.set('fpv.hidden',hiddenSpots);map.closePopup();renderHidden();rescore();refine();status('Hidden. It will not be suggested again; you can bring it back under My spots.')}}
  if(b.dataset.act==='unhide'){const[h]=hiddenSpots.splice(+b.dataset.i,1);if(h)markDel(h.id);store.set('fpv.hidden',hiddenSpots);renderHidden();rescore();if(current.H)refine()}
  if(b.dataset.act==='share'){const[la,lo]=b.dataset.ll.split(',').map(Number);shareSpot(la,lo,b.dataset.name)}
+ if(b.dataset.act==='wb')showWayback(b);
+ if(b.dataset.act==='wbShow'){const box=b.closest('.wb');if(box&&wbCache.has(box.dataset.ll))wbDraw(box,+b.dataset.i)}
+ if(b.dataset.act==='range'){const[la,lo]=b.dataset.ll.split(',').map(Number);map.closePopup();rangeCheck(la,lo)}
+ if(b.dataset.act==='rangeOff'){clearRange();status('Video range closed.')}
+ if(b.dataset.act==='trip'){const[la,lo]=b.dataset.ll.split(',').map(Number);addTrip({name:b.dataset.name||'Spot',lat:la,lon:lo,score:b.dataset.score===''?null:+b.dataset.score})}
+ if(b.dataset.act==='tripDrop'){trip.splice(+b.dataset.i,1);renderTrip();tripLayer.clearLayers();$('#tripOut').innerHTML=''}
+ if(b.dataset.act==='photo'){const m=mine.find(x=>x.id===b.dataset.id),f=m&&(m.flights||[]).find(x=>x.id===b.dataset.f),ph=f&&(f.photos||[]).find(x=>x.id===b.dataset.pid);openPhoto(b.dataset.pid,ph&&ph.thumb)}
  if(b.dataset.act==='pinClear'){clearPin();status('Pin removed.')}
  if(b.dataset.act==='scanAt'){const[la,lo]=b.dataset.ll.split(',').map(Number);map.closePopup();scan(la,lo)}
  if(b.dataset.act==='saveAt'){const[la,lo]=b.dataset.ll.split(',').map(Number);openDlg({lat:la,lon:lo,name:b.dataset.name})}
  if(b.dataset.act==='fly'){const s=current.spots.find(x=>x.id===b.dataset.id);if(s)openFly({s})}
  if(b.dataset.act==='flyMine'){const m=mine.find(x=>x.id===b.dataset.id);if(m)openFly({m})}
- if(b.dataset.act==='delFlight'){const m=mine.find(x=>x.id===b.dataset.id);if(m&&confirm('Delete this flight from the log?')){m.flights=(m.flights||[]).filter(f=>f.id!==b.dataset.f);markDel(b.dataset.f);m.t=Date.now();renderMine();rescore();map.closePopup()}}
+ if(b.dataset.act==='delFlight'){const m=mine.find(x=>x.id===b.dataset.id);if(m&&confirm('Delete this flight from the log?')){const gone=(m.flights||[]).find(f=>f.id===b.dataset.f);if(gone)dropPhotos(gone);m.flights=(m.flights||[]).filter(f=>f.id!==b.dataset.f);markDel(b.dataset.f);m.t=Date.now();renderMine();rescore();map.closePopup()}}
  if(b.dataset.act==='offShow'){const a=offAreas.find(x=>x.id===b.dataset.id);if(a){map.fitBounds([[a.b.s,a.b.w],[a.b.n,a.b.e]]);if(innerWidth<=760)$('#map').scrollIntoView({behavior:'smooth'})}}
  if(b.dataset.act==='offDrop')dropArea(b.dataset.id);
  if(b.dataset.act==='edit'){const m=mine.find(x=>x.id===b.dataset.id);if(m)openDlg(m)}
@@ -1670,7 +1919,8 @@ const onMine=pick('[data-mid]',li=>{const m=mine.find(x=>x.id===li.dataset.mid);
 ['click','keydown'].forEach(t=>{$('#results').addEventListener(t,onRes);$('#mineList').addEventListener(t,onMine)});
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
  document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
- $('#tab-results').hidden=b.dataset.tab!=='results';$('#tab-mine').hidden=b.dataset.tab!=='mine'});
+ for(const t of ['results','mine','trip'])$('#tab-'+t).hidden=b.dataset.tab!==t});
+$('#tripBtn').onclick=planTrip;$('#photoClose').onclick=()=>$('#photoDlg').close();
 $('#style').value=store.get('fpv.style','all');
 $('#style').onchange=()=>{store.set('fpv.style',$('#style').value);
  if(current.H&&current.H.restored)return status('Scan again to score these spots for the new style.');
@@ -1726,7 +1976,7 @@ $('#searchForm').addEventListener('submit',async e=>{
   const f=r.features&&r.features[0];if(!f)return status('No place found for “'+q+'”.',true);
   const[lo,la]=f.geometry.coordinates;scan(la,lo)}catch{status('Place search failed. Try lat, lon instead.',true)}
 });
-applying=true;renderMine();renderLists();renderHidden();rescore();applying=false;
+applying=true;renderMine();renderLists();renderHidden();rescore();applying=false;renderTrip();
 renderOff();offlineMap();
 if(syncTok()){syncMsg('Sync is on.');setTimeout(syncNow,1500)}else syncMsg('Sync is off.');
 // works offline and can be added to the home screen (needs https or localhost)
