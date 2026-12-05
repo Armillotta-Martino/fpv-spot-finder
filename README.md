@@ -4,6 +4,7 @@ A map app that suggests places to fly FPV: open ground, abandoned buildings, qua
 
 - Flying styles (all-round, freestyle, cinematic, mountain surfing, tiny whoop) change what scores high
 - The top spots are checked against real building counts and terrain relief
+- Each spot's popup shows how its score is worked out, point by point
 - Finds bandos from many tags: abandoned or disused buildings, industrial sites, stalled construction, abandoned railways
 - Dams, lakes, reservoirs and viewpoints
 - Satellite land cover (Esri Sentinel-2, 10 m) finds open land that is not on the map, and checks whether mapped spots are really open

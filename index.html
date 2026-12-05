@@ -85,7 +85,11 @@ button:disabled{opacity:.55;cursor:wait}
 .leaflet-popup-content{font:14px/1.45 Barlow,sans-serif;margin:12px 14px;min-width:220px}
 .pop h4{margin:0 0 4px;font-size:16px}
 .pop ul{margin:6px 0;padding-left:18px}
-.sunline{font-size:13px;margin:4px 0}.sunline .g{color:#c77d12}
+.sunline{font-size:13px;margin:4px 0}
+.calc{font-size:13px;margin:6px 0}.calc summary{cursor:pointer;font-weight:600;min-height:28px;display:flex;align-items:center}
+.calc table{width:100%;border-collapse:collapse;margin:4px 0}.calc td{padding:2px 0;border-bottom:1px solid #eee}
+.calc td+td{text-align:right;white-space:nowrap;padding-left:8px;font-variant-numeric:tabular-nums}
+.calc .up{color:#1e8e3e}.calc .down{color:#d93025}.calc .tot td{font-weight:700;border-bottom:0}.sunline .g{color:#c77d12}
 .pop .row{margin-top:8px}.pop button,.pop .btn{min-height:36px;font-size:14px;padding:4px 10px;text-decoration:none}
 dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);padding:20px;width:min(420px,calc(100vw - 32px))}
 dialog::backdrop{background:#0007}
@@ -479,58 +483,59 @@ function parse(data,minArea){
 function score(s,H){
  const st=styleNow();
  let pts=st.base[s.kind]??10;const why=[],flags=[];let restricted=false;
- if(s.area){const z=clamp(10*Math.log10(s.area/1000),0,25)*st.size;pts+=z;why.push('Size '+fmtArea(s.area))}
- if(s.relief!=null){const r=clamp(s.relief/4,0,15)*st.relief;pts+=r;if(s.relief>=10)why.push(Math.round(s.relief)+' m of height change')}
+ const calc=[[`Base: ${s.label}`,pts]],add=(v,label)=>{if(!v)return;pts+=v;calc.push([label,v])};
+ if(s.area){const z=clamp(10*Math.log10(s.area/1000),0,25)*st.size;add(z,'Size '+fmtArea(s.area));why.push('Size '+fmtArea(s.area))}
+ if(s.relief!=null){const r=clamp(s.relief/4,0,15)*st.relief;add(r,`Terrain: ${Math.round(s.relief)} m height change`);if(s.relief>=10)why.push(Math.round(s.relief)+' m of height change')}
  // airports: no-fly inside the ring (only the nearest one is listed); helipads: warning, no-fly only very close
  let air=null,heli=null;
  for(const a of H.air){const R=airR(a);if(d2(s.p,a.c)>=R+a.ext)continue;const d=airDist(a,s.p);if(d>=R)continue;
   if(a.cls==='heli'){if(!heli||d<heli.d)heli={a,d}}else if(!air||d<air.d)air={a,d}}
  if(air){restricted=true;flags.push(['no',air.d?`${fmtDist(air.d)} from ${air.a.name}`:`Inside ${air.a.name}`])}
  if(heli){if(heli.d<150){restricted=true;flags.push(['no',`Helipad ${fmtDist(heli.d)} away`])}
-  else{pts-=10;flags.push(['warn',`Helipad ${fmtDist(heli.d)} away: watch for helicopters`])}}
+  else{add(-10,'Helipad nearby');flags.push(['warn',`Helipad ${fmtDist(heli.d)} away: watch for helicopters`])}}
  for(const m of H.mil){if(nearBB(s.p,m.bb,300)&&(inPoly(s.p,m.pts)||lineDist(s.p,m.pts)<300)){restricted=true;flags.push(['no','Military area'])}}
- for(const z of H.zones||[])if(inZone(s.p,z)){const t=`${z.label}: ${z.name} (${z.lim})`;if(z.level==='no'){restricted=true;flags.push(['no',t])}else{pts-=z.pen;flags.push(['warn',t])}}
+ for(const z of H.zones||[])if(inZone(s.p,z)){const t=`${z.label}: ${z.name} (${z.lim})`;if(z.level==='no'){restricted=true;flags.push(['no',t])}else{add(-z.pen,z.label);flags.push(['warn',t])}}
  // places to avoid: nearest of each kind only
  const nearest=new Map();
  for(const x of H.sens){const d=d2(s.p,x.c);if(d>=x.av[3])continue;const k=x.av[1];if(!nearest.has(k)||d<nearest.get(k).d)nearest.set(k,{x,d})}
  for(const {x,d} of nearest.values()){const [,label,noFly,warn,pen]=x.av;
   if(d<noFly){restricted=true;flags.push(['no',`${label} ${fmtDist(d)} away`])}
-  else{pts-=d<warn/2?pen:pen/2;flags.push(['warn',`${label} ${fmtDist(d)} away`])}}
- for(const pk of H.parks)if(nearBB(s.p,pk.bb,0)&&inSegs(s.p,pk.ways)){pts-=15;flags.push(['warn',`In ${pk.name}: drones need a park permit`]);break}
- if(H.rail.some(l=>nearBB(s.p,l.bb,60)&&lineDist(s.p,l.pts)<60)){pts-=6;flags.push(['warn','Railway line nearby'])}
+  else{add(-(d<warn/2?pen:pen/2),label+(d<warn/2?' close by':' nearby'));flags.push(['warn',`${label} ${fmtDist(d)} away`])}}
+ for(const pk of H.parks)if(nearBB(s.p,pk.bb,0)&&inSegs(s.p,pk.ways)){add(-15,'In a park or protected area');flags.push(['warn',`In ${pk.name}: drones need a park permit`]);break}
+ if(H.rail.some(l=>nearBB(s.p,l.bb,60)&&lineDist(s.p,l.pts)<60)){add(-6,'Railway line nearby');flags.push(['warn','Railway line nearby'])}
  const urban=s.kind==='bando'||s.kind==='ruins'||s.kind==='works'||s.kind==='site'; // these are in towns by nature
- if(s.src==='import'){pts+=10;why.push('On your own list')}
+ if(s.src==='import'){add(10,'On your own list');why.push('On your own list')}
  if(s.lc){ // satellite land cover check
   const o=s.lc.open,checkOpen=!urban&&!['water','dam','view','peak','cliff','quarry','rail'].includes(s.kind);
-  if(checkOpen&&o>=.6){pts+=6;why.push(`Satellite: ${Math.round(o*100)}% open ground`)}
-  else if(checkOpen&&o<.25){pts-=12;flags.push(['warn',`Satellite: mostly ${s.lc.trees>=s.lc.built?'trees':'buildings'}`])}
-  if(s.kind!=='water'&&s.lc.nearWater>=.08){pts+=st===STYLES.whoop?0:4;why.push('Next to water')}
+  if(checkOpen&&o>=.6){add(6,'Satellite: open ground');why.push(`Satellite: ${Math.round(o*100)}% open ground`)}
+  else if(checkOpen&&o<.25){add(-12,'Satellite: not open');flags.push(['warn',`Satellite: mostly ${s.lc.trees>=s.lc.built?'trees':'buildings'}`])}
+  if(s.kind!=='water'&&s.lc.nearWater>=.08){add(st===STYLES.whoop?0:4,'Next to water');why.push('Next to water')}
  }
  if(H.pg){let pd=Infinity;for(const q of nearPts(H.pg,s.p,400))pd=Math.min(pd,d2(s.p,q));
-  if(pd<=400){pts+=3;why.push(`Parking ${fmtDist(pd)} away`)}}
+  if(pd<=400){add(3,'Parking nearby');why.push(`Parking ${fmtDist(pd)} away`)}}
  if(s.bld){ // real building count from OpenStreetMap
   const dens=s.bld.n/(Math.PI*s.bld.D**2/1e4); // buildings per hectare around the spot
   if(urban){
-   if(dens>12){pts-=8*st.crowd;flags.push(['warn','Dense buildings around'])}
+   if(dens>12){add(-8*st.crowd,'Dense buildings around');flags.push(['warn','Dense buildings around'])}
   }
-  else if(dens<0.3){pts+=8;why.push('Almost no buildings around')}
-  else if(dens<1.5){pts+=3;why.push('Few buildings around')}
-  else if(dens<5){pts-=6*st.crowd;flags.push(['warn','Some buildings around'])}
-  else{pts-=16*st.crowd;flags.push(['warn','Dense buildings around'])}
-  if(!s.isPoint&&s.bld.inside>3){pts-=8;flags.push(['warn',`${s.bld.inside} buildings inside the area`])}
+  else if(dens<0.3){add(8,'Almost no buildings around');why.push('Almost no buildings around')}
+  else if(dens<1.5){add(3,'Few buildings around');why.push('Few buildings around')}
+  else if(dens<5){add(-6*st.crowd,'Some buildings around');flags.push(['warn','Some buildings around'])}
+  else{add(-16*st.crowd,'Dense buildings around');flags.push(['warn','Dense buildings around'])}
+  if(!s.isPoint&&s.bld.inside>3){add(-8,'Buildings inside the area');flags.push(['warn',`${s.bld.inside} buildings inside the area`])}
  }else if(!urban){ // fallback guess from residential areas and streets
   const inRes=H.res.some(r=>nearBB(s.p,r.bb,0)&&inPoly(s.p,r.pts));
   if(H.coarse){ // big search: housing known only as rough boxes
-   if(inRes){pts-=6*st.crowd;flags.push(['warn','May be in a built-up area'])}
+   if(inRes){add(-6*st.crowd,'May be in a built-up area');flags.push(['warn','May be in a built-up area'])}
   }else{
    const nearRes=!inRes&&H.res.some(r=>nearBB(s.p,r.bb,200)&&lineDist(s.p,r.pts)<200);
    const streets=nearPts(H.sg,s.p,300).length;
-   if(inRes||streets>=10){pts-=14*st.crowd;flags.push(['warn','In a built-up area'])}
-   else if(nearRes||streets>=4){pts-=6*st.crowd;why.push('Some houses nearby')}else why.push('Away from housing');
+   if(inRes||streets>=10){add(-14*st.crowd,'In a built-up area');flags.push(['warn','In a built-up area'])}
+   else if(nearRes||streets>=4){add(-6*st.crowd,'Some houses nearby');why.push('Some houses nearby')}else why.push('Away from housing');
   }
  }
- if(H.power.some(l=>nearBB(s.p,l.bb,100)&&lineDist(s.p,l.pts)<100)){pts-=10;flags.push(['warn','Power lines nearby'])}
- if(H.road.some(l=>nearBB(s.p,l.bb,120)&&lineDist(s.p,l.pts)<120)){pts-=8;flags.push(['warn','Busy road nearby'])}
+ if(H.power.some(l=>nearBB(s.p,l.bb,100)&&lineDist(s.p,l.pts)<100)){add(-10,'Power lines nearby');flags.push(['warn','Power lines nearby'])}
+ if(H.road.some(l=>nearBB(s.p,l.bb,120)&&lineDist(s.p,l.pts)<120)){add(-8,'Busy road nearby');flags.push(['warn','Busy road nearby'])}
  const t=s.tags;
  // private land: hidden by the "skip" option, except bandos and your own places (those are private by nature)
  let pv=/^(private|no)$/.test(t.access||'')?'Private land':null;
@@ -539,7 +544,7 @@ function score(s,H){
  if(!pv)for(const q of H.privPts||[])if(d2(s.p,q.c)<q.r){pv=pvName(q);break}
  if(!pv)for(const q of H.privLines||[])if(nearBB(s.p,q.bb,70)&&lineDist(s.p,q.pts)<70){pv=pvName(q);break}
  s.private=pv&&!urban&&s.src!=='import'?pv:null;
- if(pv){pts-=urban?8:25;flags.push(['warn',`${pv}: private, ask first`])}
+ if(pv){add(urban?-8:-25,'Private land');flags.push(['warn',`${pv}: private, ask first`])}
  if(s.kind==='farm')flags.push(['warn','Ask the landowner']);
  if(t.leisure==='nature_reserve'||t.boundary==='protected_area')flags.push(['warn','Reserves often ban drones']);
  if(t.leisure==='park')flags.push(['warn','Check park rules']);
@@ -549,7 +554,7 @@ function score(s,H){
  if(s.kind==='bando'||s.kind==='works')flags.push(['warn','Check it is safe and not fenced off']);
  if(/^(wat\b|วัด)|temple|church|mosque|shrine|pagoda|chedi/i.test(s.name))flags.push(['warn','Religious site: be respectful, ask first']);
  else if(s.src==='wikidata'&&s.kind==='ruins')flags.push(['warn','Historic site: drone rules may apply']);
- s.score=clamp(Math.round(pts*100/(styleMax(st)*.85)),0,100);s.why=why;s.flags=dedupe(flags);s.restricted=restricted;
+ const max=styleMax(st)*.85;s.score=clamp(Math.round(pts*100/max),0,100);s.calc={parts:calc,total:pts,max};s.why=why;s.flags=dedupe(flags);s.restricted=restricted;
 }
 // distance from an airport's boundary or runways (0 inside its boundary); helipads and untraced airfields use their point
 function airDist(a,p){
@@ -980,11 +985,23 @@ function render(){
   :'<li class="empty">No spots match. Try a bigger radius or a smaller minimum area.</li>';
  current.list=list;
 }
+// the score worked out step by step
+function calcHTML(s){
+ const c=s.calc;if(!c)return'';
+ const r1=v=>Math.round(v*10)/10,sg=v=>(v>0?'+':'−')+Math.abs(r1(v));
+ const rows=c.parts.map(([l,v],i)=>`<tr><td>${esc(l)}</td><td class="${i?v>0?'up':'down':''}">${i?sg(v):r1(v)}</td></tr>`).join('');
+ return`<details class="calc"><summary>How the score is worked out</summary>
+  <table>${rows}<tr class="tot"><td>Points</td><td>${r1(c.total)}</td></tr></table>
+  <div>Score = ${r1(c.total)} ÷ ${r1(c.max)} × 100 = <b>${s.score}</b>${c.total<0||c.total>c.max?' (kept between 0 and 100)':''}.
+  ${r1(c.max)} is 85% of the most a spot can get in ${esc(styleNow().name)} style, so a great spot reaches 100.</div>
+  ${s.restricted?'<div class="down">This spot is marked no-fly, so the score does not count.</div>':''}</details>`;
+}
 function popup(s){
  const ll=`${s.ll.lat.toFixed(5)},${s.ll.lon.toFixed(5)}`;
  return `<div class="pop"><h4>${esc(s.name||s.label)}</h4><div>${esc(s.label)} · score <b>${s.restricted?'no-fly':s.score}</b> for ${esc(styleNow().name)}</div>
  <ul>${s.why.map(w=>`<li>${esc(w)}</li>`).join('')}${s.flags.map(f=>`<li style="color:${f[0]==='no'?'#d93025':'inherit'}">${esc(f[1])}</li>`).join('')}</ul>
  ${s.desc?`<p>${esc(s.desc)}</p>`:''}${sunLine(s.ll.lat,s.ll.lon)}${srcNote(s)?`<div class="status">${srcNote(s).slice(3)}${s.wd?` · <a href="https://www.wikidata.org/wiki/${esc(s.wd)}" target="_blank" rel="noopener">Wikidata page</a>`:''}</div>`:''}
+${calcHTML(s)}
  <div class="row"><button type="button" data-act="sat" data-ll="${ll}">Satellite</button><button type="button" data-act="save" data-id="${esc(s.id)}">Save</button></div>
  ${links(s.ll.lat,s.ll.lon)}</div>`;
 }
@@ -1119,6 +1136,11 @@ $('#airBuf').onchange=()=>{store.set('fpv.airBuf',$('#airBuf').value);
  if(!current.H)return;current.spots.forEach(s=>score(s,current.H));render();refine()};
 $('#retryBtn').onclick=()=>{$('#retryBtn').hidden=true;refine()};
 for(const id of ['skipWater','skipPriv']){const el=$('#'+id);el.checked=store.get('fpv.'+id,true);el.onchange=()=>{store.set('fpv.'+id,el.checked);render();refine()}}
+// opening the score breakdown makes the popup taller: move the map so it stays in view
+document.addEventListener('toggle',e=>{const pop=e.target.closest&&e.target.closest('.leaflet-popup');if(!pop||!e.target.open)return;
+ const m=$('#map').getBoundingClientRect(),body=pop.querySelector('.leaflet-popup-content');
+ body.style.maxHeight=Math.max(220,m.height-70)+'px';body.style.overflowY='auto'; // scroll inside the popup on small screens
+ const r=pop.getBoundingClientRect(),dy=r.top-m.top-10;if(dy<0)map.panBy([0,dy],{animate:false})},true);
 $('#hideRestricted').onchange=render;$('#showHaz').onchange=render;
 $('#scanBtn').onclick=()=>{const c=map.getCenter();scan(c.lat,c.lng)};
 $('#locBtn').onclick=()=>{
