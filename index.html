@@ -303,6 +303,8 @@ const fmtDist=m=>m>=1000?(m/1000).toFixed(1)+' km':Math.round(m)+' m';
 const dis=t=>t.disused==='yes'||t.abandoned==='yes';
 // [test, label, key, isPointLike (kept even when smaller than the minimum area)]
 const TYPES=[
+ // a shop or bar marked closed, with no abandoned building: usually the building is reused, so not a bando
+ [t=>(t['disused:amenity']||t['disused:shop'])&&!t['abandoned:building']&&!t['disused:building']&&!(t.building&&dis(t))&&t.building!=='ruins'&&!t['abandoned:amenity'],'Closed business (rarely a bando)','closed',1],
  [t=>t['abandoned:building']||t['disused:building']||(t.building&&dis(t))||t.building==='ruins'||t['abandoned:amenity']||t['disused:amenity'],'Abandoned building (bando)','bando',1],
  [t=>t.historic==='ruins'||t.ruins==='yes','Ruins','ruins',1],
  [t=>t['abandoned:man_made']||t['disused:man_made']||t['abandoned:landuse']||t['disused:landuse']||((t.landuse==='industrial'||t.man_made==='works')&&dis(t)),'Disused industrial site','works',1],
@@ -328,20 +330,21 @@ const KIND_LABEL=Object.fromEntries(TYPES.map(t=>[t[2],t[1]]));
 
 /* Flying styles: base points per spot type, plus weights for size, terrain and crowding */
 const STYLES={
- all:      {name:'All-round',size:1,relief:1,crowd:1,
-            base:{dam:30,view:22,water:18,bando:32,ruins:28,works:30,site:24,rail:18,quarry:30,cliff:24,peak:22,lot:24,beach:20,open:20,meadow:20,farm:12,grass:9,park:10,reserve:4}},
- freestyle:{name:'Freestyle',size:.6,relief:.5,crowd:.8,
-            base:{dam:30,view:10,water:10,bando:42,ruins:34,works:38,site:32,rail:22,quarry:30,cliff:18,peak:10,lot:28,beach:14,open:16,meadow:18,farm:10,grass:8,park:10,reserve:2}},
- cinematic:{name:'Cinematic / cruising',size:1.2,relief:1,crowd:1,
-            base:{dam:34,view:32,water:30,bando:14,ruins:22,works:10,site:6,rail:16,quarry:24,cliff:30,peak:32,lot:8,beach:32,open:26,meadow:22,farm:16,grass:6,park:8,reserve:6}},
- mountain: {name:'Mountain surfing / dives',size:.6,relief:2,crowd:.8,
-            base:{dam:30,view:30,water:14,bando:6,ruins:10,works:6,site:4,rail:6,quarry:30,cliff:36,peak:36,lot:4,beach:10,open:22,meadow:14,farm:8,grass:4,park:6,reserve:6}},
- whoop:    {name:'Tiny whoop',size:.3,relief:0,crowd:1.2,
-            base:{dam:6,view:6,water:4,bando:30,ruins:24,works:20,site:16,rail:12,quarry:10,cliff:6,peak:8,lot:20,beach:16,open:16,meadow:22,farm:8,grass:18,park:22,reserve:2}},
+ all:      {name:'All-round',size:1,relief:1,crowd:1,obs:6,empty:1,
+            base:{closed:3,dam:30,view:22,water:18,bando:32,ruins:28,works:30,site:24,rail:18,quarry:30,cliff:24,peak:22,lot:24,beach:20,open:20,meadow:20,farm:12,grass:9,park:10,reserve:4}},
+ freestyle:{name:'Freestyle',size:.6,relief:.5,crowd:.8,obs:16,empty:.4,
+            base:{closed:3,dam:30,view:10,water:10,bando:42,ruins:34,works:38,site:32,rail:22,quarry:30,cliff:18,peak:10,lot:28,beach:14,open:14,meadow:14,farm:8,grass:8,park:10,reserve:2}},
+ cinematic:{name:'Cinematic / cruising',size:1.2,relief:1,crowd:1,obs:0,empty:1,
+            base:{closed:3,dam:34,view:32,water:30,bando:14,ruins:22,works:10,site:6,rail:16,quarry:24,cliff:30,peak:32,lot:8,beach:32,open:26,meadow:22,farm:16,grass:6,park:8,reserve:6}},
+ mountain: {name:'Mountain surfing / dives',size:.6,relief:2,crowd:.8,obs:0,empty:1,
+            base:{closed:3,dam:30,view:30,water:14,bando:6,ruins:10,works:6,site:4,rail:6,quarry:30,cliff:36,peak:36,lot:4,beach:10,open:22,meadow:14,farm:8,grass:4,park:6,reserve:6}},
+ whoop:    {name:'Tiny whoop',size:.3,relief:0,crowd:1.2,obs:8,empty:.5,
+            base:{closed:3,dam:6,view:6,water:4,bando:30,ruins:24,works:20,site:16,rail:12,quarry:10,cliff:6,peak:8,lot:20,beach:16,open:16,meadow:22,farm:8,grass:18,park:22,reserve:2}},
 };
 const styleNow=()=>STYLES[$('#style').value]||STYLES.all;
 // rough best possible raw score for a style, used to scale scores to 0-100
-const styleMax=st=>Math.max(...Object.values(st.base))+25*st.size+15*st.relief+20; // +20: building, satellite, water and parking bonuses
+// +20: building, satellite, water and parking bonuses (the empty-land ones count less in some styles), plus things to fly around
+const styleMax=st=>Math.max(...Object.values(st.base))+25*st.size+15*st.relief+20-14*(1-st.empty)+st.obs;
 
 /* places to avoid: [test, label, no-fly within (m), warn within (m), score penalty] — rough distances, not official zones */
 const AVOID=[
@@ -572,7 +575,7 @@ function score(s,H){
  if(tw){add(tw.v,`Your taste: ${tw.why}`);if(tw.v>0)why.push(`You like ${s.label} spots (${tw.why})`)}
  if(s.lc){ // satellite land cover check
   const o=s.lc.open,checkOpen=!urban&&!['water','dam','view','peak','cliff','quarry','rail'].includes(s.kind);
-  if(checkOpen&&o>=.6){add(6,'Satellite: open ground');why.push(`Satellite: ${Math.round(o*100)}% open ground`)}
+  if(checkOpen&&o>=.6){add(6*st.empty,'Satellite: open ground');why.push(`Satellite: ${Math.round(o*100)}% open ground`)}
   else if(checkOpen&&o<.25){add(-12,'Satellite: not open');flags.push(['warn',`Satellite: mostly ${s.lc.trees>=s.lc.built?'trees':'buildings'}`])}
   if(s.kind!=='water'&&s.lc.nearWater>=.08){add(st===STYLES.whoop?0:4,'Next to water');why.push('Next to water')}
  }
@@ -584,8 +587,8 @@ function score(s,H){
   if(urban){
    if(dens>12){add(-8*st.crowd,'Dense buildings around');flags.push(['warn','Dense buildings around'])}
   }
-  else if(dens<0.3){add(8,'Almost no buildings around');why.push('Almost no buildings around')}
-  else if(dens<1.5){add(3,'Few buildings around');why.push('Few buildings around')}
+  else if(dens<0.3){add(8*st.empty,'Almost no buildings around');why.push('Almost no buildings around')}
+  else if(dens<1.5){add(3*st.empty,'Few buildings around');why.push('Few buildings around')}
   else if(dens<5){add(-6*st.crowd,'Some buildings around');flags.push(['warn','Some buildings around'])}
   else{add(-16*st.crowd,'Dense buildings around');flags.push(['warn','Dense buildings around'])}
   if(!s.isPoint&&s.bld.inside>3){add(-8,'Buildings inside the area');flags.push(['warn',`${s.bld.inside} buildings inside the area`])}
@@ -600,6 +603,16 @@ function score(s,H){
    else if(nearRes||streets>=4){add(-6*st.crowd,'Some houses nearby');why.push('Some houses nearby')}else why.push('Away from housing');
   }
  }
+ // things to fly around: structures, trees in it or along its edges, a few buildings (freestyle needs these; long range doesn't)
+ let obs=0,obsWhy=[];
+ const KIND_OBS={bando:[1,'structures'],ruins:[1,'ruins'],works:[1,'structures'],site:[.9,'structures'],rail:[.8,'old railway'],dam:[.8,'the dam wall'],quarry:[.7,'quarry walls'],lot:[.5,'rubble and edges'],cliff:[.5,'the cliff face']};
+ if(KIND_OBS[s.kind]){obs=KIND_OBS[s.kind][0];obsWhy=[KIND_OBS[s.kind][1]]}
+ if(s.lc){const tri=(v,a,b,c)=>v<=a||v>=c?0:v<=b?(v-a)/(b-a):(c-v)/(c-b),L0=s.lc;
+  const tIn=tri(L0.trees,.03,.2,.65),tEdge=tri(L0.eTrees||0,.05,.35,1.01),bIn=tri(L0.built,.01,.1,.35),bEdge=tri(L0.eBuilt||0,.03,.15,.5)*.6;
+  const ins=s.bld&&!s.isPoint&&s.bld.inside>=1&&s.bld.inside<=20?.6:0;
+  const mix=clamp(Math.max(tIn,tEdge)*.7+Math.max(bIn,bEdge,ins)*.6,0,1);
+  if(mix>obs){obs=mix;obsWhy=[tIn>=tEdge&&tIn>.2?'trees in it':tEdge>.2?'tree lines along the edges':'',Math.max(bIn,bEdge,ins)>.2?(ins?'a few buildings inside':'some structures'):''].filter(Boolean)}}
+ if(st.obs&&obs>.05){add(obs*st.obs,'Things to fly around');if(obs>=.4&&obsWhy.length)why.push('Things to fly around: '+obsWhy.join(', '))}
  if(H.power.some(l=>nearBB(s.p,l.bb,100)&&lineDist(s.p,l.pts)<100)){add(-10,'Power lines nearby');flags.push(['warn','Power lines nearby'])}
  if(H.road.some(l=>nearBB(s.p,l.bb,120)&&lineDist(s.p,l.pts)<120)){add(-8,'Busy road nearby');flags.push(['warn','Busy road nearby'])}
  const t=s.tags;
@@ -645,9 +658,11 @@ function score(s,H){
  if(25*st.size-szGot>=.5)gain.push([s.area?'Bigger area (full points from about 300 ha)':'Size unknown: only a point on the map',25*st.size-szGot]);
  const rfGot=s.relief!=null?clamp(s.relief/4,0,15)*st.relief:0;
  if(15*st.relief-rfGot>=.5)gain.push([s.relief==null?'Terrain not checked yet':'More height change (full points from 60 m)',15*st.relief-rfGot]);
- if(!urban&&!has('Almost no buildings around'))gain.push([s.bld?'Almost no buildings around':'Buildings not checked yet',has('Few buildings around')?5:8]);
+ const val=l=>{const c=calc.find(c=>c[0]===l);return c?c[1]:0};
+ if(!urban&&!has('Almost no buildings around'))gain.push([s.bld?'Almost no buildings around':'Buildings not checked yet',8*st.empty-val('Few buildings around')]);
+ if(st.obs&&st.obs-obs*st.obs>=.5)gain.push([`Things to fly around (${st.name} likes bandos, structures, tree lines)`,st.obs-obs*st.obs]);
  const chkOpen=!urban&&!['water','dam','view','peak','cliff','quarry','rail'].includes(s.kind);
- if(chkOpen&&!has('Satellite: open ground'))gain.push([s.lc?'Satellite shows open ground':'Satellite not checked',6]);
+ if(chkOpen&&!has('Satellite: open ground'))gain.push([s.lc?'Satellite shows open ground':'Satellite not checked',6*st.empty]);
  if(st!==STYLES.whoop&&s.kind!=='water'&&!has('Next to water'))gain.push(['Next to water',4]);
  if(!has('Parking nearby'))gain.push(['Parking within 400 m',3]);
  if(!has('Public land')&&!restricted)gain.push([has('No fence mapped, road or track reaches it')?'Public land (instead of just no fence mapped)':'Public land, or no fence and a road reaching it',has('No fence mapped, road or track reaches it')?2:5]);
@@ -655,8 +670,9 @@ function score(s,H){
  const rows=[[`Type: ${s.label}`,b0,bv,bv>b0?`best in this style: ${KIND_LABEL[bk]}`:''],
   [s.area?`Size ${fmtArea(s.area)}`:'Size (only a point on the map)',szGot,25*st.size,'full points from about 300 ha']];
  if(st.relief)rows.push([s.relief!=null?`Terrain: ${Math.round(s.relief)} m height change`:'Terrain (not checked yet)',rfGot,15*st.relief,'full points from 60 m']);
- if(!urban)rows.push([s.bld?'Few or no buildings around':'Buildings around (not checked yet)',has('Almost no buildings around')?8:has('Few buildings around')?3:0,8,'8 almost none, 3 a few']);
- if(chkOpen)rows.push([s.lc?'Satellite: open ground':'Satellite (not checked)',has('Satellite: open ground')?6:0,6,'']);
+ if(st.obs)rows.push([`Things to fly around${obsWhy.length&&obs>.05?': '+obsWhy.join(', '):''}`,obs>.05?obs*st.obs:0,st.obs,'bandos and structures get full points; open land needs trees or a few structures']);
+ if(!urban)rows.push([s.bld?'Few or no buildings around':'Buildings around (not checked yet)',val('Almost no buildings around')||val('Few buildings around'),8*st.empty,`${Math.round(8*st.empty*10)/10} almost none, ${Math.round(3*st.empty*10)/10} a few`]);
+ if(chkOpen)rows.push([s.lc?'Satellite: open ground':'Satellite (not checked)',val('Satellite: open ground'),6*st.empty,'']);
  if(st!==STYLES.whoop&&s.kind!=='water')rows.push(['Next to water',has('Next to water')?4:0,4,'']);
  rows.push(['Parking within 400 m',has('Parking nearby')?3:0,3,'']);
  rows.push(['Open access',has('Public land')?5:has('No fence mapped, road or track reaches it')?3:0,5,'5 public land, 3 no fence mapped and a road reaches it']);
@@ -911,16 +927,18 @@ function lcStats(L,s){
  let bb,test;
  if(s.poly){bb=s.bb;test=p=>inPoly(p,s.poly)}
  else{const rr=s.area?Math.sqrt(s.area/Math.PI):60;bb=[s.p[0]-rr,s.p[1]-rr,s.p[0]+rr,s.p[1]+rr];test=p=>d2(p,s.p)<=rr}
- const x0=clamp(Math.floor((bb[0]+L.r)/L.cw),0,L.W-1),x1=clamp(Math.floor((bb[2]+L.r)/L.cw),0,L.W-1);
- const y0=clamp(Math.floor((L.r-bb[3])/L.ch),0,L.H-1),y1=clamp(Math.floor((L.r-bb[1])/L.ch),0,L.H-1);
+ const E=60,edge=s.poly?p=>lineDist(p,s.poly)<=E:p=>d2(p,s.p)<=(s.area?Math.sqrt(s.area/Math.PI):60)+E;
+ const x0=clamp(Math.floor((bb[0]-E+L.r)/L.cw),0,L.W-1),x1=clamp(Math.floor((bb[2]+E+L.r)/L.cw),0,L.W-1);
+ const y0=clamp(Math.floor((L.r-bb[3]-E)/L.ch),0,L.H-1),y1=clamp(Math.floor((L.r-bb[1]+E)/L.ch),0,L.H-1);
  const step=Math.max(1,Math.ceil(Math.sqrt((x1-x0+1)*(y1-y0+1)/400)));
- let n=0,open=0,trees=0,built=0,water=0;
+ let n=0,open=0,trees=0,built=0,water=0,en=0,eTrees=0,eBuilt=0;
  const add=c=>{if(!c||c===10)return;n++;if(OPEN(c))open++;else if(c===2)trees++;else if(c===7)built++;else if(c===1)water++};
- for(let y=y0;y<=y1;y+=step)for(let x=x0;x<=x1;x+=step)if(test(lcP(L,x,y)))add(L.cls[y*L.W+x]);
+ for(let y=y0;y<=y1;y+=step)for(let x=x0;x<=x1;x+=step){const q=lcP(L,x,y),c=L.cls[y*L.W+x];
+  if(test(q))add(c);else if(c&&c!==10&&edge(q)){en++;if(c===2)eTrees++;else if(c===7)eBuilt++}}
  if(!n){const i=lcIdx(L,s.p);if(i>=0)add(L.cls[i])}
  // water within 250 m (for "next to water")
  let wn=0,wt=0;for(let dy=-250;dy<=250;dy+=50)for(let dx=-250;dx<=250;dx+=50){const i=lcIdx(L,[s.p[0]+dx,s.p[1]+dy]);if(i<0)continue;wt++;if(L.cls[i]===1)wn++}
- return n?{open:open/n,trees:trees/n,built:built/n,water:water/n,nearWater:wt?wn/wt:0}:null;
+ return n?{open:open/n,trees:trees/n,built:built/n,water:water/n,nearWater:wt?wn/wt:0,eTrees:en?eTrees/en:0,eBuilt:en?eBuilt/en:0}:null;
 }
 
 /* open land that OpenStreetMap doesn't tag: connected patches of open ground / bare earth, and of fields */

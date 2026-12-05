@@ -3,6 +3,8 @@
 A map app that suggests places to fly FPV: open ground, abandoned buildings, quarries and hills near you, scored and checked against airfields and sensitive places.
 
 - Flying styles (all-round, freestyle, cinematic, mountain surfing, tiny whoop) change what scores high
+- "Things to fly around": bandos and structures, or open land with trees in it or tree lines along its edges, score higher for freestyle and tiny whoop; empty fields count less there (they still score well in all-round, for testing and long range)
+- Shops and bars that are only marked as closed are listed as "Closed business", not as bandos
 - The top spots are checked against real building counts and terrain relief
 - Each spot's popup shows how its score is worked out, point by point
 - Finds bandos from many tags: abandoned or disused buildings, industrial sites, stalled construction, abandoned railways
