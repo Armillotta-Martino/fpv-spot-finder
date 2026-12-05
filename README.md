@@ -1,0 +1,12 @@
+# FPV Spot Finder
+
+A map app that suggests places to fly FPV: open ground, abandoned buildings, quarries and hills near you, scored and checked against airfields and sensitive places.
+
+- Candidates and hazards come from OpenStreetMap (Overpass API)
+- Wind, gusts and terrain relief come from Open-Meteo
+- Place search uses Photon
+- Your own spots are saved in your browser, with JSON export and import
+
+Suggestions only. The airfield rings are rough distances, not official no-fly zones. Before flying, check your country's drone rules, the official airspace map and the landowner's permission.
+
+Run locally with `python -m http.server 8765` and open http://localhost:8765.

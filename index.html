@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FPV Spot Finder</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: field tool, terse and practical, like a pilot's kneeboard.
+   IDEA: a flight-prep kneeboard clipped beside a live map.
+   PICTURE: the map itself, with scored spot badges and hazard rings.
+   COLOUR and TYPE: white board, ink, prop orange accent; score ramp green/amber/grey, red for no-fly. Barlow + Barlow Condensed.
+   LAYOUT: panel left, map right; on phones map on top, panel below. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#eef0f2,#0f1114);--panel:light-dark(#ffffff,#181b1f);--ink:light-dark(#15181b,#eef1f4);
+ --muted:light-dark(#5d6670,#9aa4ae);--line:light-dark(#e1e5e9,#2a2f35);--soft:light-dark(#f5f6f8,#20242a);
+ --accent:#ff5a1f;--good:#1f9d55;--ok:#d99a00;--meh:#8a96a3;--bad:#d93025}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+.app{display:grid;grid-template-columns:400px minmax(0,1fr);height:100dvh}
+.panel{background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;padding:20px 20px 28px;display:flex;flex-direction:column;gap:14px}
+#map{height:100%;background:var(--soft)}
+h1{font:700 34px/1.05 "Barlow Condensed",sans-serif;margin:0;letter-spacing:.2px}
+h1 b{color:var(--accent)}
+.lede{margin:4px 0 0;color:var(--muted);font-size:15px}
+form.search{display:flex;gap:8px}
+input,select,textarea,button,.btn{font:inherit;font-size:16px;color:var(--ink)}
+input[type=text],input[type=search],select,textarea{width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--soft)}
+textarea{min-height:80px;resize:vertical}
+button,.btn{min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:var(--soft);cursor:pointer;font-weight:600;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button:hover,.btn:hover{border-color:var(--muted)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button:disabled{opacity:.55;cursor:wait}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;font-size:14px;color:var(--muted)}
+.opts label{display:grid;gap:4px}
+.opts .chk{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:15px;min-height:32px}
+.chk input{width:18px;height:18px;accent-color:var(--accent)}
+.status{font-size:14px;color:var(--muted);min-height:21px}
+.status.err{color:var(--bad)}
+.wx{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:8px}
+.wx-top{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.wx-big{font:700 30px/1 "Barlow Condensed",sans-serif;white-space:nowrap}
+.wx-big small{font-size:16px;color:var(--muted);font-weight:600}
+.verdict{margin-left:auto;font-weight:600;padding:2px 10px;border-radius:99px;color:#fff;font-size:14px}
+.hours{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;align-items:end;height:58px}
+.hours div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:11px;color:var(--muted)}
+.hours i{display:block;width:100%;border-radius:3px 3px 0 0;min-height:2px}
+.tabs{display:flex;border-bottom:1px solid var(--line);gap:4px}
+.tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--muted)}
+.tabs button.on{color:var(--ink);border-color:var(--accent)}
+.list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.item{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;padding:10px;border:1px solid var(--line);border-radius:12px;cursor:pointer;background:var(--panel)}
+.item:hover{border-color:var(--muted)}
+.badge{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;font:700 18px/1 "Barlow Condensed",sans-serif}
+.item h3{margin:0;font-size:16px;line-height:1.25}
+.item p{margin:2px 0 0;font-size:14px;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.chip{font-size:13px;padding:1px 8px;border-radius:99px;background:var(--soft);border:1px solid var(--line)}
+.chip.warn{border-color:#e0a10066;color:light-dark(#8a5a00,#f0c14b)}
+.chip.no{border-color:#d9302566;color:var(--bad)}
+.empty{color:var(--muted);font-size:15px;padding:12px 0}
+.fine{font-size:13px;color:var(--muted);margin-top:auto;border-top:1px solid var(--line);padding-top:12px}
+.fine a{color:inherit}
+.pin{display:grid;place-items:center;border-radius:50%;color:#fff;font:700 14px/1 "Barlow Condensed",sans-serif;border:2px solid #fff;box-shadow:0 1px 4px #0006}
+.star{font-size:22px;line-height:1;color:var(--accent);text-shadow:0 0 2px #fff,0 1px 3px #0008}
+.leaflet-popup-content{font:14px/1.45 Barlow,sans-serif;margin:12px 14px;min-width:220px}
+.pop h4{margin:0 0 4px;font-size:16px}
+.pop ul{margin:6px 0;padding-left:18px}
+.pop .row{margin-top:8px}.pop button,.pop .btn{min-height:36px;font-size:14px;padding:4px 10px;text-decoration:none}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);padding:20px;width:min(420px,calc(100vw - 32px))}
+dialog::backdrop{background:#0007}
+dialog form{display:grid;gap:10px}
+dialog h2{margin:0;font:700 24px/1.1 "Barlow Condensed",sans-serif}
+.stars{display:flex;gap:4px}.stars button{min-width:44px;font-size:20px;padding:0}
+.stars button.on{color:var(--accent);border-color:var(--accent)}
+@media(max-width:760px){
+ .app{grid-template-columns:1fr;grid-template-rows:56dvh auto;height:auto}
+ #map{grid-row:1;height:56dvh}
+ .panel{grid-row:2;border-right:0;overflow:visible;padding:16px}
+ h1{font-size:30px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+ <aside class="panel">
+  <header>
+   <h1>FPV <b>Spot</b> Finder</h1>
+   <p class="lede">Finds open ground, bandos, quarries and hills nearby, scores them, and flags airfields and places to avoid.</p>
+  </header>
+  <form class="search" id="searchForm">
+   <input type="search" id="q" placeholder="Town, address, or lat, lon" autocomplete="off" aria-label="Search location">
+   <button type="submit">Go</button>
+  </form>
+  <div class="row">
+   <button type="button" id="locBtn">Use my location</button>
+   <button type="button" id="scanBtn" class="primary">Scan map centre</button>
+  </div>
+  <div class="opts">
+   <label>Search radius
+    <select id="radius"><option value="2000">2 km</option><option value="4000" selected>4 km</option><option value="7000">7 km</option></select>
+   </label>
+   <label>Smallest area
+    <select id="minArea"><option value="2000">0.2 ha</option><option value="5000" selected>0.5 ha</option><option value="20000">2 ha</option><option value="100000">10 ha</option></select>
+   </label>
+   <label class="chk"><input type="checkbox" id="hideRestricted" checked> Hide no-fly spots</label>
+   <label class="chk"><input type="checkbox" id="showHaz" checked> Show hazards</label>
+  </div>
+  <div id="status" class="status" role="status">Search a place or pan the map, then scan.</div>
+  <section id="wx" class="wx" hidden></section>
+  <nav class="tabs">
+   <button type="button" data-tab="results" class="on">Suggested <span id="nRes"></span></button>
+   <button type="button" data-tab="mine">My spots <span id="nMine"></span></button>
+  </nav>
+  <div id="tab-results"><ol id="results" class="list"></ol></div>
+  <div id="tab-mine" hidden>
+   <ol id="mineList" class="list"></ol>
+   <p class="empty">Right-click the map (long-press on a phone) to add a spot you've flown.</p>
+   <div class="row">
+    <button type="button" id="exportBtn">Export JSON</button>
+    <label class="btn">Import JSON<input type="file" id="importFile" accept=".json,application/json" hidden></label>
+   </div>
+  </div>
+  <footer class="fine">
+   Suggestions only. Airfield rings are rough distances, not official zones. Before you fly, check your country's drone rules, the official no-fly map and the landowner's permission.
+   Data: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, Open-Meteo, Photon.
+  </footer>
+ </aside>
+ <main id="map"></main>
+</div>
+
+<dialog id="dlg">
+ <form method="dialog" id="dlgForm">
+  <h2 id="dlgTitle">Save spot</h2>
+  <label>Name<input type="text" id="fName" required maxlength="80"></label>
+  <div>Rating<div class="stars" id="fStars"></div></div>
+  <label>Notes<textarea id="fNotes" maxlength="1000" placeholder="Wind, trees, parking, who to ask…"></textarea></label>
+  <p class="status" id="fCoords"></p>
+  <div class="row">
+   <button type="button" id="dlgDelete" hidden>Delete</button>
+   <button type="button" id="dlgCancel">Cancel</button>
+   <button type="submit" class="primary">Save</button>
+  </div>
+ </form>
+</dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+
+/* ---------- map ---------- */
+const last=store.get('fpv.last',null);
+const map=L.map('map').setView(last?[last.lat,last.lon]:[25,10],last?13:2);
+const bases={
+ 'Map':L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}),
+ 'Satellite':L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'}),
+ 'Terrain':L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,attribution:'© OpenTopoMap (CC-BY-SA), © OpenStreetMap contributors'})
+};
+bases.Map.addTo(map);
+L.control.layers(bases,null,{position:'topright'}).addTo(map);
+L.control.scale({imperial:false}).addTo(map);
+const areaLayer=L.layerGroup().addTo(map),hazLayer=L.layerGroup().addTo(map),spotLayer=L.layerGroup().addTo(map),mineLayer=L.layerGroup().addTo(map);
+let scanCircle=null;
+
+/* ---------- geometry (local metres around scan centre) ---------- */
+let P0={lat:0,lon:0,kx:111320,ky:110540};
+const setProj=(lat,lon)=>{P0={lat,lon,kx:111320*Math.cos(lat*Math.PI/180),ky:110540}};
+const pr=(lat,lon)=>[(lon-P0.lon)*P0.kx,(lat-P0.lat)*P0.ky];
+const d2=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+function segDist(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy;let t=l?((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l:0;t=clamp(t,0,1);return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy)}
+function lineDist(p,pts){let m=Infinity;for(let i=1;i<pts.length;i++)m=Math.min(m,segDist(p,pts[i-1],pts[i]));return pts.length===1?d2(p,pts[0]):m}
+function polyArea(pts){let s=0;for(let i=0,j=pts.length-1;i<pts.length;j=i++)s+=(pts[j][0]+pts[i][0])*(pts[j][1]-pts[i][1]);return Math.abs(s/2)}
+function inPoly(p,pts){let c=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const[a,b]=[pts[i],pts[j]];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
+const closed=g=>g.length>3&&g[0].lat===g[g.length-1].lat&&g[0].lon===g[g.length-1].lon;
+function bbox(lat,lon,r){const dLat=r/110540,dLon=r/(111320*Math.cos(lat*Math.PI/180));return [lat-dLat,lon-dLon,lat+dLat,lon+dLon].map(v=>v.toFixed(5)).join(',')}
+const fmtArea=a=>a>=1e6?(a/1e6).toFixed(1)+' km²':a>=1e4?(a/1e4).toFixed(1)+' ha':Math.round(a)+' m²';
+const fmtDist=m=>m>=1000?(m/1000).toFixed(1)+' km':Math.round(m)+' m';
+
+/* ---------- classification ---------- */
+const TYPES=[
+ [t=>t['abandoned:building']||(t.building&&(t.abandoned==='yes'||t.disused==='yes'))||t.building==='ruins','Abandoned building (bando)',32],
+ [t=>t.historic==='ruins'||t.ruins==='yes','Ruins',28],
+ [t=>t.landuse==='quarry','Quarry',30],
+ [t=>t.natural==='cliff','Cliff / ridge',24],
+ [t=>t.natural==='peak','Hilltop / peak',22],
+ [t=>t.landuse==='brownfield'||t.landuse==='landfill','Brownfield / empty lot',24],
+ [t=>t.natural==='beach'||t.natural==='sand','Beach / sand',20],
+ [t=>/^(heath|grassland|scrub|bare_rock)$/.test(t.natural||''),'Open heath / grassland',20],
+ [t=>/^(meadow|greenfield|village_green)$/.test(t.landuse||'')||t.leisure==='common','Meadow / open field',20],
+ [t=>t.landuse==='farmland','Farmland',12],
+ [t=>t.landuse==='grass','Grass area',9],
+ [t=>t.leisure==='park','Park',10],
+ [t=>t.leisure==='nature_reserve','Nature reserve',4],
+];
+const typeOf=t=>TYPES.find(([f])=>f(t));
+
+function buildQuery(lat,lon,r){
+ const b=bbox(lat,lon,r),w=bbox(lat,lon,r+8000);
+ return `[out:json][timeout:90];
+(
+ way["leisure"~"^(park|nature_reserve|common)$"](${b});
+ relation["leisure"~"^(park|nature_reserve|common)$"](${b});
+ way["landuse"~"^(meadow|grass|quarry|brownfield|greenfield|farmland|village_green|landfill)$"](${b});
+ relation["landuse"~"^(meadow|quarry|brownfield|greenfield|farmland)$"](${b});
+ way["natural"~"^(beach|heath|scrub|grassland|bare_rock|sand|cliff)$"](${b});
+ relation["natural"~"^(beach|heath|grassland|bare_rock|sand)$"](${b});
+ nwr["historic"="ruins"](${b});
+ nwr["ruins"="yes"](${b});
+ nwr["abandoned:building"](${b});
+ nwr["building"]["abandoned"="yes"](${b});
+ nwr["building"]["disused"="yes"](${b});
+ nwr["building"="ruins"](${b});
+ node["natural"="peak"](${b});
+ way["power"="line"](${b});
+ way["highway"~"^(motorway|trunk|primary)$"](${b});
+ way["landuse"="military"](${b});
+ way["military"](${b});
+ way["landuse"="residential"](${b});
+);
+out tags geom qt;
+(
+ nwr["aeroway"~"^(aerodrome|airstrip|helipad|heliport)$"](${w});
+ nwr["amenity"~"^(school|kindergarten|hospital|prison)$"](${b});
+ way["highway"~"^(residential|living_street)$"](${b});
+);
+out tags center qt;`;
+}
+
+async function overpass(q){
+ let lastErr;
+ for(const [i,url] of OVERPASS.entries()){
+  const ac=new AbortController(),to=setTimeout(()=>ac.abort(),i?40000:80000);
+  try{
+   const r=await fetch(url,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ac.signal});
+   if(!r.ok)throw new Error('HTTP '+r.status);
+   const j=JSON.parse(await r.text()); // mirrors sometimes answer 200 with an HTML error page
+   if(!Array.isArray(j.elements)||(j.remark&&/error/i.test(j.remark)&&!j.elements.length))throw new Error('server error');
+   return j;
+  }catch(e){lastErr=e.name==='AbortError'?new Error('timed out'):e}
+  finally{clearTimeout(to)}
+ }
+ throw lastErr;
+}
+
+/* ---------- parse OSM into spots + hazards ---------- */
+function parse(data,minArea){
+ const spots=[],H={air:[],sens:[],res:[],streets:[],power:[],road:[],mil:[]},seen=new Set();
+ for(const el of data.elements){
+  const t=el.tags||{},key=el.type+el.id;
+  const pt=el.center||(el.lat!=null?{lat:el.lat,lon:el.lon}:null);
+  if(t.aeroway){
+   const big=t.icao||t.iata||/international|regional|public/.test(t['aerodrome:type']||t.aerodrome||'');
+   const r=t.aeroway==='helipad'||t.aeroway==='heliport'?800:big?5000:t.aeroway==='airstrip'?1500:3000;
+   if(pt)H.air.push({c:pr(pt.lat,pt.lon),ll:pt,r,name:t.name||(t.aeroway==='helipad'?'Helipad':'Airfield'),kind:t.aeroway});
+   continue;
+  }
+  if(t.amenity&&pt){H.sens.push({c:pr(pt.lat,pt.lon),ll:pt,kind:t.amenity,name:t.name||t.amenity});continue}
+  if(t.landuse==='residential'&&el.geometry){H.res.push(el.geometry.map(g=>pr(g.lat,g.lon)));continue}
+  if(/^(residential|living_street)$/.test(t.highway||'')){if(pt)H.streets.push(pr(pt.lat,pt.lon));continue}
+  if(t.power==='line'&&el.geometry){H.power.push(el.geometry.map(g=>pr(g.lat,g.lon)));continue}
+  if(t.highway&&el.geometry){H.road.push(el.geometry.map(g=>pr(g.lat,g.lon)));continue}
+  if((t.landuse==='military'||t.military)&&el.geometry){H.mil.push({pts:el.geometry.map(g=>pr(g.lat,g.lon)),name:t.name||'Military area'});continue}
+  if(seen.has(key))continue;seen.add(key);
+  const ty=typeOf(t);if(!ty)continue;
+  let c,area=0,rings=[];
+  if(el.type==='node'){c={lat:el.lat,lon:el.lon}}
+  else if(el.type==='way'&&el.geometry){
+   const g=el.geometry;rings=[g];
+   c={lat:g.reduce((s,p)=>s+p.lat,0)/g.length,lon:g.reduce((s,p)=>s+p.lon,0)/g.length};
+   if(closed(g))area=polyArea(g.map(p=>pr(p.lat,p.lon)));
+  }else if(el.type==='relation'&&el.members){
+   const outs=el.members.filter(m=>m.role!=='inner'&&m.geometry);rings=outs.map(m=>m.geometry);
+   const b=el.bounds;if(!b)continue;c={lat:(b.minlat+b.maxlat)/2,lon:(b.minlon+b.maxlon)/2};
+   for(const m of outs)area+=closed(m.geometry)?polyArea(m.geometry.map(p=>pr(p.lat,p.lon))):0;
+   if(!area){const a=pr(b.minlat,b.minlon),z=pr(b.maxlat,b.maxlon);area=Math.abs((z[0]-a[0])*(z[1]-a[1]))*.5}
+  }else continue;
+  const isPoint=ty[2]>=22;
+  if(area<minArea&&!(isPoint&&el.type!=='relation'))continue;
+  if(t.access==='no'&&ty[2]<22)continue;
+  spots.push({id:key,tags:t,label:ty[1],base:ty[2],name:t.name||'',ll:c,p:pr(c.lat,c.lon),area,rings,relief:null});
+ }
+ return {spots,H};
+}
+
+function score(s,H){
+ let pts=s.base;const why=[],flags=[];let restricted=false;
+ if(s.area){const z=clamp(10*Math.log10(s.area/1000),0,25);pts+=z;why.push('Size '+fmtArea(s.area))}
+ if(s.relief!=null){const r=clamp(s.relief/4,0,15);pts+=r;if(s.relief>=10)why.push(Math.round(s.relief)+' m of height change')}
+ for(const a of H.air){const d=d2(s.p,a.c);if(d<a.r){restricted=true;flags.push(['no',`${fmtDist(d)} from ${a.name}`])}}
+ for(const m of H.mil){if(inPoly(s.p,m.pts)||lineDist(s.p,m.pts)<300){restricted=true;flags.push(['no','Military area'])}}
+ for(const x of H.sens){const d=d2(s.p,x.c);
+  if(x.kind==='prison'&&d<500){restricted=true;flags.push(['no','Prison nearby'])}
+  else if(d<300&&x.kind!=='prison'){pts-=20;flags.push(['warn',`${x.kind==='hospital'?'Hospital':'School'} ${fmtDist(d)} away`]);break}}
+ const inRes=H.res.some(p=>inPoly(s.p,p)),nearRes=!inRes&&H.res.some(p=>lineDist(s.p,p)<200);
+ const streets=H.streets.filter(q=>d2(s.p,q)<300).length;
+ if(inRes||streets>=10){pts-=14;flags.push(['warn','In a built-up area'])}
+ else if(nearRes||streets>=4){pts-=6;why.push('Some houses nearby')}else why.push('Away from housing');
+ if(H.power.some(l=>lineDist(s.p,l)<100)){pts-=10;flags.push(['warn','Power lines nearby'])}
+ if(H.road.some(l=>lineDist(s.p,l)<120)){pts-=8;flags.push(['warn','Busy road nearby'])}
+ const t=s.tags;
+ if(t.access==='private'||t.access==='no'){pts-=8;flags.push(['warn','Private: ask owner'])}
+ if(t.landuse==='farmland')flags.push(['warn','Ask the landowner']);
+ if(t.leisure==='nature_reserve'||t.boundary==='protected_area')flags.push(['warn','Reserves often ban drones']);
+ if(t.leisure==='park')flags.push(['warn','Check park rules']);
+ s.score=clamp(Math.round(pts*1.45),0,100);s.why=why;s.flags=dedupe(flags);s.restricted=restricted;
+}
+const dedupe=f=>[...new Map(f.map(x=>[x[1],x])).values()];
+const colorFor=s=>s.restricted?'var(--bad)':s.score>=70?'var(--good)':s.score>=45?'var(--ok)':'var(--meh)';
+const hexFor=s=>s.restricted?'#d93025':s.score>=70?'#1f9d55':s.score>=45?'#d99a00':'#8a96a3';
+
+/* ---------- elevation (relief) ---------- */
+async function addRelief(list){
+ const pts=[];
+ for(const s of list){const off=clamp(Math.sqrt(s.area||40000)/2,60,400);
+  const dy=off/P0.ky,dx=off/P0.kx;
+  pts.push([s.ll.lat,s.ll.lon],[s.ll.lat+dy,s.ll.lon],[s.ll.lat-dy,s.ll.lon],[s.ll.lat,s.ll.lon+dx],[s.ll.lat,s.ll.lon-dx])}
+ const out=[];
+ for(let i=0;i<pts.length;i+=100){const ch=pts.slice(i,i+100);
+  const u=`https://api.open-meteo.com/v1/elevation?latitude=${ch.map(p=>p[0].toFixed(5)).join(',')}&longitude=${ch.map(p=>p[1].toFixed(5)).join(',')}`;
+  const r=await fetch(u);if(!r.ok)throw new Error('elevation '+r.status);out.push(...(await r.json()).elevation)}
+ list.forEach((s,i)=>{const e=out.slice(i*5,i*5+5).filter(v=>v!=null);if(e.length)s.relief=Math.max(...e)-Math.min(...e)});
+}
+
+/* ---------- weather ---------- */
+async function weather(lat,lon){
+ const box=$('#wx');
+ try{
+  const u=`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&current=wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation,temperature_2m&hourly=wind_gusts_10m,precipitation_probability&forecast_hours=8&wind_speed_unit=kmh&timezone=auto`;
+  const w=await (await fetch(u)).json(),c=w.current;
+  const g=c.wind_gusts_10m,v=g<25&&c.precipitation<0.2?['Good to fly','var(--good)']:g<40&&c.precipitation<1?['Gusty: careful','var(--ok)']:['Stay grounded','var(--bad)'];
+  const hrs=w.hourly.time.map((tm,i)=>({h:tm.slice(11,13),g:w.hourly.wind_gusts_10m[i],p:w.hourly.precipitation_probability[i]}));
+  const mx=Math.max(50,...hrs.map(h=>h.g));
+  box.innerHTML=`<div class="wx-top"><span class="wx-big">${Math.round(c.wind_speed_10m)} <small>km/h wind</small></span><span class="wx-big">${Math.round(g)} <small>gusts</small></span>
+   <span title="Wind from ${Math.round(c.wind_direction_10m)}°" style="display:inline-block;transform:rotate(${c.wind_direction_10m+180}deg);font-size:20px">↑</span>
+   <span class="verdict" style="background:${v[1]}">${v[0]}</span></div>
+   <div class="hours" aria-label="Gusts, next 8 hours">${hrs.map(h=>`<div title="${h.g} km/h gusts, ${h.p}% rain"><i style="height:${Math.round(h.g/mx*40)+2}px;background:${h.g<25?'var(--good)':h.g<40?'var(--ok)':'var(--bad)'}"></i>${h.h}h</div>`).join('')}</div>
+   <div class="status">${Math.round(c.temperature_2m)}°C · gusts for the next 8 hours · Open-Meteo</div>`;
+  box.hidden=false;
+ }catch{box.hidden=true}
+}
+
+/* ---------- scan ---------- */
+let current={spots:[],H:null};
+async function scan(lat,lon){
+ const r=+$('#radius').value,minArea=+$('#minArea').value,btn=$('#scanBtn');
+ store.set('fpv.last',{lat,lon});setProj(lat,lon);btn.disabled=true;
+ if(scanCircle)scanCircle.remove();
+ scanCircle=L.circle([lat,lon],{radius:r,color:'#ff5a1f',weight:1.5,dashArray:'6 6',fill:false,interactive:false}).addTo(map);
+ map.fitBounds(scanCircle.getBounds(),{padding:[10,10]});
+ weather(lat,lon);
+ const t0=Date.now(),tick=setInterval(()=>status(`Searching OpenStreetMap… ${Math.round((Date.now()-t0)/1000)} s (public servers can take up to a minute)`),500);
+ try{
+  const data=await overpass(buildQuery(lat,lon,r));clearInterval(tick);
+  const parsed=parse(data,minArea),H=parsed.H,spots=parsed.spots.filter(s=>Math.hypot(...s.p)<=r);
+  spots.forEach(s=>score(s,H));
+  current={spots,H};render();
+  status(`Found ${spots.length} candidate spots. Checking terrain…`);
+  const top=spots.filter(s=>!s.restricted).sort((a,b)=>b.score-a.score).slice(0,40);
+  try{await addRelief(top);spots.forEach(s=>score(s,H));render();status(`${spots.length} candidate spots, ${spots.filter(s=>s.restricted).length} inside no-fly rings.`)}
+  catch{status(`${spots.length} candidate spots (terrain check unavailable).`)}
+ }catch(e){clearInterval(tick);status('Could not reach OpenStreetMap ('+e.message+'). Try again in a minute or use a smaller radius.',true)}
+ finally{btn.disabled=false}
+}
+const status=(m,err)=>{const s=$('#status');s.textContent=m;s.classList.toggle('err',!!err)};
+
+/* ---------- render ---------- */
+function render(){
+ const {spots,H}=current;if(!H)return;
+ const hide=$('#hideRestricted').checked;
+ const list=spots.filter(s=>!(hide&&s.restricted)).sort((a,b)=>b.score-a.score);
+ spotLayer.clearLayers();areaLayer.clearLayers();hazLayer.clearLayers();
+ list.forEach((s,i)=>{
+  const top=i<60,sz=top?30:16,col=hexFor(s);
+  s.marker=L.marker([s.ll.lat,s.ll.lon],{icon:L.divIcon({className:'',html:`<div class="pin" style="width:${sz}px;height:${sz}px;background:${col}">${top?s.score:''}</div>`,iconSize:[sz,sz]}),zIndexOffset:top?1000-i:0})
+   .bindPopup(()=>popup(s),{maxWidth:280}).addTo(spotLayer);
+  if(top)s.rings.forEach(g=>L.polyline(g.map(p=>[p.lat,p.lon]),{color:col,weight:2,opacity:.8,interactive:false}).addTo(areaLayer));
+ });
+ if($('#showHaz').checked){
+  H.air.forEach(a=>L.circle([a.ll.lat,a.ll.lon],{radius:a.r,color:'#d93025',weight:1.5,fillOpacity:.08}).bindTooltip(`${esc(a.name)}: approx. ${fmtDist(a.r)} keep-out`).addTo(hazLayer));
+  H.sens.forEach(x=>L.circleMarker([x.ll.lat,x.ll.lon],{radius:6,color:'#d93025',fillColor:'#d93025',fillOpacity:.6,weight:1}).bindTooltip(esc(x.name)).addTo(hazLayer));
+  const inv=p=>[p[1]/P0.ky+P0.lat,p[0]/P0.kx+P0.lon];
+  H.power.forEach(l=>L.polyline(l.map(inv),{color:'#7b3fe4',weight:2,dashArray:'4 4',interactive:false}).addTo(hazLayer));
+  H.mil.forEach(m=>L.polygon(m.pts.map(inv),{color:'#d93025',weight:1,fillOpacity:.12}).bindTooltip(esc(m.name)).addTo(hazLayer));
+ }
+ $('#nRes').textContent=list.length?`(${list.length})`:'';
+ $('#results').innerHTML=list.length?list.slice(0,60).map((s,i)=>`<li class="item" data-i="${i}" tabindex="0">
+  <span class="badge" style="background:${colorFor(s)}">${s.restricted?'✕':s.score}</span>
+  <div><h3>${esc(s.name||s.label)}</h3><p>${s.name?esc(s.label)+' · ':''}${fmtDist(d2(s.p,[0,0]))} away${s.area?' · '+fmtArea(s.area):''}${s.relief>=10?' · '+Math.round(s.relief)+' m relief':''}</p>
+  ${s.flags.length?`<div class="chips">${s.flags.map(f=>`<span class="chip ${f[0]}">${esc(f[1])}</span>`).join('')}</div>`:''}</div></li>`).join('')
+  :'<li class="empty">No spots match. Try a bigger radius or a smaller minimum area.</li>';
+ current.list=list;
+}
+function popup(s){
+ const ll=`${s.ll.lat.toFixed(5)},${s.ll.lon.toFixed(5)}`;
+ return `<div class="pop"><h4>${esc(s.name||s.label)}</h4><div>${esc(s.label)} · score <b>${s.restricted?'no-fly':s.score}</b></div>
+ <ul>${s.why.map(w=>`<li>${esc(w)}</li>`).join('')}${s.flags.map(f=>`<li style="color:${f[0]==='no'?'#d93025':'inherit'}">${esc(f[1])}</li>`).join('')}</ul>
+ <div class="row"><button type="button" data-act="sat" data-ll="${ll}">Satellite</button><button type="button" data-act="save" data-id="${esc(s.id)}">Save</button>
+ <a class="btn" href="https://www.google.com/maps/search/?api=1&query=${ll}" target="_blank" rel="noopener">Directions</a></div></div>`;
+}
+function focusSpot(s){map.setView([s.ll.lat,s.ll.lon],Math.max(map.getZoom(),16));setTimeout(()=>s.marker.openPopup(),400);if(innerWidth<=760)$('#map').scrollIntoView({behavior:'smooth'})}
+
+/* ---------- my spots ---------- */
+let mine=store.get('fpv.mine',[]),editing=null,rating=0;
+function renderMine(){
+ store.set('fpv.mine',mine);mineLayer.clearLayers();
+ mine.forEach(m=>L.marker([m.lat,m.lon],{icon:L.divIcon({className:'',html:'<div class="star">★</div>',iconSize:[22,22]}),zIndexOffset:2000})
+  .bindPopup(`<div class="pop"><h4>${esc(m.name)}</h4><div>${'★'.repeat(m.rating)}${'☆'.repeat(5-m.rating)}</div><p>${esc(m.notes)}</p>
+   <div class="row"><button type="button" data-act="edit" data-id="${esc(m.id)}">Edit</button><a class="btn" href="https://www.google.com/maps/search/?api=1&query=${m.lat},${m.lon}" target="_blank" rel="noopener">Directions</a></div></div>`).addTo(mineLayer));
+ $('#nMine').textContent=mine.length?`(${mine.length})`:'';
+ $('#mineList').innerHTML=mine.map(m=>`<li class="item" data-mid="${esc(m.id)}" tabindex="0"><span class="badge" style="background:var(--accent)">${m.rating||'★'}</span>
+  <div><h3>${esc(m.name)}</h3><p>${esc(m.notes||'No notes')}</p></div></li>`).join('');
+}
+function openDlg(o){
+ editing=o;rating=o.rating||0;$('#dlgTitle').textContent=o.id?'Edit spot':'Save spot';
+ $('#fName').value=o.name||'';$('#fNotes').value=o.notes||'';$('#fCoords').textContent=`${o.lat.toFixed(5)}, ${o.lon.toFixed(5)}`;
+ $('#dlgDelete').hidden=!o.id;drawStars();$('#dlg').showModal();
+}
+function drawStars(){$('#fStars').innerHTML=[1,2,3,4,5].map(n=>`<button type="button" data-star="${n}" class="${n<=rating?'on':''}" aria-label="${n} stars">★</button>`).join('')}
+$('#fStars').addEventListener('click',e=>{const b=e.target.closest('[data-star]');if(b){rating=+b.dataset.star;drawStars()}});
+$('#dlgForm').addEventListener('submit',e=>{
+ const name=$('#fName').value.trim();if(!name){e.preventDefault();return}
+ const rec={...editing,name,notes:$('#fNotes').value.trim(),rating};
+ if(rec.id)mine=mine.map(m=>m.id===rec.id?rec:m);else{rec.id='s'+Date.now().toString(36);rec.added=new Date().toLocaleDateString();mine.unshift(rec)}
+ renderMine();map.closePopup();
+});
+$('#dlgCancel').onclick=()=>$('#dlg').close();
+$('#dlgDelete').onclick=()=>{mine=mine.filter(m=>m.id!==editing.id);renderMine();map.closePopup();$('#dlg').close()};
+map.on('contextmenu',e=>openDlg({lat:e.latlng.lat,lon:e.latlng.lng}));
+$('#exportBtn').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(mine,null,2)],{type:'application/json'}));a.download='fpv-spots.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+$('#importFile').onchange=async e=>{
+ try{const arr=JSON.parse(await e.target.files[0].text());if(!Array.isArray(arr))throw 0;
+  const ids=new Set(mine.map(m=>m.id));
+  for(const m of arr)if(m&&typeof m.lat==='number'&&typeof m.lon==='number'&&!ids.has(m.id))mine.push({id:String(m.id||'s'+Math.random().toString(36).slice(2)),name:String(m.name||'Spot'),notes:String(m.notes||''),rating:clamp(+m.rating||0,0,5),lat:m.lat,lon:m.lon,added:String(m.added||'')});
+  renderMine();status(`Imported spots. You now have ${mine.length}.`)}catch{status('That file is not a spot export.',true)}
+ e.target.value='';
+};
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-act]');if(!b)return;
+ if(b.dataset.act==='sat'){const[la,lo]=b.dataset.ll.split(',').map(Number);Object.values(bases).forEach(l=>map.removeLayer(l));bases.Satellite.addTo(map);map.setView([la,lo],17)}
+ if(b.dataset.act==='save'){const s=current.spots.find(x=>x.id===b.dataset.id);if(s)openDlg({lat:s.ll.lat,lon:s.ll.lon,name:s.name||s.label})}
+ if(b.dataset.act==='edit'){const m=mine.find(x=>x.id===b.dataset.id);if(m)openDlg(m)}
+});
+const pick=(sel,fn)=>e=>{if(e.type==='keydown'&&e.key!=='Enter')return;const li=e.target.closest(sel);if(li)fn(li)};
+const onRes=pick('[data-i]',li=>focusSpot(current.list[+li.dataset.i]));
+const onMine=pick('[data-mid]',li=>{const m=mine.find(x=>x.id===li.dataset.mid);if(m){map.setView([m.lat,m.lon],16);openDlg(m)}});
+['click','keydown'].forEach(t=>{$('#results').addEventListener(t,onRes);$('#mineList').addEventListener(t,onMine)});
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
+ document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
+ $('#tab-results').hidden=b.dataset.tab!=='results';$('#tab-mine').hidden=b.dataset.tab!=='mine'});
+$('#hideRestricted').onchange=render;$('#showHaz').onchange=render;
+$('#scanBtn').onclick=()=>{const c=map.getCenter();scan(c.lat,c.lng)};
+$('#locBtn').onclick=()=>{
+ if(!navigator.geolocation)return status('Location is not available in this browser.',true);
+ status('Getting your location…');
+ navigator.geolocation.getCurrentPosition(p=>scan(p.coords.latitude,p.coords.longitude),
+  ()=>status('Location blocked. Allow it, or open the app over https / localhost.',true),{enableHighAccuracy:true,timeout:15000});
+};
+$('#searchForm').addEventListener('submit',async e=>{
+ e.preventDefault();const q=$('#q').value.trim();if(!q)return;
+ const m=q.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,\s]\s*(-?\d+(?:\.\d+)?)\s*$/);
+ if(m)return scan(+m[1],+m[2]);
+ status('Looking up “'+q+'”…');
+ try{const r=await (await fetch('https://photon.komoot.io/api/?limit=1&q='+encodeURIComponent(q))).json();
+  const f=r.features&&r.features[0];if(!f)return status('No place found for “'+q+'”.',true);
+  const[lo,la]=f.geometry.coordinates;scan(la,lo)}catch{status('Place search failed. Try lat, lon instead.',true)}
+});
+renderMine();
+if(last)status('Last area loaded. Press “Scan map centre” to search it.');
+}
+</script>
+</body>
+</html>
