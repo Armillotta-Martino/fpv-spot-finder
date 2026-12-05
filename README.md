@@ -10,6 +10,7 @@ A map app that suggests places to fly FPV: open ground, abandoned buildings, qua
 - Abandoned places, ruins, ghost towns and unfinished buildings from Wikidata
 - Import your own urbex or bando maps (KML from Google My Maps, GPX, GeoJSON, CSV); they show on the map and join the suggestions
 - Search radius from 2 to 30 km
+- Skips lakes and reservoirs, and private land that looks open from above: golf courses, resorts and hotel grounds, school and hospital grounds, cemeteries and land tagged private (both can be switched off)
 - Airports and airfields up to 30 km beyond the search area; the keep-out (9 km by default, the Thai rule) is measured from the airport boundary and runways, not just its centre point
 - Places to avoid: royal palaces, prisons, embassies, government buildings, power stations, military areas, helipads, plus warnings near hospitals, schools, police, stadiums, ports, national parks and railways
 - Candidates and hazards come from OpenStreetMap (Overpass API)

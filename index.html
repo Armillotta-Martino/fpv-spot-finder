@@ -133,6 +133,8 @@ dialog h2{margin:0;font:700 24px/1.1 "Barlow Condensed",sans-serif}
    </label>
    <label class="chk"><input type="checkbox" id="hideRestricted" checked> Hide no-fly spots</label>
    <label class="chk"><input type="checkbox" id="showHaz" checked> Show hazards</label>
+   <label class="chk wide"><input type="checkbox" id="skipWater" checked> Skip lakes and reservoirs</label>
+   <label class="chk wide"><input type="checkbox" id="skipPriv" checked> Skip golf courses, resorts, school grounds and private land</label>
    <label class="chk wide"><input type="checkbox" id="useWd" checked> Include Wikidata abandoned places &amp; ruins</label>
    <label class="chk wide"><input type="checkbox" id="useLc" checked> Find unmapped open land from satellite land cover</label>
    <label class="wide">OpenAIP key for official airspace (optional, saved only on this device)
@@ -288,6 +290,12 @@ const AVOID=[
  [t=>t.landuse==='port'||t.industrial==='port','Port',0,300,6],
 ];
 const avoidOf=t=>AVOID.find(([f])=>f(t));
+// land that is private or not for flying even if it looks open from above
+const PRIV_AM={school:'School grounds',kindergarten:'School grounds',university:'University grounds',college:'College grounds',hospital:'Hospital grounds',grave_yard:'Cemetery'};
+const privOf=t=>t.leisure==='golf_course'||t.golf?'Golf course'
+ :t.leisure==='resort'||/^(resort|hotel|camp_site|theme_park)$/.test(t.tourism||'')?'Resort / hotel grounds'
+ :t.landuse==='cemetery'?'Cemetery':PRIV_AM[t.amenity]
+ ||(/^(private|no)$/.test(t.access||'')&&(t.landuse||t.leisure)?'Private land':null);
 
 function buildQuery(lat,lon,r){
  const b=bbox(lat,lon,r),w=bbox(lat,lon,r+30000),e=bbox(lat,lon,r+2000),big=r>10000;
@@ -336,6 +344,16 @@ function buildQuery(lat,lon,r){
  relation["boundary"="national_park"](${b});
  relation["boundary"="protected_area"]["protect_class"~"^(1a|1b|2)$"](${b});
  way["boundary"="protected_area"]["protect_class"~"^(1a|1b|2)$"](${b});
+ way["leisure"~"^(golf_course|resort)$"](${b});
+ relation["leisure"~"^(golf_course|resort)$"](${b});
+ node["leisure"="golf_course"](${b});
+ way["golf"~"^(hole|fairway|green|tee|rough|driving_range)$"](${b});
+ way["tourism"~"^(resort|hotel|camp_site|theme_park)$"](${b});
+ relation["tourism"~"^(resort|hotel|theme_park)$"](${b});
+ way["landuse"="cemetery"](${b});
+ way["amenity"~"^(grave_yard|school|university|college|kindergarten|hospital)$"](${b});
+ way["access"~"^(private|no)$"]["landuse"](${b});
+ way["access"~"^(private|no)$"]["leisure"](${b});
  nwr["aeroway"~"^(aerodrome|airstrip)$"](${w});
  way["aeroway"="runway"](${w});
 );
@@ -384,7 +402,7 @@ async function overpass(q,big){
 
 /* ---------- parse OSM into spots + hazards ---------- */
 function parse(data,minArea){
- const spots=[],H={air:[],sens:[],res:[],streets:[],parking:[],power:[],road:[],mil:[],rail:[],parks:[]},seen=new Set(),runways=[];
+ const spots=[],H={air:[],sens:[],res:[],streets:[],parking:[],power:[],road:[],mil:[],rail:[],parks:[],priv:[],privPts:[],privLines:[]},seen=new Set(),runways=[];
  // all line pieces of a way / relation, in local metres
  const lines=el=>el.geometry?[el.geometry.map(g=>pr(g.lat,g.lon))]:el.members?el.members.filter(m=>m.geometry&&m.role!=='inner').map(m=>m.geometry.map(g=>pr(g.lat,g.lon))):[];
  for(const el of data.elements){
@@ -401,6 +419,12 @@ function parse(data,minArea){
    continue;
   }
   if(t.amenity==='parking'){if(pt)H.parking.push(pr(pt.lat,pt.lon));continue}
+  const pv=privOf(t);
+  if(pv){const name=t.name||t['name:en']||'';
+   if(el.type==='node'){if(pt&&t.leisure==='golf_course')H.privPts.push({c:pr(pt.lat,pt.lon),r:500,what:pv,name})} // course mapped as a point only
+   else{const L=lines(el);
+    if(el.type==='relation'||L.some(l=>l.length>3&&d2(l[0],l[l.length-1])<1))H.priv.push({ways:L,bb:shape(L.flat()).bb,what:pv,name});
+    else L.forEach(l=>H.privLines.push({...shape(l),what:pv,name}))}} // e.g. golf holes drawn as lines
   const av=avoidOf(t);
   if(av&&pt){H.sens.push({c:pr(pt.lat,pt.lon),ll:pt,av,name:t.name||t['name:en']||av[1]});continue}
   if(t.boundary&&el.type!=='node'){const L=lines(el);if(L.length){const all=L.flat();H.parks.push({ways:L,bb:shape(all).bb,name:t.name||t['name:en']||'Protected area'})}continue}
@@ -503,7 +527,14 @@ function score(s,H){
  if(H.power.some(l=>nearBB(s.p,l.bb,100)&&lineDist(s.p,l.pts)<100)){pts-=10;flags.push(['warn','Power lines nearby'])}
  if(H.road.some(l=>nearBB(s.p,l.bb,120)&&lineDist(s.p,l.pts)<120)){pts-=8;flags.push(['warn','Busy road nearby'])}
  const t=s.tags;
- if(t.access==='private'||t.access==='no'){pts-=8;flags.push(['warn','Private: ask owner'])}
+ // private land: hidden by the "skip" option, except bandos and your own places (those are private by nature)
+ let pv=/^(private|no)$/.test(t.access||'')?'Private land':null;
+ const pvName=q=>q.name?`${q.what}: ${q.name}`:q.what;
+ if(!pv)for(const q of H.priv||[])if(nearBB(s.p,q.bb,0)&&inSegs(s.p,q.ways)){pv=pvName(q);break}
+ if(!pv)for(const q of H.privPts||[])if(d2(s.p,q.c)<q.r){pv=pvName(q);break}
+ if(!pv)for(const q of H.privLines||[])if(nearBB(s.p,q.bb,70)&&lineDist(s.p,q.pts)<70){pv=pvName(q);break}
+ s.private=pv&&!urban&&s.src!=='import'?pv:null;
+ if(pv){pts-=urban?8:25;flags.push(['warn',`${pv}: private, ask first`])}
  if(s.kind==='farm')flags.push(['warn','Ask the landowner']);
  if(t.leisure==='nature_reserve'||t.boundary==='protected_area')flags.push(['warn','Reserves often ban drones']);
  if(t.leisure==='park')flags.push(['warn','Check park rules']);
@@ -785,7 +816,7 @@ function mergeExtra(spots,extra,src,r){
 /* check terrain + buildings for the current top spots that haven't been checked yet */
 async function refine(){
  const cur=current,{spots,H}=cur;if(!H)return;
- const todo=spots.filter(s=>!s.restricted).sort((a,b)=>b.score-a.score).slice(0,H.coarse?60:40).filter(s=>!s.checked);
+ const todo=spots.filter(s=>!s.restricted&&!skipped(s)).sort((a,b)=>b.score-a.score).slice(0,H.coarse?60:40).filter(s=>!s.checked);
  if(!todo.length)return;
  todo.forEach(s=>s.checked=true);
  status(`${spots.length} candidate spots. Checking terrain and buildings for the top ${todo.length}…`);
@@ -795,7 +826,7 @@ async function refine(){
  $('#retryBtn').hidden=bld.status!=='rejected';
  spots.forEach(s=>score(s,H));render();
  const miss=[rel.status==='rejected'&&'terrain',bld.status==='rejected'&&'buildings',bld.value===false&&'buildings (not mapped here)'].filter(Boolean);
- status(`${spots.length} candidate spots, ${spots.filter(s=>s.restricted).length} inside no-fly rings. Top spots checked for terrain and buildings${miss.length?'; unavailable: '+miss.join(', '):''}.`);
+ status(`${spots.length} candidate spots, ${spots.filter(s=>s.restricted).length} inside no-fly rings, ${spots.filter(skipped).length} skipped (lakes or private land). Top spots checked for terrain and buildings${miss.length?'; unavailable: '+miss.join(', '):''}.`);
 }
 
 /* ---------- weather ---------- */
@@ -851,10 +882,12 @@ async function scan(lat,lon){
 const status=(m,err)=>{const s=$('#status');s.textContent=m;s.classList.toggle('err',!!err)};
 
 /* ---------- render ---------- */
+// spots the user chose to leave out
+const skipped=s=>($('#skipWater').checked&&s.kind==='water')||($('#skipPriv').checked&&!!s.private);
 function render(){
  const {spots,H}=current;if(!H)return;
  const hide=$('#hideRestricted').checked;
- const list=spots.filter(s=>!(hide&&s.restricted)).sort((a,b)=>b.score-a.score);
+ const list=spots.filter(s=>!(hide&&s.restricted)&&!skipped(s)).sort((a,b)=>b.score-a.score);
  spotLayer.clearLayers();areaLayer.clearLayers();hazLayer.clearLayers();
  list.forEach((s,i)=>{
   const top=i<60,sz=top?30:16,col=hexFor(s);
@@ -879,6 +912,9 @@ function render(){
   H.sens.forEach(x=>{const nf=x.av[2]>0;
    L.circleMarker([x.ll.lat,x.ll.lon],{radius:6,color:nf?'#d93025':'#d99a00',fillColor:nf?'#d93025':'#d99a00',fillOpacity:.6,weight:1})
     .bindTooltip(`${esc(x.name)}${x.name!==x.av[1]?' · '+esc(x.av[1]):''}${nf?`: no-fly within ${fmtDist(x.av[2])}`:''}`).addTo(hazLayer)});
+  (H.priv||[]).forEach(q=>q.ways.forEach(w=>L.polyline(w.map(inv),{color:'#8a6bb8',weight:1.5,dashArray:'2 4',interactive:false}).addTo(hazLayer)));
+  (H.privLines||[]).forEach(q=>L.polyline(q.pts.map(inv),{color:'#8a6bb8',weight:1.5,dashArray:'2 4',interactive:false}).addTo(hazLayer));
+  (H.privPts||[]).forEach(q=>L.circle(inv(q.c),{radius:q.r,color:'#8a6bb8',weight:1.5,dashArray:'2 4',fill:false,interactive:false}).addTo(hazLayer));
   H.parks.forEach(pk=>pk.ways.forEach(w=>L.polyline(w.map(inv),{color:'#1f9d55',weight:1.5,dashArray:'6 4',interactive:false}).addTo(hazLayer)));
   H.power.forEach(l=>L.polyline(l.pts.map(inv),{color:'#7b3fe4',weight:2,dashArray:'4 4',interactive:false}).addTo(hazLayer));
   H.mil.forEach(m=>L.polygon(m.pts.map(inv),{color:'#d93025',weight:1,fillOpacity:.12}).bindTooltip(esc(m.name)).addTo(hazLayer));
@@ -1037,6 +1073,7 @@ $('#oaipKey').onchange=()=>{store.set('fpv.oaipKey',$('#oaipKey').value.trim());
 $('#airBuf').onchange=()=>{store.set('fpv.airBuf',$('#airBuf').value);
  if(!current.H)return;current.spots.forEach(s=>score(s,current.H));render();refine()};
 $('#retryBtn').onclick=()=>{$('#retryBtn').hidden=true;refine()};
+for(const id of ['skipWater','skipPriv']){const el=$('#'+id);el.checked=store.get('fpv.'+id,true);el.onchange=()=>{store.set('fpv.'+id,el.checked);render();refine()}}
 $('#hideRestricted').onchange=render;$('#showHaz').onchange=render;
 $('#scanBtn').onclick=()=>{const c=map.getCenter();scan(c.lat,c.lng)};
 $('#locBtn').onclick=()=>{
