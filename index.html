@@ -70,6 +70,8 @@ button:disabled{opacity:.55;cursor:wait}
 i.good{background:var(--good)}i.ok{background:var(--ok)}i.bad{background:var(--bad)}i.gold{box-shadow:inset 0 0 0 2px #ffd36a}i.past{opacity:.3}
 .sortby{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);margin-bottom:8px}.sortby select{flex:1;min-height:38px}
 .saved{color:var(--accent)}
+button.on{border-color:var(--accent);color:var(--accent)}
+#map.picking,#map.picking .leaflet-grab,#map.picking .leaflet-interactive{cursor:crosshair}
 .tabs{display:flex;border-bottom:1px solid var(--line);gap:4px}
 .tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--muted)}
 .tabs button.on{color:var(--ink);border-color:var(--accent)}
@@ -139,8 +141,9 @@ dialog h2{margin:0;font:700 24px/1.1 "Barlow Condensed",sans-serif}
   </form>
   <div class="row">
    <button type="button" id="locBtn">Use my location</button>
-   <button type="button" id="scanBtn" class="primary">Scan map centre</button>
+   <button type="button" id="pickBtn">Pick a point</button>
   </div>
+  <button type="button" id="scanBtn" class="primary">Scan map centre</button>
   <div class="opts">
    <label class="wide">Flying style
     <select id="style">
@@ -184,7 +187,7 @@ dialog h2{margin:0;font:700 24px/1.1 "Barlow Condensed",sans-serif}
    <ol id="results" class="list"></ol></div>
   <div id="tab-mine" hidden>
    <ol id="mineList" class="list"></ol>
-   <p class="empty">Right-click the map (long-press on a phone) to add a spot you've flown.</p>
+   <p class="empty">Long-press the map (right-click on a computer) to drop a pin, then save it as your spot or scan around it.</p>
    <div class="row">
     <button type="button" id="exportBtn">Export JSON</button>
     <label class="btn">Import JSON<input type="file" id="importFile" accept=".json,application/json" hidden></label>
@@ -1136,7 +1139,7 @@ async function retry(fn,stop=()=>false,tries=3){let err;
  for(let i=0;i<tries;i++){try{return await fn()}catch(e){err=e;if(stop(e))break;await new Promise(r=>setTimeout(r,3000*(i+1)))}}throw err}
 async function scan(lat,lon){
  const r=+$('#radius').value,minArea=+$('#minArea').value,btn=$('#scanBtn');
- store.set('fpv.last',{lat,lon});setProj(lat,lon);btn.disabled=true;$('#retryBtn').hidden=true;$('#airInfo').hidden=true;
+ store.set('fpv.last',{lat,lon});setProj(lat,lon);clearPin();setPicking(false);btn.disabled=true;$('#retryBtn').hidden=true;$('#airInfo').hidden=true;
  if(scanCircle)scanCircle.remove();
  scanCircle=L.circle([lat,lon],{radius:r,color:'#ff5a1f',weight:1.5,dashArray:'6 6',fill:false,interactive:false}).addTo(map);
  map.fitBounds(scanCircle.getBounds(),{padding:[10,10]});
@@ -1364,7 +1367,33 @@ $('#dlgForm').addEventListener('submit',e=>{
 });
 $('#dlgCancel').onclick=()=>$('#dlg').close();
 $('#dlgDelete').onclick=()=>{mine=mine.filter(m=>m.id!==editing.id);markDel(editing.id);renderMine();rescore();map.closePopup();$('#dlg').close()};
-map.on('contextmenu',e=>openDlg({lat:e.latlng.lat,lon:e.latlng.lng}));
+// pick a point: drop a pin, see the search circle, scan around it (or save it)
+let picking=false,pin=null,pinCircle=null;
+const PIN_ICON=L.divIcon({className:'',html:'<svg width="30" height="40" viewBox="0 0 30 40" aria-hidden="true"><path d="M15 38.5S2.5 23 2.5 14a12.5 12.5 0 0 1 25 0c0 9-12.5 24.5-12.5 24.5z" fill="#ff5a1f" stroke="#fff" stroke-width="2.5"/><circle cx="15" cy="14" r="5" fill="#fff"/></svg>',iconSize:[30,40],iconAnchor:[15,39],popupAnchor:[0,-34]});
+const kmTxt=r=>(r/1000)+' km';
+function pinPopup(){const c=pin.getLatLng(),ll=`${c.lat.toFixed(6)},${c.lng.toFixed(6)}`,r=+$('#radius').value;
+ return`<div class="pop"><h4>Your pin</h4><div class="status">${c.lat.toFixed(5)}, ${c.lng.toFixed(5)} · drag the pin to move it</div>
+ <div class="row"><button type="button" class="primary" data-act="scanAt" data-ll="${ll}">Scan ${kmTxt(r)} around here</button></div>
+ <div class="status">The dashed circle is the search area. Change it with “Search radius”.</div>
+ <div class="row"><button type="button" data-act="saveAt" data-ll="${ll}" data-name="">Save as my spot</button><button type="button" data-act="pinClear">Remove pin</button></div></div>`}
+function dropPin(ll){setPicking(false);const r=+$('#radius').value;
+ if(!pin){pin=L.marker(ll,{icon:PIN_ICON,draggable:true,autoPan:true,zIndexOffset:4000}).addTo(map).bindPopup(pinPopup,{maxWidth:280});
+  pinCircle=L.circle(ll,{radius:r,color:'#ff5a1f',weight:2,dashArray:'4 6',fillColor:'#ff5a1f',fillOpacity:.05,interactive:false}).addTo(map);
+  pin.on('dragstart',()=>pin.closePopup());pin.on('drag',()=>pinCircle.setLatLng(pin.getLatLng()));
+  pin.on('dragend',()=>{pin.setPopupContent(pinPopup());pin.openPopup()})}
+ else{pin.setLatLng(ll);pinCircle.setLatLng(ll)}
+ pinCircle.setRadius(r);pin.setPopupContent(pinPopup());
+ // zoom out if the search circle does not fit on screen, then show the pin's bubble
+ if(!map.getBounds().contains(pinCircle.getBounds())){map.once('moveend',()=>pin.openPopup());map.fitBounds(pinCircle.getBounds(),{padding:[10,10]})}else pin.openPopup();
+ status(`Pin dropped. Press “Scan ${kmTxt(r)} around here” in its bubble, or drag it to move it.`)}
+function clearPin(){if(pin){pin.remove();pinCircle.remove();pin=pinCircle=null}}
+function setPicking(on){picking=on;$('#map').classList.toggle('picking',on);$('#pickBtn').classList.toggle('on',on);$('#pickBtn').textContent=on?'Cancel':'Pick a point';
+ if(on)status('Tap the map where you want to search.')}
+$('#pickBtn').onclick=()=>{setPicking(!picking);if(picking&&innerWidth<=760)$('#map').scrollIntoView({behavior:'smooth'})};
+map.on('click',e=>{if(picking)dropPin(e.latlng)});
+map.on('contextmenu',e=>dropPin(e.latlng));
+addEventListener('keydown',e=>{if(e.key==='Escape'&&picking)setPicking(false)});
+$('#radius').addEventListener('change',()=>{if(pin){pinCircle.setRadius(+$('#radius').value);pin.setPopupContent(pinPopup());if(!map.getBounds().contains(pinCircle.getBounds()))map.fitBounds(pinCircle.getBounds(),{padding:[10,10]})}});
 $('#exportBtn').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(mine,null,2)],{type:'application/json'}));a.download='fpv-spots.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 $('#importFile').onchange=async e=>{
  try{const arr=JSON.parse(await e.target.files[0].text());if(!Array.isArray(arr))throw 0;
@@ -1605,6 +1634,7 @@ document.addEventListener('click',e=>{
   store.set('fpv.hidden',hiddenSpots);map.closePopup();renderHidden();rescore();refine();status('Hidden. It will not be suggested again; you can bring it back under My spots.')}}
  if(b.dataset.act==='unhide'){const[h]=hiddenSpots.splice(+b.dataset.i,1);if(h)markDel(h.id);store.set('fpv.hidden',hiddenSpots);renderHidden();rescore();if(current.H)refine()}
  if(b.dataset.act==='share'){const[la,lo]=b.dataset.ll.split(',').map(Number);shareSpot(la,lo,b.dataset.name)}
+ if(b.dataset.act==='pinClear'){clearPin();status('Pin removed.')}
  if(b.dataset.act==='scanAt'){const[la,lo]=b.dataset.ll.split(',').map(Number);map.closePopup();scan(la,lo)}
  if(b.dataset.act==='saveAt'){const[la,lo]=b.dataset.ll.split(',').map(Number);openDlg({lat:la,lon:lo,name:b.dataset.name})}
  if(b.dataset.act==='fly'){const s=current.spots.find(x=>x.id===b.dataset.id);if(s)openFly({s})}
