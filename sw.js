@@ -1,8 +1,9 @@
 // FPV Spot Finder offline support.
 // The app itself: network first (so updates arrive), the saved copy when offline.
 // Map tiles and satellite snapshots you have looked at: kept so the map still shows with a weak signal.
+// Satellite photos of areas saved for offline live in their own cache and are never trimmed.
 // Live data (OpenStreetMap search, weather, airspace) is never cached here.
-const APP = 'fpv-app-v1', TILES = 'fpv-tiles-v1', MAX_TILES = 1500;
+const APP = 'fpv-app-v2', TILES = 'fpv-tiles-v1', OFFLINE = 'fpv-offline-v1', MAX_TILES = 1500;
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'];
@@ -14,7 +15,7 @@ self.addEventListener('install', e => {
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
-    .then(keys => Promise.all(keys.filter(k => k !== APP && k !== TILES).map(k => caches.delete(k))))
+    .then(keys => Promise.all(keys.filter(k => k !== APP && k !== TILES && k !== OFFLINE).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
@@ -57,10 +58,10 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  // map tiles and satellite snapshots: saved copy first, refreshed from the network when it answers
+  // map tiles and satellite snapshots: saved copy first (areas saved for offline too), refreshed from the network when it answers
   if (TILE_HOSTS.test(url.hostname) && !/\/(query|identify)/.test(url.pathname)) {
     e.respondWith(caches.open(TILES).then(async c => {
-      const hit = await c.match(req);
+      const hit = (await c.match(req)) || (await caches.open(OFFLINE).then(o => o.match(req)));
       const net = fetch(req).then(res => {
         if (res.ok) { c.put(req, res.clone()); trimTiles(); }
         return res;

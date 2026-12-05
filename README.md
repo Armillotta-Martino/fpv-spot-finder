@@ -26,6 +26,13 @@ A map app that suggests places to fly FPV: open ground, abandoned buildings, qua
 - Sort the list by score, distance from the scan centre, distance from you, or type
 - Share a spot as a link; the link opens it on the map with "Scan around it" and "Save"
 - Installable app (Add to Home Screen): opens offline with your saved spots, last scan and the map tiles you have already viewed. Live searches and weather need a connection
+- Each spot shows why it did not get 100: the points it lost and the bonuses it missed
+- Flight log: "Flew here" with a date, a 1–5 rating and notes. Your ratings, and the spots you hide, nudge the scores of that type of spot up or down (up to 10 points)
+- Sync between devices: saved spots, flights, hidden spots and place lists are kept in a secret Gist on your GitHub account (paste a token with only the "gist" permission on each device; it is stored only in that browser)
+- Offline map areas: save the satellite photos of the area on screen before going somewhere with no signal
+- Drone rules card for the scanned country (Thailand, Italy, other EU countries) with links to CAAT, D-Flight, ENAC and EASA, plus a D-Flight map link on Italian spots
+- Sun direction: a small compass and lines on the map show where the sun rises and sets for each spot
+- Getting there: nearest parking with walking time, whether a public road reaches the spot, and directions links
 - Wind, gusts and terrain relief come from Open-Meteo
 - Sunrise, sunset, golden hour and first/last light for the scanned place, in its local time (calculated in the app, no extra service)
 - Place search uses Photon

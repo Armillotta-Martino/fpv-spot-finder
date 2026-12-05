@@ -36,7 +36,7 @@ h1 b{color:var(--accent)}
 .lede{margin:4px 0 0;color:var(--muted);font-size:15px}
 form.search{display:flex;gap:8px}
 input,select,textarea,button,.btn{font:inherit;font-size:16px;color:var(--ink)}
-input[type=text],input[type=search],select,textarea{width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--soft)}
+input[type=text],input[type=search],input[type=password],input[type=date],select,textarea{width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--soft)}
 textarea{min-height:80px;resize:vertical}
 button,.btn{min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:var(--soft);cursor:pointer;font-weight:600;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 button:hover,.btn:hover{border-color:var(--muted)}
@@ -104,7 +104,7 @@ i.good{background:var(--good)}i.ok{background:var(--ok)}i.bad{background:var(--b
 .calc{font-size:13px;margin:6px 0}.calc summary{cursor:pointer;font-weight:600;min-height:28px;display:flex;align-items:center}
 .calc table{width:100%;border-collapse:collapse;margin:4px 0}.calc td{padding:2px 0;border-bottom:1px solid #eee}
 .calc td+td{text-align:right;white-space:nowrap;padding-left:8px;font-variant-numeric:tabular-nums}
-.calc .up{color:#1e8e3e}.calc .down{color:#d93025}.calc .tot td{font-weight:700;border-bottom:0}.sunline .g{color:#c77d12}
+.missline{font-size:13px;margin:2px 0 4px;color:var(--muted)}.missline .down,.missline .gap{font-weight:600}.missline .gap{color:#8a5a00}.miss{margin-top:6px;padding-top:6px;border-top:1px solid #ddd}.miss>div:not(.status){font-weight:600;margin-top:4px}.there{font-size:13px;margin:4px 0}.there .links{margin-top:4px}.sundir{display:flex;gap:8px;align-items:center;font-size:12.5px;margin:4px 0}.sundir svg{flex:none;color:var(--muted)}.rules summary{cursor:pointer;min-height:28px}.rules ul{margin:6px 0;padding-left:18px;font-size:14px;display:grid;gap:3px}.flights{margin:4px 0;padding-left:18px;font-size:13px}.flights button{min-height:24px;padding:0 6px;font-size:12px;margin-left:4px}.calc .up{color:#1e8e3e}.calc .down{color:#d93025}.calc .tot td{font-weight:700;border-bottom:0}.sunline .g{color:#c77d12}
 .acc{display:inline-block;font:600 12px/1.6 Barlow,sans-serif;padding:0 7px;border-radius:99px;vertical-align:2px;white-space:nowrap}
 .acc.open{background:#1f9d5522;color:var(--good)}.acc.maybe{background:none;color:var(--good);box-shadow:inset 0 0 0 1px #1f9d5566}.acc.part{background:#d99a0022;color:light-dark(#8a5a00,#f0c14b)}.acc.closed{background:#d9302522;color:var(--bad)}.acc.unsure{background:#8a96a322;color:var(--muted)}
 #results .item{grid-template-columns:44px minmax(0,1fr) 72px}.thumb{width:72px;height:72px;border-radius:8px;object-fit:cover;background:var(--soft)}
@@ -174,6 +174,7 @@ dialog h2{margin:0;font:700 24px/1.1 "Barlow Condensed",sans-serif}
   <div id="airInfo" class="status" hidden></div>
   <button type="button" id="retryBtn" hidden>Retry the spot checks</button>
   <section id="wx" class="wx" hidden></section>
+  <details id="rules" class="wx rules" hidden></details>
   <nav class="tabs">
    <button type="button" data-tab="results" class="on">Suggested <span id="nRes"></span></button>
    <button type="button" data-tab="mine">My spots <span id="nMine"></span></button>
@@ -188,6 +189,18 @@ dialog h2{margin:0;font:700 24px/1.1 "Barlow Condensed",sans-serif}
     <button type="button" id="exportBtn">Export JSON</button>
     <label class="btn">Import JSON<input type="file" id="importFile" accept=".json,application/json" hidden></label>
    </div>
+   <p class="hint" id="tasteSum"></p>
+   <h2 class="sub">Sync between devices</h2>
+   <p class="hint">Keeps your saved spots, flights, hidden spots and place lists the same on your phone and computer. They are kept in a secret Gist on your GitHub account.
+    <a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=FPV%20Spot%20Finder" target="_blank" rel="noopener">Make a token</a> with only the “gist” box ticked (choose “No expiration”), then paste it here once on each device.</p>
+   <input type="password" id="ghTok" placeholder="Paste your GitHub token (gist only)" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="GitHub token for sync">
+   <div class="row" style="margin-top:8px"><button type="button" id="syncBtn">Sync now</button><button type="button" id="syncOff">Stop syncing here</button></div>
+   <p class="status" id="syncStatus"></p>
+   <h2 class="sub">Offline map areas</h2>
+   <p class="hint">Saves the satellite photos of the area on screen, so the map still shows in a field with no signal. Zoom to the area you will fly first. OpenStreetMap does not allow bulk downloads, so its street map only works offline where you have already looked.</p>
+   <button type="button" id="offBtn">Save the area on screen</button>
+   <p class="status" id="offStatus"></p>
+   <ul id="offList" class="list"></ul>
    <h2 class="sub">Hidden spots <span id="nHidden"></span></h2>
    <p class="hint">Spots you marked “Not a good spot”. They stay hidden on every scan.</p>
    <p class="hint" id="hiddenSum"></p>
@@ -216,6 +229,21 @@ dialog h2{margin:0;font:700 24px/1.1 "Barlow Condensed",sans-serif}
    <button type="button" id="dlgDelete" hidden>Delete</button>
    <button type="button" id="dlgCancel">Cancel</button>
    <button type="submit" class="primary">Save</button>
+  </div>
+ </form>
+</dialog>
+
+<dialog id="flyDlg">
+ <form method="dialog" id="flyForm">
+  <h2>Flew here</h2>
+  <p class="status" id="flyWhere"></p>
+  <label>Date<input type="date" id="flyDate" required></label>
+  <div>How was it?<div class="stars" id="flyStars"></div></div>
+  <label>Notes<textarea id="flyNotes" maxlength="500" placeholder="Wind, people, signal, what to try next time…"></textarea></label>
+  <p class="status err" id="flyErr" hidden>Pick a rating: it teaches the scores what you like.</p>
+  <div class="row">
+   <button type="button" id="flyCancel">Cancel</button>
+   <button type="submit" class="primary">Save flight</button>
   </div>
  </form>
 </dialog>
@@ -265,7 +293,7 @@ function bbox(lat,lon,r){const dLat=r/110540,dLon=r/(111320*Math.cos(lat*Math.PI
 const fmtArea=a=>a>=1e6?(a/1e6).toFixed(1)+' km²':a>=1e4?(a/1e4).toFixed(1)+' ha':Math.round(a)+' m²';
 const gmaps=(la,lo)=>`https://www.google.com/maps/search/?api=1&query=${(+la).toFixed(6)},${(+lo).toFixed(6)}`;
 const sview=(la,lo)=>`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${(+la).toFixed(6)},${(+lo).toFixed(6)}`;
-const links=(la,lo)=>`<div class="links"><a href="${gmaps(la,lo)}" target="_blank" rel="noopener">Open in Maps</a><a href="${sview(la,lo)}" target="_blank" rel="noopener">Street View</a></div>`;
+const links=(la,lo)=>`<div class="links">${ruleLink(la,lo)}<a href="${gmaps(la,lo)}" target="_blank" rel="noopener">Open in Maps</a><a href="${sview(la,lo)}" target="_blank" rel="noopener">Street View</a></div>`;
 const fmtDist=m=>m>=1000?(m/1000).toFixed(1)+' km':Math.round(m)+' m';
 
 /* ---------- classification ---------- */
@@ -293,6 +321,7 @@ const TYPES=[
  [t=>t.leisure==='nature_reserve','Nature reserve','reserve',0],
 ];
 const typeOf=t=>TYPES.find(([f])=>f(t));
+const KIND_LABEL=Object.fromEntries(TYPES.map(t=>[t[2],t[1]]));
 
 /* Flying styles: base points per spot type, plus weights for size, terrain and crowding */
 const STYLES={
@@ -403,7 +432,7 @@ out tags geom qt;
  nwr["power"~"^(plant|substation)$"](${e});
  nwr["leisure"="stadium"](${e});
  nwr["landuse"="port"](${e});
- nwr["amenity"="parking"](${b});
+ nwr["amenity"="parking"](${e});
  ${big?'':`way["highway"~"^(residential|living_street)$"](${b});`}
 );
 out tags center qt;${big?`
@@ -536,13 +565,16 @@ function score(s,H){
  if(H.rail.some(l=>nearBB(s.p,l.bb,60)&&lineDist(s.p,l.pts)<60)){add(-6,'Railway line nearby');flags.push(['warn','Railway line nearby'])}
  const urban=s.kind==='bando'||s.kind==='ruins'||s.kind==='works'||s.kind==='site'; // these are in towns by nature
  if(s.src==='import'){add(10,'On your own list');why.push('On your own list')}
+ const tw=tasteMap()[s.kind]; // learned from your flight ratings and the spots you hid
+ if(tw){add(tw.v,`Your taste: ${tw.why}`);if(tw.v>0)why.push(`You like ${s.label} spots (${tw.why})`)}
  if(s.lc){ // satellite land cover check
   const o=s.lc.open,checkOpen=!urban&&!['water','dam','view','peak','cliff','quarry','rail'].includes(s.kind);
   if(checkOpen&&o>=.6){add(6,'Satellite: open ground');why.push(`Satellite: ${Math.round(o*100)}% open ground`)}
   else if(checkOpen&&o<.25){add(-12,'Satellite: not open');flags.push(['warn',`Satellite: mostly ${s.lc.trees>=s.lc.built?'trees':'buildings'}`])}
   if(s.kind!=='water'&&s.lc.nearWater>=.08){add(st===STYLES.whoop?0:4,'Next to water');why.push('Next to water')}
  }
- if(H.pg){let pd=Infinity;for(const q of nearPts(H.pg,s.p,400))pd=Math.min(pd,d2(s.p,q));
+ if(H.pg){let pd=Infinity,pq=null;for(const q of nearPts(H.pg,s.p,2000)){const d=d2(s.p,q);if(d<pd){pd=d;pq=q}}
+  s.park=pq?{d:Math.round(pd),lat:+(pq[1]/P0.ky+P0.lat).toFixed(6),lon:+(pq[0]/P0.kx+P0.lon).toFixed(6)}:null;
   if(pd<=400){add(3,'Parking nearby');why.push(`Parking ${fmtDist(pd)} away`)}}
  if(s.bld){ // real building count from OpenStreetMap
   const dens=s.bld.n/(Math.PI*s.bld.D**2/1e4); // buildings per hectare around the spot
@@ -602,7 +634,22 @@ function score(s,H){
  if(s.kind==='bando'||s.kind==='works')flags.push(['warn','Check it is safe and not fenced off']);
  if(/^(wat\b|วัด)|temple|church|mosque|shrine|pagoda|chedi/i.test(s.name))flags.push(['warn','Religious site: be respectful, ask first']);
  else if(s.src==='wikidata'&&s.kind==='ruins')flags.push(['warn','Historic site: drone rules may apply']);
- const max=styleMax(st)*.85;s.score=clamp(Math.round(pts*100/max),0,100);s.calc={parts:calc,total:pts,max};s.why=why;s.flags=dedupe(flags);s.restricted=restricted;
+ // what keeps it from 100: points lost, and bonuses it did not get
+ const has=l=>calc.some(c=>c[0]===l),gain=[];
+ const [bk,bv]=Object.entries(st.base).sort((a,b)=>b[1]-a[1])[0],b0=st.base[s.kind]??10;
+ if(bv>b0)gain.push([`Spot type: ${KIND_LABEL[bk]} gets ${bv} in this style, ${s.label} gets ${b0}`,bv-b0]);
+ const szGot=s.area?clamp(10*Math.log10(s.area/1000),0,25)*st.size:0;
+ if(25*st.size-szGot>=.5)gain.push([s.area?'Bigger area (full points from about 300 ha)':'Size unknown: only a point on the map',25*st.size-szGot]);
+ const rfGot=s.relief!=null?clamp(s.relief/4,0,15)*st.relief:0;
+ if(15*st.relief-rfGot>=.5)gain.push([s.relief==null?'Terrain not checked yet':'More height change (full points from 60 m)',15*st.relief-rfGot]);
+ if(!urban&&!has('Almost no buildings around'))gain.push([s.bld?'Almost no buildings around':'Buildings not checked yet',has('Few buildings around')?5:8]);
+ const chkOpen=!urban&&!['water','dam','view','peak','cliff','quarry','rail'].includes(s.kind);
+ if(chkOpen&&!has('Satellite: open ground'))gain.push([s.lc?'Satellite shows open ground':'Satellite not checked',6]);
+ if(st!==STYLES.whoop&&s.kind!=='water'&&!has('Next to water'))gain.push(['Next to water',4]);
+ if(!has('Parking nearby'))gain.push(['Parking within 400 m',3]);
+ if(!has('Public land')&&!restricted)gain.push([has('No fence mapped, road or track reaches it')?'Public land (instead of just no fence mapped)':'Public land, or no fence and a road reaching it',has('No fence mapped, road or track reaches it')?2:5]);
+ const max=styleMax(st)*.85;s.score=clamp(Math.round(pts*100/max),0,100);
+ s.calc={parts:calc,total:pts,max,miss:{lost:calc.slice(1).filter(c=>c[1]<0).sort((a,b)=>a[1]-b[1]),gain:gain.sort((a,b)=>b[1]-a[1])}};s.why=why;s.flags=dedupe(flags);s.restricted=restricted;
 }
 // distance from an airport's boundary or runways (0 inside its boundary); helipads and untraced airfields use their point
 function airDist(a,p){
@@ -786,7 +833,7 @@ async function addAccess(list){
   for(const r of roads){if(!nearBB(s.p,r.bb,R+100))continue;
    const d=s.poly&&r.pts.some(q=>nearBB(q,s.bb,0)&&inPoly(q,s.poly))?0:Math.max(0,lineDist(s.p,r.pts)-R);
    if(r.priv)prv=Math.min(prv,d);else pub=Math.min(pub,d)}
-  s.acc={fence:encl||cover>=.5?'full':cover>=.2?'part':'none',road:pub<=100?'public':prv<=100?'private':'none',gate:gates.some(g=>d2(g,s.p)<=R+30)};
+  s.acc={fence:encl||cover>=.5?'full':cover>=.2?'part':'none',road:pub<=100?'public':prv<=100?'private':'none',gate:gates.some(g=>d2(g,s.p)<=R+30),pubD:isFinite(pub)?Math.round(pub):null};
  }
  return true;
 }
@@ -943,6 +990,24 @@ function sunTimes(date,lat,lon){
  const sr=at(-.833),gh=at(6),cv=at(-6); // golden hour: sun below 6°; civil dawn/dusk: sun 6° below the horizon
  return sr&&gh&&{sunrise:sr[0],sunset:sr[1],goldAmEnd:gh[0],goldPmStart:gh[1],dawn:cv&&cv[0],dusk:cv&&cv[1]};
 }
+// where the sun is: azimuth (degrees from north, clockwise) and height above the horizon
+function sunPos(date,lat,lon){
+ const rad=Math.PI/180,e=rad*23.4397,d=date/864e5-.5+2440588-2451545,lw=-lon*rad,phi=lat*rad;
+ const M=rad*(357.5291+.98560028*d),L=M+rad*(1.9148*Math.sin(M)+.02*Math.sin(2*M)+.0003*Math.sin(3*M))+rad*102.9372+Math.PI;
+ const dec=Math.asin(Math.sin(e)*Math.sin(L)),ra=Math.atan2(Math.sin(L)*Math.cos(e),Math.cos(L)),H=rad*(280.16+360.9856235*d)-lw-ra;
+ const az=Math.atan2(Math.sin(H),Math.cos(H)*Math.sin(phi)-Math.tan(dec)*Math.cos(phi));
+ return{az:(az/rad+180+360)%360,alt:Math.asin(Math.sin(phi)*Math.sin(dec)+Math.cos(phi)*Math.cos(dec)*Math.cos(H))/rad}}
+const compass=a=>['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'][Math.round(a/22.5)%16];
+// sunrise and sunset directions for a spot, drawn on a small compass
+function sunDir(lat,lon){const {t}=sunDay(lat,lon);if(!t)return null;
+ return{rise:sunPos(t.sunrise,lat,lon).az,set:sunPos(t.sunset,lat,lon).az,am:sunPos(new Date((+t.sunrise+ +t.goldAmEnd)/2),lat,lon).az,pm:sunPos(new Date((+t.goldPmStart+ +t.sunset)/2),lat,lon).az}}
+function sunDirHTML(lat,lon){const d=sunDir(lat,lon);if(!d)return'';
+ const ray=(a,col)=>{const x=Math.sin(a*Math.PI/180),y=-Math.cos(a*Math.PI/180);
+  return`<line x1="${(28+x*8).toFixed(1)}" y1="${(28+y*8).toFixed(1)}" x2="${(28+x*22).toFixed(1)}" y2="${(28+y*22).toFixed(1)}" stroke="${col}" stroke-width="3" stroke-linecap="round"/><circle cx="${(28+x*22).toFixed(1)}" cy="${(28+y*22).toFixed(1)}" r="4.5" fill="${col}"/>`};
+ return`<div class="sundir"><svg viewBox="0 0 56 56" width="56" height="56" aria-hidden="true"><circle cx="28" cy="28" r="25" fill="none" stroke="currentColor" stroke-opacity=".25"/>
+  <text x="28" y="10" text-anchor="middle" font-size="9" fill="currentColor">N</text>${ray(d.rise,'#f0b429')}${ray(d.set,'#e8590c')}</svg>
+  <div><b style="color:#d9a21b">Sunrise</b> from the ${compass(d.rise)} (${Math.round(d.rise)}°) · <b style="color:#e8590c">sunset</b> in the ${compass(d.set)} (${Math.round(d.set)}°).
+  Fly towards the sun for backlit shots, keep it behind you to light up the scene. Lines on the map show the directions.</div></div>`}
 let tzOff=null; // the scanned place's UTC offset in seconds, from the forecast
 // today's sun times, or tomorrow's once the sun has set
 function sunDay(lat,lon,now=new Date()){let t=sunTimes(now,lat,lon),tag='Today';
@@ -1019,6 +1084,41 @@ async function weather(lat,lon){
  }catch(e){console.warn(e);box.innerHTML=sunHTML(lat,lon,null);box.hidden=false}
 }
 
+/* ---------- local drone rules: quick reminders and official links ---------- */
+const EU=new Set('AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE NO IS LI CH'.split(' '));
+const lk=(u,t)=>`<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
+const RULES={
+ TH:{name:'Thailand',items:['Register the drone with CAAT (Civil Aviation Authority) and NBTC before flying; camera drones need it.',
+  'Third-party insurance is required.','Keep under 90 m, in sight, and only between sunrise and sunset.',
+  'Stay 9 km from airports unless you have permission, and keep well away from people, vehicles and buildings (the rule says 30 m).',
+  'No flying near royal palaces, government buildings, hospitals, prisons or military sites.',
+  'With FPV goggles on, have a spotter watching the quad: the rules ask for visual line of sight.'],
+  links:[['https://www.caat.or.th/en/','CAAT'],['https://www.nbtc.go.th/','NBTC']]},
+ IT:{name:'Italy',items:['Register as a drone operator on D-Flight if the drone has a camera or weighs 250 g or more, and put your operator code on it.',
+  'Third-party insurance is required in Italy.','Pass the free online A1/A3 test (on D-Flight) for drones of 250 g or more.',
+  'Keep under 120 m. Heavier drones (A3) must stay 150 m from homes, shops, factories and parks.',
+  'Check the D-Flight map: red and orange zones around airports and sensitive sites need permission or are closed.',
+  'FPV with goggles is allowed only with an observer next to you watching the quad.'],
+  links:[['https://www.d-flight.it/web-app/','D-Flight map'],['https://www.d-flight.it/','D-Flight'],['https://www.enac.gov.it/sicurezza-aerea/droni','ENAC drones']]},
+ EU:{name:'the EU',items:['Register as a drone operator with the national aviation authority if the drone has a camera or weighs 250 g or more.',
+  'Take the free online A1/A3 test for drones of 250 g or more.','Keep under 120 m and in sight; FPV with goggles needs an observer next to you.',
+  'Check the national map of drone zones (geographical zones) before flying.'],
+  links:[['https://www.easa.europa.eu/en/light/topics/drones','EASA drone rules']]}};
+let rulesCC=null;
+async function countryAt(lat,lon){const k=`${lat.toFixed(1)},${lon.toFixed(1)}`,c=store.get('fpv.cc',{});if(c[k])return c[k];
+ const f=(await (await fetch(`https://photon.komoot.io/reverse?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}&limit=1`)).json()).features;
+ const cc=f&&f[0]&&f[0].properties.countrycode;if(cc){c[k]=cc;store.set('fpv.cc',c)}return cc||null}
+async function showRules(lat,lon){const box=$('#rules');
+ try{rulesCC=await countryAt(lat,lon)}catch{rulesCC=null}
+ const r=RULES[rulesCC]||(EU.has(rulesCC)?RULES.EU:null);
+ box.innerHTML=r?`<summary><b>Drone rules in ${r.name}</b> · quick reminders</summary><ul>${r.items.map(i=>`<li>${i}</li>`).join('')}</ul>
+  <div class="links">${r.links.map(([u,t])=>lk(u,t)).join('')}</div><div class="status">Reminders only, not legal advice: rules change, check the official sites.</div>`
+  :`<summary><b>Drone rules here</b></summary><p class="status">Check the national aviation authority's drone rules and official no-fly map before flying.</p>`;
+ box.hidden=false;
+ if(current.H)render();renderMine()}
+// official no-fly map link for the spot's country
+const ruleLink=(lat,lon)=>rulesCC==='IT'?`<a href="https://www.d-flight.it/web-app/" target="_blank" rel="noopener">D-Flight map</a>`:'';
+
 /* ---------- scan ---------- */
 let current={spots:[],H:null};
 async function retry(fn,stop=()=>false,tries=3){let err;
@@ -1029,7 +1129,7 @@ async function scan(lat,lon){
  if(scanCircle)scanCircle.remove();
  scanCircle=L.circle([lat,lon],{radius:r,color:'#ff5a1f',weight:1.5,dashArray:'6 6',fill:false,interactive:false}).addTo(map);
  map.fitBounds(scanCircle.getBounds(),{padding:[10,10]});
- weather(lat,lon);
+ weather(lat,lon);showRules(lat,lon);
  const big=r>10000,t0=Date.now(),tick=setInterval(()=>status(`Searching OpenStreetMap${$('#useWd').checked?' and Wikidata':''}… ${Math.round((Date.now()-t0)/1000)} s (${big?'large areas can take 2–3 minutes':'public servers can take up to a minute'})`),500);
  // every source is tried up to 3 times: slower, but a busy server does not silently drop results
  const wdP=$('#useWd').checked?retry(()=>wikidata(lat,lon,r)).catch(()=>null):Promise.resolve([]);
@@ -1060,7 +1160,7 @@ const status=(m,err)=>{const s=$('#status');s.textContent=m;s.classList.toggle('
 function saveLast(){const c=current;if(!c.H||c.H.restored)return;
  try{const top=new Set([...c.spots].sort((a,b)=>b.score-a.score).slice(0,80));
   const keep=c.spots.filter(s=>!s.restricted).map(s=>({id:s.id,src:s.src,label:s.label,kind:s.kind,name:s.name,ll:{lat:+s.ll.lat.toFixed(6),lon:+s.ll.lon.toFixed(6)},
-   area:s.area,relief:s.relief,score:s.score,why:s.why,flags:s.flags,calc:s.calc,access:s.access,private:s.private,desc:s.desc,wd:s.wd,list:s.list,also:s.also,isPoint:s.isPoint,saved:s.saved,
+   area:s.area,relief:s.relief,score:s.score,why:s.why,flags:s.flags,calc:s.calc,access:s.access,acc:s.acc,park:s.park,private:s.private,desc:s.desc,wd:s.wd,list:s.list,also:s.also,isPoint:s.isPoint,saved:s.saved,
    rings:top.has(s)?s.rings.map(g=>g.map(p=>({lat:+p.lat.toFixed(5),lon:+p.lon.toFixed(5)}))):[]}));
   localStorage.setItem('fpv.lastScan',JSON.stringify({lat:P0.lat,lon:P0.lon,r:c.r,date:Date.now(),style:$('#style').value,spots:keep}))}catch{}}
 function restoreLast(){const L0=store.get('fpv.lastScan',null);if(!L0||!Array.isArray(L0.spots))return false;
@@ -1068,11 +1168,11 @@ function restoreLast(){const L0=store.get('fpv.lastScan',null);if(!L0||!Array.is
  for(const s of L0.spots){s.p=pr(s.ll.lat,s.ll.lon);s.rings=s.rings||[];s.flags=s.flags||[];s.why=s.why||[]}
  current={spots:L0.spots,r:L0.r,H:{restored:true,date:L0.date,style:L0.style,air:[],sens:[],zones:[],priv:[],privLines:[],privPts:[],parks:[],power:[],mil:[]}};
  scanCircle=L.circle([L0.lat,L0.lon],{radius:L0.r,color:'#ff5a1f',weight:1.5,dashArray:'6 6',fill:false,interactive:false}).addTo(map);
- render();weather(L0.lat,L0.lon);
+ render();weather(L0.lat,L0.lon);showRules(L0.lat,L0.lon);
  status(`Showing your last scan from ${new Date(L0.date).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})}. Press “Scan map centre” to refresh it.`);
  return true}
 // what a saved spot remembers from the latest scan that found it
-const snapOf=s=>({label:s.label,kind:s.kind,score:s.score,calc:s.calc,access:s.access,flags:s.flags,why:s.why,area:s.area,restricted:s.restricted,style:styleNow().name,date:new Date().toISOString().slice(0,10)});
+const snapOf=s=>({label:s.label,kind:s.kind,score:s.score,calc:s.calc,access:s.access,acc:s.acc,park:s.park,flags:s.flags,why:s.why,area:s.area,restricted:s.restricted,style:styleNow().name,date:new Date().toISOString().slice(0,10)});
 function linkSaved(){const c=current;if(!c.H||c.H.restored)return;let n=0;
  for(const s of c.spots)s.saved=null;
  for(const m of mine){let best=null,bd=Infinity;
@@ -1096,6 +1196,9 @@ const satImg=(lat,lon,half,w,h)=>{const dy=half/110540,dx=half*(w/h)/(111320*Mat
 const spotHalf=s=>clamp(Math.sqrt(s.area||0)*.7,120,700);
 // spots you marked "not a good spot": hidden on every scan from now on
 let hiddenSpots=store.get('fpv.hidden',[]);
+hiddenSpots.forEach((h,i)=>{if(!h.id)h.id='h'+(h.date||'').replace(/-/g,'')+'_'+i+Math.random().toString(36).slice(2,6)}); // older entries had no id
+let tomb=store.get('fpv.del',{}); // id -> when it was deleted, so a sync does not bring it back
+const markDel=id=>{if(!id)return;tomb[id]=Date.now();store.set('fpv.del',tomb)};
 const mDist=(a,b)=>Math.hypot((a.lat-b.lat)*110540,(a.lon-b.lon)*111320*Math.cos(a.lat*Math.PI/180));
 const isHidden=s=>hiddenSpots.some(h=>mDist(h,s.ll)<h.r);
 // spots the user chose to leave out
@@ -1152,7 +1255,7 @@ function render(){
  $('#nRes').textContent=list.length?`(${list.length})`:'';
  $('#results').innerHTML=view.length?view.slice(0,60).map((s,i)=>`<li class="item" data-i="${i}" tabindex="0">
   <span class="badge" style="background:${colorFor(s)}">${s.restricted?'✕':s.score}</span>
-  <div><h3>${s.saved?'<span class="saved" title="In My spots">★</span> ':''}${esc(s.name||s.label)} ${accBadge(s)}</h3><p>${s.name?esc(s.label)+' · ':''}${fmtDist(away(s))} ${from?'from you':'away'}${s.area?' · '+fmtArea(s.area):''}${s.relief>=10?' · '+Math.round(s.relief)+' m relief':''}${srcNote(s)}</p>
+  <div><h3>${s.saved?'<span class="saved" title="In My spots">★</span> ':''}${esc(s.name||s.label)} ${accBadge(s)}</h3><p>${s.name?esc(s.label)+' · ':''}${fmtDist(away(s))} ${from?'from you':'away'}${s.area?' · '+fmtArea(s.area):''}${s.park&&s.park.d<=2000?' · parking '+fmtDist(s.park.d):''}${s.relief>=10?' · '+Math.round(s.relief)+' m relief':''}${srcNote(s)}</p>
   ${s.flags.length?`<div class="chips">${s.flags.map(f=>`<span class="chip ${f[0]}">${esc(f[1])}</span>`).join('')}</div>`:''}${links(s.ll.lat,s.ll.lon)}</div>
   <img class="thumb" src="${satImg(s.ll.lat,s.ll.lon,spotHalf(s),144,144)}" width="72" height="72" alt="" loading="lazy" crossorigin="anonymous"></li>`).join('')
   :'<li class="empty">No spots match. Try a bigger radius or a smaller minimum area.</li>';
@@ -1163,46 +1266,66 @@ function calcHTML(s,styleName=styleNow().name){
  const c=s.calc;if(!c)return'';
  const r1=v=>Math.round(v*10)/10,sg=v=>(v>0?'+':'−')+Math.abs(r1(v));
  const rows=c.parts.map(([l,v],i)=>`<tr><td>${esc(l)}</td><td class="${i?v>0?'up':'down':''}">${i?sg(v):r1(v)}</td></tr>`).join('');
- return`<details class="calc"><summary>How the score is worked out</summary>
+ const m=c.miss,need=c.max-c.total;
+ const missRows=(arr,cls,sign)=>arr.map(([l,v])=>`<tr><td>${esc(l)}</td><td class="${cls}">${sign}${Math.abs(r1(v))}</td></tr>`).join('');
+ const why100=!m||s.restricted?'':need<=0?'<div class="up">Full marks: it already has enough points for 100.</div>'
+  :`<div class="miss"><b>Why not 100:</b> it needs ${r1(need)} more points.
+   ${m.lost.length?`<div>Points lost</div><table>${missRows(m.lost,'down','−')}</table>`:''}
+   ${m.gain.length?`<div>Bonuses it did not get</div><table>${missRows(m.gain,'up','+')}</table>`:''}
+   <div class="status">It doesn't need all of these: 100 is reached at 85% of the maximum.</div></div>`;
+ return`<details class="calc"><summary>How the score is worked out${m&&need>0&&!s.restricted?', and why not 100':''}</summary>
   <table>${rows}<tr class="tot"><td>Points</td><td>${r1(c.total)}</td></tr></table>
   <div>Score = ${r1(c.total)} ÷ ${r1(c.max)} × 100 = <b>${s.score}</b>${c.total<0||c.total>c.max?' (kept between 0 and 100)':''}.
   ${r1(c.max)} is 85% of the most a spot can get in ${esc(styleName)} style, so a great spot reaches 100.</div>
+  ${why100}
   ${s.restricted?'<div class="down">This spot is marked no-fly, so the score does not count.</div>':''}</details>`;
 }
+// one line in the popup: the biggest things holding the score back
+function missLine(s){const m=s.calc&&s.calc.miss;if(!m||s.restricted||s.score>=100)return'';
+ const top=[...m.lost.map(([l,v])=>[l,v,1]),...m.gain.map(([l,v])=>[l,-v,0])].sort((a,b)=>a[1]-b[1]).slice(0,3);
+ return top.length?`<div class="missline">Why not 100: ${top.map(([l,v,lost])=>`${esc(l.replace(/:.*$/,'').replace(/ \(.*\)$/,''))} <span class="${lost?'down':'gap'}">${lost?'−':'+'}${Math.round(-v)}${lost?'':' missed'}</span>`).join(' · ')}</div>`:''}
 function popup(s){
  const ll=`${s.ll.lat.toFixed(5)},${s.ll.lon.toFixed(5)}`;
  return `<div class="pop"><h4>${esc(s.name||s.label)} ${accBadge(s)}</h4>
  <div class="snap"><img src="${satImg(s.ll.lat,s.ll.lon,spotHalf(s),504,300)}" width="252" height="150" alt="Satellite view around this spot" crossorigin="anonymous"><i></i></div>
- <div>${esc(s.label)} · score <b>${s.restricted?'no-fly':s.score}</b> for ${esc(styleNow().name)}</div>
+ <div>${esc(s.label)} · score <b>${s.restricted?'no-fly':s.score}</b> for ${esc(styleNow().name)}</div>${missLine(s)}
  <ul>${s.why.map(w=>`<li>${esc(w)}</li>`).join('')}${s.flags.map(f=>`<li style="color:${f[0]==='no'?'#d93025':'inherit'}">${esc(f[1])}</li>`).join('')}</ul>
- ${s.desc?`<p>${esc(s.desc)}</p>`:''}${sunLine(s.ll.lat,s.ll.lon)}${srcNote(s)?`<div class="status">${srcNote(s).slice(3)}${s.wd?` · <a href="https://www.wikidata.org/wiki/${esc(s.wd)}" target="_blank" rel="noopener">Wikidata page</a>`:''}</div>`:''}
+ ${s.desc?`<p>${esc(s.desc)}</p>`:''}${getThere(s,s.ll.lat,s.ll.lon)}${sunLine(s.ll.lat,s.ll.lon)}${sunDirHTML(s.ll.lat,s.ll.lon)}${srcNote(s)?`<div class="status">${srcNote(s).slice(3)}${s.wd?` · <a href="https://www.wikidata.org/wiki/${esc(s.wd)}" target="_blank" rel="noopener">Wikidata page</a>`:''}</div>`:''}
 ${calcHTML(s)}
  <div class="row"><button type="button" data-act="sat" data-ll="${ll}">Satellite</button><button type="button" data-act="save" data-id="${esc(s.id)}">Save</button></div>
- <div class="row"><button type="button" data-act="share" data-ll="${ll}" data-name="${esc(s.name||s.label)}">Share</button><button type="button" data-act="hide" data-id="${esc(s.id)}">Not a good spot</button></div>
+ <div class="row"><button type="button" data-act="fly" data-id="${esc(s.id)}">Flew here</button><button type="button" data-act="share" data-ll="${ll}" data-name="${esc(s.name||s.label)}">Share</button></div>
+ <div class="row"><button type="button" data-act="hide" data-id="${esc(s.id)}">Not a good spot</button></div>
  ${links(s.ll.lat,s.ll.lon)}</div>`;
 }
 const srcNote=s=>s.src==='landcover'?' · found on satellite land cover, not on the map':s.src==='wikidata'?' · from Wikidata':s.src==='import'?' · from your list “'+esc(s.list)+'”':s.also==='wikidata'?' · also on Wikidata':s.also==='import'?' · also in your list':'';
+// how to get there: nearest parking and whether a public road or track reaches the spot
+const dirURL=(la,lo)=>`https://www.google.com/maps/dir/?api=1&destination=${(+la).toFixed(6)},${(+lo).toFixed(6)}`;
+function getThere(s,lat,lon){const p=s.park&&s.park.d<=2000?s.park:null,a=s.acc,bits=[];
+ if(p)bits.push(`parking ${fmtDist(p.d)} away (about ${Math.max(1,Math.round(p.d*1.3/75))} min walk)`);
+ if(a)bits.push(a.pubD!=null&&a.pubD<=10?'a public road or track reaches it':a.pubD!=null?`nearest public road or track ${fmtDist(a.pubD)} from its edge`:a.road==='private'?'only private roads reach it':'no public road or track mapped close by');
+ if(!bits.length)return'';
+ return`<div class="there"><b>Getting there:</b> ${bits.join(' · ')}<div class="links">${p?`<a href="${dirURL(p.lat,p.lon)}" target="_blank" rel="noopener">Directions to parking</a>`:''}<a href="${dirURL(lat,lon)}" target="_blank" rel="noopener">Directions to the spot</a></div></div>`}
 function focusSpot(s){map.setView([s.ll.lat,s.ll.lon],Math.max(map.getZoom(),16));setTimeout(()=>s.marker.openPopup(),400);if(innerWidth<=760)$('#map').scrollIntoView({behavior:'smooth'})}
 
 /* ---------- my spots ---------- */
 let mine=store.get('fpv.mine',[]),editing=null,rating=0;
 function renderMine(){
- store.set('fpv.mine',mine);mineLayer.clearLayers();
+ store.set('fpv.mine',mine);syncSoon();mineLayer.clearLayers();
  mine.forEach(m=>L.marker([m.lat,m.lon],{icon:L.divIcon({className:'',html:'<div class="star">★</div>',iconSize:[22,22]}),zIndexOffset:2000})
   .bindPopup(()=>minePopup(m),{maxWidth:280}).addTo(mineLayer));
  $('#nMine').textContent=mine.length?`(${mine.length})`:'';
  $('#mineList').innerHTML=mine.map(m=>`<li class="item" data-mid="${esc(m.id)}" tabindex="0"><span class="badge" style="background:var(--accent)">${m.rating||'★'}</span>
-  <div><h3>${esc(m.name)}</h3><p>${esc(m.notes||'No notes')}</p>${links(m.lat,m.lon)}</div></li>`).join('');
+  <div><h3>${esc(m.name)}</h3><p>${(m.flights||[]).length?`Flown ${m.flights.length}× · last ${esc(m.flights[0].d)} · `:''}${esc(m.notes||'No notes')}</p>${links(m.lat,m.lon)}</div></li>`).join('');
 }
 function minePopup(m){const sn=m.snap,ll=`${m.lat.toFixed(5)},${m.lon.toFixed(5)}`;
  return`<div class="pop"><h4>${esc(m.name)} ${sn?accBadge(sn):''}</h4>
  <div class="snap"><img src="${satImg(m.lat,m.lon,sn?spotHalf(sn):150,504,300)}" width="252" height="150" alt="Satellite view around this spot" crossorigin="anonymous"><i></i></div>
- <div>${'★'.repeat(m.rating||0)}${'☆'.repeat(5-(m.rating||0))}</div>${m.notes?`<p>${esc(m.notes)}</p>`:''}
- ${sn?`<div>${esc(sn.label)} · score <b>${sn.restricted?'no-fly':sn.score}</b> for ${esc(sn.style)} <span class="status">(checked ${esc(sn.date)})</span></div>
- ${(sn.flags||[]).length?`<ul>${sn.flags.map(f=>`<li style="color:${f[0]==='no'?'#d93025':'inherit'}">${esc(f[1])}</li>`).join('')}</ul>`:''}${calcHTML(sn,sn.style)}`
+ <div>${'★'.repeat(m.rating||0)}${'☆'.repeat(5-(m.rating||0))}</div>${m.notes?`<p>${esc(m.notes)}</p>`:''}${flightsHTML(m)}
+ ${sn?`<div>${esc(sn.label)} · score <b>${sn.restricted?'no-fly':sn.score}</b> for ${esc(sn.style)} <span class="status">(checked ${esc(sn.date)})</span></div>${missLine(sn)}
+ ${(sn.flags||[]).length?`<ul>${sn.flags.map(f=>`<li style="color:${f[0]==='no'?'#d93025':'inherit'}">${esc(f[1])}</li>`).join('')}</ul>`:''}${getThere(sn,m.lat,m.lon)}${calcHTML(sn,sn.style)}`
  :'<div class="status">Scan this area to check it and score it.</div>'}
- ${sunLine(m.lat,m.lon)}
- <div class="row"><button type="button" data-act="edit" data-id="${esc(m.id)}">Edit</button><button type="button" data-act="share" data-ll="${ll}" data-name="${esc(m.name)}">Share</button></div>${links(m.lat,m.lon)}</div>`}
+ ${sunLine(m.lat,m.lon)}${sunDirHTML(m.lat,m.lon)}
+ <div class="row"><button type="button" data-act="flyMine" data-id="${esc(m.id)}">Flew here</button><button type="button" data-act="edit" data-id="${esc(m.id)}">Edit</button><button type="button" data-act="share" data-ll="${ll}" data-name="${esc(m.name)}">Share</button></div>${links(m.lat,m.lon)}</div>`}
 function openDlg(o){
  editing=o;rating=o.rating||0;$('#dlgTitle').textContent=o.id?'Edit spot':'Save spot';
  $('#fName').value=o.name||'';$('#fNotes').value=o.notes||'';$('#fCoords').textContent=`${o.lat.toFixed(5)}, ${o.lon.toFixed(5)}`;
@@ -1212,28 +1335,63 @@ function drawStars(){$('#fStars').innerHTML=[1,2,3,4,5].map(n=>`<button type="bu
 $('#fStars').addEventListener('click',e=>{const b=e.target.closest('[data-star]');if(b){rating=+b.dataset.star;drawStars()}});
 $('#dlgForm').addEventListener('submit',e=>{
  const name=$('#fName').value.trim();if(!name){e.preventDefault();return}
- const rec={...editing,name,notes:$('#fNotes').value.trim(),rating};
+ const rec={...editing,name,notes:$('#fNotes').value.trim(),rating,t:Date.now()};
  if(rec.id)mine=mine.map(m=>m.id===rec.id?rec:m);else{rec.id='s'+Date.now().toString(36);rec.added=new Date().toLocaleDateString();mine.unshift(rec)}
- renderMine();map.closePopup();
+ renderMine();rescore();map.closePopup();
 });
 $('#dlgCancel').onclick=()=>$('#dlg').close();
-$('#dlgDelete').onclick=()=>{mine=mine.filter(m=>m.id!==editing.id);renderMine();map.closePopup();$('#dlg').close()};
+$('#dlgDelete').onclick=()=>{mine=mine.filter(m=>m.id!==editing.id);markDel(editing.id);renderMine();rescore();map.closePopup();$('#dlg').close()};
 map.on('contextmenu',e=>openDlg({lat:e.latlng.lat,lon:e.latlng.lng}));
 $('#exportBtn').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(mine,null,2)],{type:'application/json'}));a.download='fpv-spots.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 $('#importFile').onchange=async e=>{
  try{const arr=JSON.parse(await e.target.files[0].text());if(!Array.isArray(arr))throw 0;
   const ids=new Set(mine.map(m=>m.id));
-  for(const m of arr)if(m&&typeof m.lat==='number'&&typeof m.lon==='number'&&!ids.has(m.id))mine.push({id:String(m.id||'s'+Math.random().toString(36).slice(2)),name:String(m.name||'Spot'),notes:String(m.notes||''),rating:clamp(+m.rating||0,0,5),lat:m.lat,lon:m.lon,added:String(m.added||''),...(m.snap&&typeof m.snap==='object'?{snap:m.snap}:{})});
+  for(const m of arr)if(m&&typeof m.lat==='number'&&typeof m.lon==='number'&&!ids.has(m.id))mine.push({id:String(m.id||'s'+Math.random().toString(36).slice(2)),name:String(m.name||'Spot'),notes:String(m.notes||''),rating:clamp(+m.rating||0,0,5),lat:m.lat,lon:m.lon,added:String(m.added||''),t:Date.now(),...(m.snap&&typeof m.snap==='object'?{snap:m.snap}:{}),...(Array.isArray(m.flights)?{flights:m.flights.filter(f=>f&&f.id&&f.d).map(f=>({id:String(f.id),d:String(f.d).slice(0,10),r:clamp(+f.r||0,0,5),n:String(f.n||'').slice(0,500)}))}:{})});
   renderMine();status(`Imported spots. You now have ${mine.length}.`)}catch{status('That file is not a spot export.',true)}
  e.target.value='';
 };
 
-function renderHidden(){
+function renderHidden(){store.set('fpv.hidden',hiddenSpots);syncSoon();
  $('#nHidden').textContent=hiddenSpots.length?`(${hiddenSpots.length})`:'';
  const by={};hiddenSpots.forEach(h=>by[h.label]=(by[h.label]||0)+1);
  $('#hiddenSum').textContent=hiddenSpots.length?'You hid: '+Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`${n}× ${k}`).join(', ')+'.':'None yet.';
  $('#hiddenList').innerHTML=hiddenSpots.map((h,i)=>`<li class="lrow"><span><b>${esc(h.name)}</b> · ${esc(h.date||'')}</span><button type="button" data-act="unhide" data-i="${i}">Show again</button></li>`).join('');
 }
+
+/* ---------- flight log, and what it teaches the scores ---------- */
+let tasteMemo=null;
+// per spot type: average of your flight ratings (or the spot's stars) and how many you hid -> a few points up or down
+function tasteMap(){if(tasteMemo)return tasteMemo;const by={};
+ const get=(k,label)=>by[k]||(by[k]={label,r:[],hid:0});
+ for(const m of mine){const k=m.snap&&m.snap.kind;if(!k)continue;const b=get(k,m.snap.label),fl=(m.flights||[]).filter(f=>f.r);
+  if(fl.length)fl.forEach(f=>b.r.push(f.r));else if(m.rating)b.r.push(m.rating)}
+ for(const h of hiddenSpots)if(h.kind)get(h.kind,h.label).hid++;
+ const out={};
+ for(const [k,b] of Object.entries(by)){const n=b.r.length,avg=n?b.r.reduce((a,c)=>a+c,0)/n:0;
+  let v=n?(avg-3)*4*Math.min(1,n/2):0;v-=Math.min(8,b.hid*2)*(n?.5:1);v=clamp(Math.round(v*2)/2,-10,10);
+  if(v)out[k]={v,label:b.label,why:[n?`${n} rating${n>1?'s':''}, average ${avg.toFixed(1)}★`:'',b.hid?`${b.hid} hidden`:''].filter(Boolean).join(', ')}}
+ return tasteMemo=out}
+function rescore(){tasteMemo=null;const c=current;if(c.H&&!c.H.restored){c.spots.forEach(s=>score(s,c.H));render()}
+ const t=Object.values(tasteMap()).sort((a,b)=>b.v-a.v);
+ $('#tasteSum').textContent=t.length?'Your taste so far (from your flight ratings and hidden spots): '+t.map(x=>`${x.label} ${x.v>0?'+':'−'}${Math.abs(x.v)}`).join(', ')+'.':'Rate your flights (“Flew here” on a spot) and the scores learn what you like.'}
+let flying=null,flyRating=0;
+const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
+function drawFlyStars(){$('#flyStars').innerHTML=[1,2,3,4,5].map(n=>`<button type="button" data-fstar="${n}" class="${n<=flyRating?'on':''}" aria-label="${n} stars">★</button>`).join('')}
+// target: {m} a saved spot, or {s} a suggested spot (saved to My spots with the flight)
+function openFly(target){flying=target;flyRating=0;drawFlyStars();$('#flyErr').hidden=true;
+ $('#flyWhere').textContent=target.m?target.m.name:(target.s.name||target.s.label)+' · it will be saved to My spots';
+ $('#flyDate').value=today();$('#flyNotes').value='';$('#flyDlg').showModal()}
+$('#flyStars').addEventListener('click',e=>{const b=e.target.closest('[data-fstar]');if(b){flyRating=+b.dataset.fstar;drawFlyStars();$('#flyErr').hidden=true}});
+$('#flyCancel').onclick=()=>$('#flyDlg').close();
+$('#flyForm').addEventListener('submit',e=>{
+ if(!flyRating){e.preventDefault();$('#flyErr').hidden=false;return}
+ let m=flying.m;const now=Date.now();
+ if(!m){const s=flying.s;m=mine.find(x=>x.id===s.saved);
+  if(!m){m={id:'s'+now.toString(36),name:s.name||s.label,notes:'',rating:flyRating,lat:+s.ll.lat.toFixed(6),lon:+s.ll.lon.toFixed(6),added:new Date().toLocaleDateString(),snap:snapOf(s)};mine.unshift(m);s.saved=m.id}}
+ m.flights=[{id:'f'+now.toString(36),d:$('#flyDate').value||today(),r:flyRating,n:$('#flyNotes').value.trim()},...(m.flights||[])].sort((a,b)=>a.d<b.d?1:-1);
+ m.t=now;renderMine();rescore();map.closePopup();status(`Flight saved to “${m.name}”. Your ratings now nudge the scores of ${m.snap?m.snap.label:'similar'} spots.`)});
+function flightsHTML(m){const f=m.flights||[];if(!f.length)return'';
+ return`<div><b>Flown ${f.length} time${f.length>1?'s':''}</b></div><ul class="flights">${f.slice(0,5).map(x=>`<li>${esc(x.d)} ${'★'.repeat(x.r)}${x.n?' · '+esc(x.n):''}<button type="button" data-act="delFlight" data-id="${esc(m.id)}" data-f="${esc(x.id)}" aria-label="Delete this flight">✕</button></li>`).join('')}</ul>${f.length>5?`<div class="status">and ${f.length-5} more</div>`:''}`}
 
 /* ---------- imported place lists (urbex / bando maps) ---------- */
 let lists=store.get('fpv.lists',[]);
@@ -1279,7 +1437,7 @@ function parsePlaces(text,fname){
  return out.filter(p=>okLL(p.lat,p.lon)).slice(0,5000).map(p=>({lat:+(+p.lat).toFixed(6),lon:+(+p.lon).toFixed(6),name:String(p.name||'').replace(/\s+/g,' ').trim().slice(0,100),desc:plain(p.desc)}));
 }
 function renderLists(){
- store.set('fpv.lists',lists);listLayer.clearLayers();
+ store.set('fpv.lists',lists);syncSoon();listLayer.clearLayers();
  for(const l of lists)for(const p of l.places)
   L.marker([p.lat,p.lon],{icon:L.divIcon({className:'',html:'<div class="diamond"></div>',iconSize:[12,12]})})
    .bindPopup(()=>`<div class="pop"><h4>${esc(p.name||'Unnamed place')}</h4><div class="status">From your list “${esc(l.name)}”</div>${p.desc?`<p>${esc(p.desc)}</p>`:''}${links(p.lat,p.lon)}</div>`,{maxWidth:280}).addTo(listLayer);
@@ -1291,12 +1449,108 @@ $('#listFile').onchange=async e=>{
   if(f.size>8e6)throw new Error('File is over 8 MB');
   const places=parsePlaces(await f.text(),f.name);
   if(!places.length)throw new Error('No places with coordinates found');
-  lists.push({id:'l'+Date.now().toString(36),name:f.name.replace(/\.[^.]+$/,'').slice(0,60),places});
+  lists.push({id:'l'+Date.now().toString(36),t:Date.now(),name:f.name.replace(/\.[^.]+$/,'').slice(0,60),places});
   try{renderLists()}catch{}
   status(`Imported ${places.length} place${places.length===1?'':'s'} from ${f.name}. They join the suggestions on your next scan.`);
   const b=L.latLngBounds(places.map(p=>[p.lat,p.lon]));if(b.isValid())map.fitBounds(b,{padding:[20,20],maxZoom:14});
  }catch(err){status('Could not import: '+err.message,true)}
 };
+
+/* ---------- sync between devices through a secret GitHub Gist ---------- */
+const GIST_FILE='fpv-spot-finder.json';
+let syncing=false,syncAgain=false,syncTimer=null,applying=false;
+const syncTok=()=>store.get('fpv.ghTok','');
+function syncSoon(){if(applying||!syncTok())return;clearTimeout(syncTimer);syncTimer=setTimeout(syncNow,3000)}
+const syncMsg=(m,err)=>{const e=$('#syncStatus');e.textContent=m;e.classList.toggle('err',!!err)};
+async function gh(path,opt={}){
+ const r=await fetch('https://api.github.com'+path,{...opt,cache:'no-store',headers:{Authorization:'Bearer '+syncTok(),Accept:'application/vnd.github+json',...(opt.body?{'Content-Type':'application/json'}:{})}});
+ if(r.status===401)throw Error('GitHub did not accept the token');
+ if(!r.ok){const e=Error(r.status===403||r.status===404&&opt.method==='POST'?'the token needs the “gist” permission':'GitHub answered '+r.status);e.code=r.status;throw e}
+ return r.json()}
+const payload=()=>{const cut=Date.now()-365*864e5;for(const k in tomb)if(tomb[k]<cut)delete tomb[k];
+ return{app:'fpv-spot-finder',v:1,at:Date.now(),mine,hidden:hiddenSpots,lists,del:tomb}};
+async function findGist(){let id=store.get('fpv.gistId',null);if(id)return id;
+ for(let page=1;page<=10;page++){const arr=await gh(`/gists?per_page=100&page=${page}`);
+  const g=arr.find(g=>g.files&&g.files[GIST_FILE]);if(g){store.set('fpv.gistId',g.id);return g.id}if(arr.length<100)break}
+ const g=await gh('/gists',{method:'POST',body:JSON.stringify({description:'FPV Spot Finder: my saved spots (kept in sync by the app)',public:false,files:{[GIST_FILE]:{content:JSON.stringify(payload())}}})});
+ store.set('fpv.gistId',g.id);return g.id}
+// merge two copies: newest edit of each item wins, flights are added up, deletions stick
+function mergeById(a,b,both){const m=new Map(a.map(x=>[x.id,x]));for(const y of b){if(!y||!y.id)continue;const x=m.get(y.id);m.set(y.id,x?both(x,y):y)}return[...m.values()]}
+const newer=(x,y)=>(y.t||0)>(x.t||0)?y:x;
+function mergeSpot(x,y){const r={...newer(x,y)},a=x.snap,b=y.snap;
+ r.snap=!a?b:!b?a:(b.date||'')>(a.date||'')?b:a;if(!r.snap)delete r.snap;
+ const fl=mergeById(x.flights||[],y.flights||[],f=>f).filter(f=>!tomb[f.id]).sort((p,q)=>p.d<q.d?1:-1);if(fl.length)r.flights=fl;else delete r.flights;
+ return r}
+const sig=o=>JSON.stringify([...(o.mine||[]).map(x=>x.id+':'+(x.t||0)+':'+(x.snap&&x.snap.date||'')+':'+(x.flights||[]).map(f=>f.id).join('+')),'|',
+ ...(o.hidden||[]).map(x=>x.id+':'+(x.t||0)),'|',...(o.lists||[]).map(x=>x.id+':'+(x.t||0)),'|',...Object.keys(o.del||{})].sort());
+async function syncNow(){
+ if(!syncTok())return;if(syncing){syncAgain=true;return}syncing=true;syncMsg('Syncing…');
+ try{
+  let id=await findGist(),g;
+  try{g=await gh('/gists/'+id)}catch(e){if(e.code!==404)throw e;store.set('fpv.gistId',null);id=await findGist();g=await gh('/gists/'+id)}
+  const f=g.files[GIST_FILE];let txt=f?f.content:'';if(f&&f.truncated)txt=await (await fetch(f.raw_url,{cache:'no-store'})).text();
+  let R={};try{R=JSON.parse(txt||'{}')}catch{}
+  for(const [k,v] of Object.entries(R.del||{}))if(!tomb[k]||tomb[k]<v)tomb[k]=v;
+  const alive=x=>!(tomb[x.id]&&tomb[x.id]>=(x.t||0));
+  const before=sig(payload());
+  mine=mergeById(mine,R.mine||[],mergeSpot).filter(alive);
+  hiddenSpots=mergeById(hiddenSpots,R.hidden||[],newer).filter(alive);
+  lists=mergeById(lists,R.lists||[],newer).filter(alive);
+  store.set('fpv.del',tomb);
+  const now=payload(),after=sig(now);
+  if(after!==before){applying=true;try{renderMine();renderHidden();renderLists();linkSaved();rescore()}finally{applying=false}}
+  if(after!==sig(R))await gh('/gists/'+id,{method:'PATCH',body:JSON.stringify({files:{[GIST_FILE]:{content:JSON.stringify(now)}}})});
+  store.set('fpv.syncAt',Date.now());
+  syncMsg(`Synced ${new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}: ${mine.length} spots, ${hiddenSpots.length} hidden, ${lists.length} lists.`);
+ }catch(e){syncMsg(navigator.onLine?'Sync failed: '+e.message+'.':'Offline: will sync when you are back online.',navigator.onLine)}
+ finally{syncing=false;if(syncAgain){syncAgain=false;syncSoon()}}}
+$('#ghTok').value=syncTok()?'••••••••':'';
+$('#ghTok').onchange=()=>{const v=$('#ghTok').value.trim();if(!v||/^•+$/.test(v))return;
+ store.set('fpv.ghTok',v);store.set('fpv.gistId',null);$('#ghTok').value='••••••••';syncNow()};
+$('#syncBtn').onclick=()=>syncTok()?syncNow():syncMsg('Paste a GitHub token first.',true);
+$('#syncOff').onclick=()=>{store.set('fpv.ghTok','');store.set('fpv.gistId',null);$('#ghTok').value='';syncMsg('Sync is off on this device. Your spots stay here and in the Gist.')};
+addEventListener('online',()=>syncSoon());
+let lastAuto=0;document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-lastAuto>6e4){lastAuto=Date.now();syncSoon()}});
+
+/* ---------- offline map areas: satellite photos saved on the device ---------- */
+const OFF_CACHE='fpv-offline-v1',SAT_T='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/';
+let offAreas=store.get('fpv.offline',[]),offRun=null;
+function tileURLs(b,z0,z1){const out=[];
+ for(let z=z0;z<=z1;z++){const n=2**z,tx=lo=>clamp(Math.floor((lo+180)/360*n),0,n-1),ty=la=>clamp(Math.floor((1-Math.asinh(Math.tan(la*Math.PI/180))/Math.PI)/2*n),0,n-1);
+  for(let x=tx(b.w);x<=tx(b.e);x++)for(let y=ty(b.n);y<=ty(b.s);y++)out.push(`${SAT_T}${z}/${y}/${x}`)}
+ return out}
+const areaURLs=a=>tileURLs(a.b,a.z0,a.z1);
+async function renderOff(){store.set('fpv.offline',offAreas);
+ $('#offList').innerHTML=offAreas.map(a=>`<li class="lrow"><span><b>${esc(a.name)}</b> · ${a.n} photos · ${esc(a.date)}</span><button type="button" data-act="offShow" data-id="${esc(a.id)}">Show</button><button type="button" data-act="offDrop" data-id="${esc(a.id)}">Remove</button></li>`).join('');
+ try{const e=await navigator.storage.estimate();if(offAreas.length)$('#offStatus').textContent=`The app uses about ${Math.round(e.usage/1048576)} MB on this device.`}catch{}}
+async function saveArea(){
+ const btn=$('#offBtn');if(offRun){offRun.stop=true;return}
+ if(!('caches' in window))return $('#offStatus').textContent='This browser cannot save map areas.';
+ if(map.getZoom()<11)return $('#offStatus').textContent='Zoom in closer first (to about the size of the area you will fly).';
+ const B=map.getBounds(),b={s:B.getSouth(),w:B.getWest(),n:B.getNorth(),e:B.getEast()},z=Math.round(map.getZoom());
+ const z0=clamp(z-2,3,16);let z1=Math.min(18,z+3);while(z1>z0&&tileURLs(b,z0,z1).length>1500)z1--;
+ const urls=tileURLs(b,z0,z1),run=offRun={stop:false},c=await caches.open(OFF_CACHE);let i=0,ok=0,bad=0;
+ btn.textContent='Stop saving';try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch{}
+ const show=()=>$('#offStatus').textContent=`Saving satellite photos: ${ok+bad} of ${urls.length}…`;
+ await Promise.all([0,1,2,3].map(async()=>{while(i<urls.length&&!run.stop){const u=urls[i++];
+  try{if(!(await c.match(u))){const r=await fetch(u,{mode:'cors'});if(!r.ok)throw 0;await c.put(u,r)}ok++}catch{bad++}
+  if((ok+bad)%10===0)show()}}));
+ offRun=null;btn.textContent='Save the area on screen';
+ if(!ok){$('#offStatus').textContent=navigator.onLine?'Could not save any photos. Try again later.':'You are offline: connect first to save an area.';return}
+ const c0=B.getCenter();let name=`Area at ${c0.lat.toFixed(3)}, ${c0.lng.toFixed(3)}`;
+ try{const f=(await (await fetch(`https://photon.komoot.io/reverse?lat=${c0.lat.toFixed(4)}&lon=${c0.lng.toFixed(4)}&limit=1`)).json()).features[0].properties;
+  name=[f.name,f.city||f.district||f.county].filter(Boolean).filter((v,k,a)=>a.indexOf(v)===k).join(', ')||name}catch{}
+ offAreas.unshift({id:'o'+Date.now().toString(36),name,b,z0,z1,n:ok,date:today()});await renderOff();
+ $('#offStatus').textContent=`${run.stop?'Stopped. Saved':'Saved'} ${ok} satellite photos (zoom ${z0}–${z1})${bad?`, ${bad} failed`:''}. With no signal, switch the map to Satellite.`}
+async function dropArea(id){const a=offAreas.find(x=>x.id===id);if(!a)return;offAreas=offAreas.filter(x=>x.id!==id);
+ const keep=new Set(offAreas.flatMap(areaURLs)),c=await caches.open(OFF_CACHE);
+ for(const u of areaURLs(a))if(!keep.has(u))await c.delete(u);
+ await renderOff();$('#offStatus').textContent='Area removed.'}
+$('#offBtn').onclick=saveArea;
+// with no signal, show the satellite layer if there are saved areas
+function offlineMap(){if(navigator.onLine||!offAreas.length||map.hasLayer(bases.Satellite))return;
+ Object.values(bases).forEach(l=>map.removeLayer(l));bases.Satellite.addTo(map);status('No signal: showing your saved satellite photos.')}
+addEventListener('offline',offlineMap);
 
 /* ---------- share a spot as a link ---------- */
 async function shareSpot(lat,lon,name){
@@ -1312,7 +1566,7 @@ function openShared(){
  map.setView([lat,lon],16);
  L.marker([lat,lon],{icon:L.divIcon({className:'',html:'<div class="star">★</div>',iconSize:[22,22]}),zIndexOffset:3000}).addTo(sharedLayer)
   .bindPopup(()=>`<div class="pop"><h4>${esc(name)}</h4><div class="status">Shared with you</div>
-   <div class="snap"><img src="${satImg(lat,lon,150,504,300)}" width="252" height="150" alt="Satellite view around this spot" crossorigin="anonymous"><i></i></div>${sunLine(lat,lon)}
+   <div class="snap"><img src="${satImg(lat,lon,150,504,300)}" width="252" height="150" alt="Satellite view around this spot" crossorigin="anonymous"><i></i></div>${sunLine(lat,lon)}${sunDirHTML(lat,lon)}
    <div class="row"><button type="button" data-act="scanAt" data-ll="${ll}">Scan around it</button><button type="button" data-act="saveAt" data-ll="${ll}" data-name="${esc(name)}">Save</button></div>${links(lat,lon)}</div>`,{maxWidth:280}).openPopup();
  status('Opened a shared spot. Scan around it to score it, or save it to My spots.');
  history.replaceState(null,'',location.pathname+location.search); // a reload goes back to the normal start
@@ -1324,14 +1578,19 @@ document.addEventListener('click',e=>{
  if(b.dataset.act==='sat'){const[la,lo]=b.dataset.ll.split(',').map(Number);Object.values(bases).forEach(l=>map.removeLayer(l));bases.Satellite.addTo(map);map.setView([la,lo],17)}
  if(b.dataset.act==='save'){const s=current.spots.find(x=>x.id===b.dataset.id);if(s)openDlg({lat:s.ll.lat,lon:s.ll.lon,name:s.name||s.label,snap:snapOf(s)})}
  if(b.dataset.act==='hide'){const s=current.spots.find(x=>x.id===b.dataset.id);if(s){
-  hiddenSpots.push({lat:+s.ll.lat.toFixed(6),lon:+s.ll.lon.toFixed(6),r:Math.max(80,Math.min(400,Math.sqrt(s.area||0)/2)),name:s.name||s.label,kind:s.kind,label:s.label,src:s.src,date:new Date().toISOString().slice(0,10)});
-  store.set('fpv.hidden',hiddenSpots);map.closePopup();render();renderHidden();refine();status('Hidden. It will not be suggested again; you can bring it back under My spots.')}}
- if(b.dataset.act==='unhide'){hiddenSpots.splice(+b.dataset.i,1);store.set('fpv.hidden',hiddenSpots);renderHidden();if(current.H){render();refine()}}
+  hiddenSpots.push({id:'h'+Date.now().toString(36),t:Date.now(),lat:+s.ll.lat.toFixed(6),lon:+s.ll.lon.toFixed(6),r:Math.max(80,Math.min(400,Math.sqrt(s.area||0)/2)),name:s.name||s.label,kind:s.kind,label:s.label,src:s.src,date:new Date().toISOString().slice(0,10)});
+  store.set('fpv.hidden',hiddenSpots);map.closePopup();renderHidden();rescore();refine();status('Hidden. It will not be suggested again; you can bring it back under My spots.')}}
+ if(b.dataset.act==='unhide'){const[h]=hiddenSpots.splice(+b.dataset.i,1);if(h)markDel(h.id);store.set('fpv.hidden',hiddenSpots);renderHidden();rescore();if(current.H)refine()}
  if(b.dataset.act==='share'){const[la,lo]=b.dataset.ll.split(',').map(Number);shareSpot(la,lo,b.dataset.name)}
  if(b.dataset.act==='scanAt'){const[la,lo]=b.dataset.ll.split(',').map(Number);map.closePopup();scan(la,lo)}
  if(b.dataset.act==='saveAt'){const[la,lo]=b.dataset.ll.split(',').map(Number);openDlg({lat:la,lon:lo,name:b.dataset.name})}
+ if(b.dataset.act==='fly'){const s=current.spots.find(x=>x.id===b.dataset.id);if(s)openFly({s})}
+ if(b.dataset.act==='flyMine'){const m=mine.find(x=>x.id===b.dataset.id);if(m)openFly({m})}
+ if(b.dataset.act==='delFlight'){const m=mine.find(x=>x.id===b.dataset.id);if(m&&confirm('Delete this flight from the log?')){m.flights=(m.flights||[]).filter(f=>f.id!==b.dataset.f);markDel(b.dataset.f);m.t=Date.now();renderMine();rescore();map.closePopup()}}
+ if(b.dataset.act==='offShow'){const a=offAreas.find(x=>x.id===b.dataset.id);if(a){map.fitBounds([[a.b.s,a.b.w],[a.b.n,a.b.e]]);if(innerWidth<=760)$('#map').scrollIntoView({behavior:'smooth'})}}
+ if(b.dataset.act==='offDrop')dropArea(b.dataset.id);
  if(b.dataset.act==='edit'){const m=mine.find(x=>x.id===b.dataset.id);if(m)openDlg(m)}
- if(b.dataset.act==='dropList'){lists=lists.filter(l=>l.id!==b.dataset.id);renderLists();status('List removed.')}
+ if(b.dataset.act==='dropList'){lists=lists.filter(l=>l.id!==b.dataset.id);markDel(b.dataset.id);renderLists();status('List removed.')}
 });
 const pick=(sel,fn)=>e=>{if(e.type==='keydown'&&e.key!=='Enter')return;if(e.target.closest('a'))return;const li=e.target.closest(sel);if(li)fn(li)};
 const onRes=pick('[data-i]',li=>focusSpot(current.list[+li.dataset.i]));
@@ -1363,6 +1622,14 @@ function fitPopup(pop){if(!pop)return;const m=$('#map').getBoundingClientRect(),
  const r=pop.getBoundingClientRect(),dy=r.top-m.top-10;if(dy<0)map.panBy([0,dy],{animate:false})}
 document.addEventListener('toggle',e=>{const pop=e.target.closest&&e.target.closest('.leaflet-popup');if(pop&&e.target.open)fitPopup(pop)},true);
 map.on('popupopen',e=>setTimeout(()=>fitPopup(e.popup.getElement()),60));
+// sunrise and sunset lines from the spot whose popup is open
+const sunLayer=L.layerGroup().addTo(map);
+map.on('popupopen',e=>{sunLayer.clearLayers();const el=e.popup.getElement();if(!el||!el.querySelector('.sundir'))return;
+ const c=e.popup.getLatLng(),d=sunDir(c.lat,c.lng);if(!d)return;
+ const end=(a,m)=>[c.lat+Math.cos(a*Math.PI/180)*m/110540,c.lng+Math.sin(a*Math.PI/180)*m/(111320*Math.cos(c.lat*Math.PI/180))];
+ [[d.rise,'#f0b429','Sunrise'],[d.set,'#e8590c','Sunset']].forEach(([a,col,n])=>L.polyline([[c.lat,c.lng],end(a,600)],{color:col,weight:3,dashArray:'2 7',lineCap:'round',interactive:false}).addTo(sunLayer)
+  .bindTooltip(n,{permanent:false}))});
+map.on('popupclose',()=>sunLayer.clearLayers());
 $('#hideRestricted').onchange=render;$('#showHaz').onchange=render;
 $('#scanBtn').onclick=()=>{const c=map.getCenter();scan(c.lat,c.lng)};
 let myPos=null;
@@ -1386,7 +1653,9 @@ $('#searchForm').addEventListener('submit',async e=>{
   const f=r.features&&r.features[0];if(!f)return status('No place found for “'+q+'”.',true);
   const[lo,la]=f.geometry.coordinates;scan(la,lo)}catch{status('Place search failed. Try lat, lon instead.',true)}
 });
-renderMine();renderLists();renderHidden();
+applying=true;renderMine();renderLists();renderHidden();rescore();applying=false;
+renderOff();offlineMap();
+if(syncTok()){syncMsg('Sync is on.');setTimeout(syncNow,1500)}else syncMsg('Sync is off.');
 // works offline and can be added to the home screen (needs https or localhost)
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 addEventListener('hashchange',openShared); // a shared link opened while the app is already open
