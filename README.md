@@ -42,6 +42,9 @@ A map app that suggests places to fly FPV: open ground, abandoned buildings, qua
 - Video range: from a pin or a spot, shades where hills block the line of sight to the quad (10 to 120 m high, 1.5 to 10 km); terrain only, from AWS Terrain Tiles
 - Trip tab: 1 to 5 spots put in a good order with drive times (OSRM), the best spot at evening golden hour or sunrise, and a Google Maps route link
 - Photos in the flight log: full size kept on the device, a small preview synced with the rest
+- Where to fly: My spots ranks your saved spots near the map for today and tomorrow, from each spot's own forecast, its quiet hours and its real golden hour; tap one to open it on the map
+- Real sunrise and sunset behind hills: from the terrain up to 40 km away, each spot shows when the sun goes behind the hills (and comes over them in the morning), and golden hour follows it
+- Wind higher up: the wind at 80 and 120 m is shown and counts in the flying rating; spot bubbles warn about rough air when the wind comes over a hill just upwind, or swirls around buildings
 - Wind, gusts and terrain relief come from Open-Meteo
 - Sunrise, sunset, golden hour and first/last light for the scanned place, in its local time (calculated in the app, no extra service)
 - Place search uses Photon

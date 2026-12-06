@@ -117,6 +117,8 @@ button.on{border-color:var(--accent);color:var(--accent)}
 .pop .down{color:#d93025}
 .pop ul{margin:6px 0;padding-left:18px}
 .sunline{font-size:13px;margin:4px 0}
+.tnote{font-size:13px;margin:4px 0}.tnote>div{margin:3px 0}.warnline{color:light-dark(#8a5a00,#f0c14b);font-weight:600}
+#whereList .item p{margin:2px 0}#whereList .g{color:#c77d12}.whererow{align-items:center;flex-wrap:wrap}
 .calc{font-size:13px;margin:6px 0}.calc summary{cursor:pointer;font-weight:600;min-height:28px;display:flex;align-items:center}
 .calc table{width:100%;border-collapse:collapse;margin:4px 0}.calc td{padding:2px 0;border-bottom:1px solid #eee}
 .calc td+td{text-align:right;white-space:nowrap;padding-left:8px;font-variant-numeric:tabular-nums}
@@ -201,6 +203,11 @@ dialog h2{margin:0;font:700 24px/1.1 "Barlow Condensed",sans-serif}
    <label class="sortby">Sort by <select id="sortBy"><option value="score">Best score</option><option value="dist">Closest to scan centre</option><option value="me">Closest to me</option><option value="kind">Type of spot</option></select></label>
    <ol id="results" class="list"></ol></div>
   <div id="tab-mine" hidden>
+   <h2 class="sub" style="margin-top:4px">Where to fly</h2>
+   <p class="hint">Your saved spots ranked for today and tomorrow by wind (also at 120 m), rain, quiet hours and golden hour, for saved spots near the map centre. Tap one to see it on the map.</p>
+   <div class="row whererow"><label class="sortby">Within <select id="whereR"><option value="30000">30 km</option><option value="100000">100 km</option><option value="0">any distance</option></select></label><button type="button" id="whereBtn">Check now</button></div>
+   <ol id="whereList" class="list"></ol>
+   <h2 class="sub">Saved spots</h2>
    <ol id="mineList" class="list"></ol>
    <p class="empty">Long-press the map (right-click on a computer) to drop a pin, then save it as your spot or scan around it.</p>
    <div class="row">
@@ -1116,18 +1123,21 @@ function sunHTML(lat,lon,off){
 
 /* ---------- weather ---------- */
 // rate one forecast hour for flying: good, gusty (careful) or bad
-const rateHour=h=>h.g<25&&h.p<30&&h.r<.2?'good':h.g<35&&h.p<50&&h.r<.5?'ok':'bad';
+const rateHour=h=>h.g<25&&h.p<30&&h.r<.2&&(h.u||0)<40?'good':h.g<35&&h.p<50&&h.r<.5&&(h.u||0)<55?'ok':'bad';
 function dayName(t,off,now){const k=d=>Math.floor((+d+off*1000)/864e5),dd=k(t)-k(now);
  return dd===0?'Today':dd===1?'Tomorrow':new Date(+t+off*1000).toLocaleDateString(undefined,{weekday:'long',timeZone:'UTC'})}
 // the next 3 days: best calm, dry daylight windows, golden hour preferred
 // the forecast as hours with a flying rating, daylight and golden hour marked
-function hoursOf(w,lat,lon){
- const off=w.utc_offset_seconds||0,H=w.hourly,now=Date.now();
- const hrs=H.time.map((tm,i)=>({t:Date.parse(tm+'Z')-off*1000,day:tm.slice(0,10),g:H.wind_gusts_10m[i]??99,v:H.wind_speed_10m[i]??0,p:H.precipitation_probability[i]??0,r:H.precipitation[i]??0}));
+function hoursOf(w,lat,lon,real){
+ const off=w.utc_offset_seconds||0,H=w.hourly,now=Date.now(),col=k=>H[k]||[];
+ const hrs=H.time.map((tm,i)=>({t:Date.parse(tm+'Z')-off*1000,day:tm.slice(0,10),g:H.wind_gusts_10m[i]??99,v:H.wind_speed_10m[i]??0,p:H.precipitation_probability[i]??0,r:H.precipitation[i]??0,
+  dir:col('wind_direction_10m')[i]??null,u80:col('wind_speed_80m')[i]??0,u:col('wind_speed_120m')[i]??0}));
  const sun={};for(const d of new Set(hrs.map(h=>h.day)))sun[d]=sunTimes(new Date(Date.parse(d+'T12:00Z')-off*1000),lat,lon);
- for(const h of hrs){const st=sun[h.day],a=h.t,b=h.t+36e5;h.rate=rateHour(h);
+ for(const h of hrs){const st=sun[h.day],a=h.t,b=h.t+36e5,rs=real&&real[h.day];h.rate=rateHour(h);
   h.from=st?Math.max(a,+st.sunrise):a;h.to=st?Math.min(b,+st.sunset):b;h.light=!!st&&h.to>h.from;
-  h.gold=!!st&&((a<+st.goldAmEnd&&b>+st.sunrise)||(a<+st.sunset&&b>+st.goldPmStart));h.past=b<=now}
+  // golden light: from when the sun clears the hills until it drops behind them
+  const up=rs?rs.up:st&&+st.sunrise,dn=rs?rs.down:st&&+st.sunset;
+  h.gold=!!st&&((!!up&&up<+st.goldAmEnd&&a<+st.goldAmEnd&&b>up)||(!!dn&&dn>+st.goldPmStart&&a<dn&&b>+st.goldPmStart));h.past=b<=now}
  return hrs}
 // windows of back-to-back flyable daylight hours, best first
 function windowsOf(hrs,ok,n=3){const now=Date.now(),out=[];let cur=null;
@@ -1154,18 +1164,18 @@ function planHTML(w,lat,lon){
 async function weather(lat,lon){
  const box=$('#wx');tzOff=null;
  try{
-  const u=`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&current=wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation,temperature_2m&hourly=wind_speed_10m,wind_gusts_10m,precipitation_probability,precipitation&forecast_days=3&wind_speed_unit=kmh&timezone=auto`;
+  const u=`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&current=wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation,temperature_2m&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,wind_speed_80m,wind_speed_120m,precipitation_probability,precipitation&forecast_days=3&wind_speed_unit=kmh&timezone=auto`;
   const w=await (await fetch(u)).json(),c=w.current;tzOff=w.utc_offset_seconds??null;
   const g=c.wind_gusts_10m,v=g<25&&c.precipitation<0.2?['Good to fly','var(--good)']:g<40&&c.precipitation<1?['Gusty: careful','var(--ok)']:['Stay grounded','var(--bad)'];
   const off=w.utc_offset_seconds||0,now=Date.now();
   const all=w.hourly.time.map((tm,i)=>({t:Date.parse(tm+'Z')-off*1000,h:tm.slice(11,13),g:w.hourly.wind_gusts_10m[i],p:w.hourly.precipitation_probability[i]??0}));
   const i0=Math.max(0,all.findIndex(h=>h.t+36e5>now)),hrs=all.slice(i0,i0+8);
-  const mx=Math.max(50,...hrs.map(h=>h.g));
+  const mx=Math.max(50,...hrs.map(h=>h.g)),u80=(w.hourly.wind_speed_80m||[])[i0],u120=(w.hourly.wind_speed_120m||[])[i0];
   box.innerHTML=`<div class="wx-top"><span class="wx-big">${Math.round(c.wind_speed_10m)} <small>km/h wind</small></span><span class="wx-big">${Math.round(g)} <small>gusts</small></span>
    <span title="Wind from ${Math.round(c.wind_direction_10m)}°" style="display:inline-block;transform:rotate(${c.wind_direction_10m+180}deg);font-size:20px">↑</span>
    <span class="verdict" style="background:${v[1]}">${v[0]}</span></div>
    <div class="hours" aria-label="Gusts, next 8 hours">${hrs.map(h=>`<div title="${h.g} km/h gusts, ${h.p}% rain"><i style="height:${Math.round(h.g/mx*40)+2}px;background:${h.g<25?'var(--good)':h.g<40?'var(--ok)':'var(--bad)'}"></i>${h.h}h</div>`).join('')}</div>
-   <div class="status">${Math.round(c.temperature_2m)}°C · gusts for the next 8 hours · Open-Meteo</div>${sunHTML(lat,lon,w.utc_offset_seconds)}${planHTML(w,lat,lon)}`;
+   <div class="status">${Math.round(c.temperature_2m)}°C · gusts for the next 8 hours · Open-Meteo</div>${u120!=null?`<div class="status">Higher up now: ${Math.round(u80)} km/h at 80 m, <b class="${u120>=40?'down':''}">${Math.round(u120)} km/h at 120 m</b>${u120>=40?' · strong up high: keep long-range flights short':''}</div>`:''}${sunHTML(lat,lon,w.utc_offset_seconds)}${planHTML(w,lat,lon)}`;
   box.hidden=false;
  }catch(e){console.warn(e);box.innerHTML=sunHTML(lat,lon,null);box.hidden=false}
 }
@@ -1226,8 +1236,8 @@ function busyOf(s,H){const near=new Map(),put=(k,what,d)=>{const o=near.get(k);i
  if(s.kind==='beach')put('beach',s.name||'This beach',0);
  if(s.kind==='park')put('park',s.name||'This park',0);
  return[...near.values()].sort((a,b)=>a[2]-b[2])}
-const localWH=t=>{const d=new Date(t+wxOff*1000);return[d.getUTCDay(),d.getUTCHours()]};
-const busyAt=(s,t)=>(s.busy||[]).some(([k])=>BUSY[k]&&BUSY[k].at(...localWH(t)));
+const localWH=(t,off=wxOff)=>{const d=new Date(t+off*1000);return[d.getUTCDay(),d.getUTCHours()]};
+const busyAt=(s,t,off)=>(s.busy||[]).some(([k])=>BUSY[k]&&BUSY[k].at(...localWH(t,off)));
 function busyHTML(s){const b=s.busy;if(!b)return'';
  return`<div class="busy"><b>People:</b> ${b.length?b.map(([k,what,d])=>`${esc(what&&what!==BUSY_NAME[k]?BUSY_NAME[k]+' “'+what+'”':BUSY_NAME[k])}${d?' '+fmtDist(d):''}: ${BUSY[k].txt}`).join(' · '):'no schools, temples, markets or busy beaches mapped close by'}</div>`}
 // the best calm, dry and quiet window here in the next 3 days
@@ -1324,6 +1334,130 @@ async function rangeCheck(lat,lon){
  if(!map.getBounds().contains(L.latLng(lat+dLat,lon+dLon))||!map.getBounds().contains(L.latLng(lat-dLat,lon-dLon)))map.fitBounds([[lat-dLat,lon-dLon],[lat+dLat,lon+dLon]]);
  status(`Video range: ${Math.round(seen/all*100)}% of the ${fmtDist(R)} circle is in line of sight with the quad at ${hDrone} m. Red: hills block the signal. Terrain only: trees and buildings block it too.`)}
 function clearRange(keepCtl){if(rangeLayer){rangeLayer.remove();rangeLayer=null}if(!keepCtl){if(rangeCtl){rangeCtl.remove();rangeCtl=null}rangeAt=null}}
+
+/* ---------- terrain along lines: real sunrise and sunset behind hills, rough air behind hills ---------- */
+const tileXY=(lat,lon,z)=>{const n=2**z;return[(lon+180)/360*n,(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*n]};
+const offsetLL=(lat,lon,az,d)=>[lat+Math.cos(az*Math.PI/180)*d/110540,lon+Math.sin(az*Math.PI/180)*d/(111320*Math.cos(lat*Math.PI/180))];
+// ground heights at many points (sea counts as 0), loading the terrain tiles they need
+async function heights(pts,z){const xy=pts.map(([la,lo])=>tileXY(la,lo,z)),got=new Map();
+ await Promise.all([...new Set(xy.map(([fx,fy])=>Math.floor(fx)+','+Math.floor(fy)))].map(async k=>{const[x,y]=k.split(',').map(Number);got.set(k,await terrTile(z,x,y))}));
+ return xy.map(([fx,fy])=>{const x=Math.floor(fx),y=Math.floor(fy),t=got.get(x+','+y);
+  return Math.max(0,t[Math.min(255,Math.floor((fy-y)*256))*256+Math.min(255,Math.floor((fx-x)*256))])})}
+// how high the hills rise above flat in one direction (degrees), looking 40 km out
+const hzCache=new Map();
+function horizonAt(lat,lon,az){const key=lat.toFixed(4)+','+lon.toFixed(4);let c=hzCache.get(key);
+ if(!c){c={h0:heights([[lat,lon]],13).then(h=>h[0]),az:new Map()};hzCache.set(key,c);c.h0.catch(()=>hzCache.delete(key))}
+ const a=(Math.round(az*2)/2+360)%360;if(c.az.has(a))return c.az.get(a);
+ const near=[],far=[];for(let d=40;d<3000;d+=40)near.push(d);for(let d=3000;d<40000;d*=1.025)far.push(d);
+ const pt=d=>offsetLL(lat,lon,a,d);
+ const p=Promise.all([c.h0,heights(near.map(pt),13),heights(far.map(pt),11)]).then(([h0,hn,hf])=>{
+  const eye=h0+2;let best=-5;
+  // the earth's curve, with normal refraction, lowers far hills a little
+  const look=(d,h)=>{const ang=Math.atan((h-eye)/d-d*.87/(2*6371000))*180/Math.PI;if(ang>best)best=ang};
+  near.forEach((d,i)=>look(d,hn[i]));far.forEach((d,i)=>look(d,hf[i]));return best});
+ c.az.set(a,p);p.catch(()=>c.az.delete(a));return p}
+// refraction near the horizon (Saemundsson), degrees
+const refr=h=>{h=Math.max(h,-1.9);return 1.02/Math.tan((h+10.3/(h+5.11))*Math.PI/180)/60};
+// when the sun's top edge comes over the hills in the morning and drops behind them in the evening
+const realCache=new Map();
+function realSun(lat,lon,date){const t=sunTimes(date,lat,lon);if(!t)return Promise.resolve(null);
+ const key=`${lat.toFixed(4)},${lon.toFixed(4)},${t.sunset.toISOString().slice(0,10)}`;if(realCache.has(key))return realCache.get(key);
+ const vis=async ms=>{const p=sunPos(new Date(ms),lat,lon);return p.alt+refr(p.alt)+.267>await horizonAt(lat,lon,p.az)};
+ const p=(async()=>{let down=0,up=0;
+  for(let m=+t.sunset+20*6e4,k=0;k<300;m-=6e4,k++)if(await vis(m)){down=m;break} // 0: behind hills all afternoon
+  for(let m=+t.sunrise-20*6e4,k=0;k<300;m+=6e4,k++)if(await vis(m)){up=m;break}
+  return{sunrise:+t.sunrise,sunset:+t.sunset,goldAmEnd:+t.goldAmEnd,goldPmStart:+t.goldPmStart,up,down}})();
+ realCache.set(key,p);p.catch(()=>realCache.delete(key));return p}
+function realSunText(r,hm){if(!r)return'';const dm=Math.round((r.sunset-r.down)/6e4),du=Math.round((r.up-r.sunrise)/6e4);
+ const eve=!r.down?'the hills hide the sun all afternoon'
+  :dm>=3?`the sun goes behind the hills at <b>${hm(r.down)}</b>, ${dm} min before sunset${r.down<r.goldPmStart?' (no evening golden light here)':''}`
+  :dm<=-3?`you see the sun ${-dm} min after the usual sunset, from up here`:'open view of the sunset';
+ const morn=!r.up?'the hills hide the sun all morning'
+  :du>=3?`it comes over the hills at <b>${hm(r.up)}</b>, ${du} min after sunrise`
+  :du<=-3?`you see it ${-du} min before the usual sunrise`:'open view of the sunrise';
+ return`Evening: ${eve}. Morning: ${morn}.${Math.abs(dm)>=3||Math.abs(du)>=3||!r.up||!r.down?' (On the ground at the spot: the quad up high sees the sun longer.)':''}`}
+// rough air: a hill upwind and close enough that the spot sits in its lee
+const leeCache=new Map();
+function leeOf(lat,lon,from){const f=(Math.round(from/10)*10)%360,key=`${lat.toFixed(4)},${lon.toFixed(4)},${f}`;if(leeCache.has(key))return leeCache.get(key);
+ const ds=[];for(let d=40;d<=3000;d+=40)ds.push(d);
+ const p=(async()=>{const[h0]=await heights([[lat,lon]],13);let worst=null;
+  for(const da of[-20,0,20]){const az=(f+da+360)%360,hs=await heights(ds.map(d=>offsetLL(lat,lon,az,d)),13);
+   ds.forEach((d,i)=>{const dh=hs[i]-h0;if(dh>=30&&d<=6*dh&&(!worst||dh/d>worst.dh/worst.d))worst={dh:Math.round(dh),d}})}
+  return worst})();
+ leeCache.set(key,p);p.catch(()=>leeCache.delete(key));return p}
+const leeText=(lee,from)=>`Rough air: the wind from the ${compass(from)} comes over a hill ${lee.dh} m higher, ${fmtDist(lee.d)} upwind. Expect turbulence and sinking air, worst low down.`;
+const STRUCT_KINDS=new Set(['bando','ruins','works','site','closed']);
+// wind direction averaged over some hours (degrees it comes from)
+const meanDir=hs=>{let x=0,y=0;for(const h of hs)if(h.dir!=null){const w=h.v||1;x+=Math.sin(h.dir*Math.PI/180)*w;y+=Math.cos(h.dir*Math.PI/180)*w}
+ return x||y?(Math.atan2(x,y)*180/Math.PI+360)%360:null};
+
+/* ---------- forecasts for single spots, several in one request ---------- */
+const HOURLY='wind_speed_10m,wind_gusts_10m,wind_direction_10m,wind_speed_80m,wind_speed_120m,precipitation_probability,precipitation';
+const spotWxCache=new Map(),wxKey=(lat,lon)=>(+lat).toFixed(2)+','+(+lon).toFixed(2);
+async function spotWx(list){
+ const need=[...new Map(list.filter(p=>{const c=spotWxCache.get(wxKey(p.lat,p.lon));return!c||Date.now()-c.at>30*6e4}).map(p=>[wxKey(p.lat,p.lon),p])).values()];
+ for(let i=0;i<need.length;i+=50){const ch=need.slice(i,i+50);
+  const j=await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${ch.map(p=>(+p.lat).toFixed(3)).join(',')}&longitude=${ch.map(p=>(+p.lon).toFixed(3)).join(',')}&hourly=${HOURLY}&forecast_days=3&wind_speed_unit=kmh&timezone=auto`)).json();
+  if(j.error)throw Error(j.reason);const arr=Array.isArray(j)?j:[j];
+  arr.forEach((w,k)=>spotWxCache.set(wxKey(ch[k].lat,ch[k].lon),{at:Date.now(),w}))}
+ return list.map(p=>spotWxCache.get(wxKey(p.lat,p.lon)).w)}
+const nowHour=hrs=>hrs.find(h=>Date.now()>=h.t&&Date.now()<h.t+36e5)||hrs.find(h=>!h.past);
+
+/* ---------- popups: wind higher up, rough air and the real sun times, filled in when a popup opens ---------- */
+const tnoteHTML=(lat,lon,s)=>`<div class="tnote" data-ll="${(+lat).toFixed(6)},${(+lon).toFixed(6)}" data-st="${s&&(STRUCT_KINDS.has(s.kind)||(s.bld&&s.bld.inside>0))?1:''}"><span class="status">Checking the wind higher up and the hills around…</span></div>`;
+async function fillTnote(el){const[lat,lon]=el.dataset.ll.split(',').map(Number),out=[];let off=tzOff;
+ try{const w=(await spotWx([{lat,lon}]))[0];off=w.utc_offset_seconds??tzOff;
+  const h=nowHour(hoursOf(w,lat,lon));
+  if(h){out.push(`<div><b>Wind now:</b> ${Math.round(h.v)} km/h from the ${compass(h.dir)}, gusts ${Math.round(h.g)} · higher up: ${Math.round(h.u80)} km/h at 80 m, <b class="${h.u>=40?'down':''}">${Math.round(h.u)} km/h at 120 m</b>${h.u>=40?' (strong: keep long-range flights short)':''}</div>`);
+   if(h.v>=12||h.g>=22){const lee=await leeOf(lat,lon,h.dir).catch(()=>null);if(lee)out.push(`<div class="warnline">${leeText(lee,h.dir)}</div>`)}
+   if(el.dataset.st&&h.g>=25)out.push(`<div class="warnline">Gusty around the buildings: the wind swirls on their downwind side, keep extra height there.</div>`)}}
+ catch(e){console.warn(e)}
+ try{const {t,tag}=sunDay(lat,lon);if(t){const r=await realSun(lat,lon,new Date((+t.sunrise+ +t.sunset)/2));
+  out.push(`<div><b>Sun and hills${tag==='Tomorrow'?' (tomorrow)':''}:</b> ${realSunText(r,d=>hmAt(new Date(d),off))}</div>`)}}
+ catch(e){console.warn(e)}
+ if(!el.isConnected)return;
+ el.innerHTML=out.length?out.join(''):'<span class="status">Could not load the wind higher up or the hills here.</span>';
+ const lp=el.closest('.leaflet-popup');if(lp)fitPopup(lp)}
+
+/* ---------- where to fly: saved spots ranked by the forecast, quiet hours and golden hour ---------- */
+let whereAt=0;
+function focusMine(m){map.setView([m.lat,m.lon],Math.max(map.getZoom(),15));
+ setTimeout(()=>mineLayer.eachLayer(l=>{const c=l.getLatLng&&l.getLatLng();if(c&&Math.abs(c.lat-m.lat)<1e-7&&Math.abs(c.lng-m.lon)<1e-7)l.openPopup()}),350);
+ if(innerWidth<=760)$('#map').scrollIntoView({behavior:'smooth'})}
+// the best window at one spot today or tomorrow
+function spotPlan(m,w,real){const off=w.utc_offset_seconds||0,now=Date.now(),sn=m.snap||{};
+ const k=d=>Math.floor((+d+off*1000)/864e5),hrs=hoursOf(w,m.lat,m.lon,real).filter(h=>k(h.t)-k(now)<=1);
+ const quiet=h=>!busyAt(sn,h.t,off);
+ let win=windowsOf(hrs,h=>h.rate==='good'&&quiet(h),1)[0],calm=true;
+ if(!win){win=windowsOf(hrs,h=>h.rate!=='bad'&&quiet(h),1)[0];calm=false}
+ const inWin=win?hrs.filter(h=>h.to>win.a&&h.from<win.b):[];
+ return{m,w,off,win,calm,dir:meanDir(inWin),umax:inWin.length?Math.max(...inWin.map(h=>h.u)):0,
+  val:(win?win.val+(calm?120:0):-1e4)+(m.rating||0)*10+(sn.score||0)/4}}
+function whereRow(p,i){const{m,win,calm,off}=p,hm=d=>hmAt(new Date(d),off),sn=m.snap||{};
+ const col=!win?'var(--bad)':calm?'var(--good)':'var(--ok)';
+ const what=win?`<b>${dayName(win.a,off,Date.now())} ${hm(win.a)}–${hm(win.b)}</b> · ${calm?'calm':'gusty, careful'}${(sn.busy||[]).length?', quiet':''}${win.gold?', <span class="g">golden hour</span>':''}
+  · gusts ${Math.round(win.gmin)===Math.round(win.gmax)?Math.round(win.gmax):Math.round(win.gmin)+'–'+Math.round(win.gmax)} km/h${p.dir!=null?' from the '+compass(p.dir):''} · wind at 120 m up to ${Math.round(p.umax)} km/h${win.p>=10?` · ${win.p}% rain chance`:''}`
+  :'No calm, dry daylight window today or tomorrow';
+ return`<li class="item" data-wid="${esc(m.id)}" tabindex="0"><span class="badge" style="background:${col}">${i+1}</span>
+  <div><h3>${esc(m.name)}${sn.score!=null?` <span class="status">· score ${sn.score}</span>`:''}</h3><p>${what}</p>
+  ${p.lee?`<p class="warnline">${leeText(p.lee,p.dir)}</p>`:''}${p.real?`<p class="status">${realSunText(p.real,hm)}</p>`:p.hills===false?'':'<p class="status">Checking the hills around…</p>'}</div></li>`}
+async function whereToFly(){const box=$('#whereList'),R=+$('#whereR').value,c=map.getCenter();
+ const list=mine.filter(m=>!R||mDist(m,{lat:c.lat,lon:c.lng})<=R);
+ if(!list.length){box.innerHTML=`<li class="empty">${mine.length?'No saved spots in that distance of the map centre. Move the map or pick a bigger distance.':'Save some spots first.'}</li>`;return}
+ box.innerHTML='<li class="empty">Getting the forecast for your spots…</li>';whereAt=Date.now();
+ let ws;try{ws=await spotWx(list)}catch(e){console.warn(e);box.innerHTML='<li class="empty">Could not load the forecast. Try again later.</li>';whereAt=0;return}
+ let plans=list.map((m,i)=>spotPlan(m,ws[i])).sort((a,b)=>b.val-a.val);
+ const draw=()=>{box.innerHTML=plans.map(whereRow).join('')};draw();
+ // hills: the real golden hour and rough air, for the top few spots (they need terrain data)
+ const top=plans.slice(0,8);plans.slice(8).forEach(p=>p.hills=false);draw();
+ await Promise.all(top.map(async p=>{const{m,w,off}=p;try{
+  const days=[...new Set(w.hourly.time.map(t=>t.slice(0,10)))].slice(0,2),real={};
+  for(const d of days){const r=await realSun(m.lat,m.lon,new Date(Date.parse(d+'T12:00Z')-off*1000));if(r)real[d]=r}
+  const np=spotPlan(m,w,real);Object.assign(p,np);
+  p.real=(p.win&&real[new Date(p.win.a+off*1000).toISOString().slice(0,10)])||real[days[0]];
+  if(p.win&&p.dir!=null){const wh=p.win.gmax>=22||p.umax>=25;p.lee=wh?await leeOf(m.lat,m.lon,p.dir):null;if(p.lee)p.val-=40}
+ }catch(e){console.warn(e);p.hills=false}}));
+ if(box.isConnected){plans.sort((a,b)=>b.val-a.val);draw()}}
 
 /* ---------- day trip: a few spots in a good order, the best one at golden hour ---------- */
 let trip=store.get('fpv.trip',[]);const tripLayer=L.layerGroup().addTo(map);
@@ -1571,7 +1705,7 @@ function popup(s){
  <div class="snap"><img src="${satImg(s.ll.lat,s.ll.lon,spotHalf(s),504,300)}" width="252" height="150" alt="Satellite view around this spot" crossorigin="anonymous"><i></i></div>
  <div>${esc(s.label)} · score <b>${s.score}/100</b> for ${esc(styleNow().name)}${s.restricted?' · <b class="down">no-fly</b>':''}</div>${missLine(s)}
  <ul>${s.why.map(w=>`<li>${esc(w)}</li>`).join('')}${s.flags.map(f=>`<li style="color:${f[0]==='no'?'#d93025':'inherit'}">${esc(f[1])}</li>`).join('')}</ul>
- ${s.desc?`<p>${esc(s.desc)}</p>`:''}${getThere(s,s.ll.lat,s.ll.lon)}${busyHTML(s)}${bestTimeHTML(s,s.ll.lat,s.ll.lon)}${sunLine(s.ll.lat,s.ll.lon)}${sunDirHTML(s.ll.lat,s.ll.lon)}${srcNote(s)?`<div class="status">${srcNote(s).slice(3)}${s.wd?` · <a href="https://www.wikidata.org/wiki/${esc(s.wd)}" target="_blank" rel="noopener">Wikidata page</a>`:''}</div>`:''}
+ ${s.desc?`<p>${esc(s.desc)}</p>`:''}${getThere(s,s.ll.lat,s.ll.lon)}${busyHTML(s)}${bestTimeHTML(s,s.ll.lat,s.ll.lon)}${sunLine(s.ll.lat,s.ll.lon)}${tnoteHTML(s.ll.lat,s.ll.lon,s)}${sunDirHTML(s.ll.lat,s.ll.lon)}${srcNote(s)?`<div class="status">${srcNote(s).slice(3)}${s.wd?` · <a href="https://www.wikidata.org/wiki/${esc(s.wd)}" target="_blank" rel="noopener">Wikidata page</a>`:''}</div>`:''}
 ${calcHTML(s)}
  <div class="row"><button type="button" data-act="sat" data-ll="${ll}">Satellite</button><button type="button" data-act="save" data-id="${esc(s.id)}">Save</button></div>
  <div class="row"><button type="button" data-act="fly" data-id="${esc(s.id)}">Flew here</button><button type="button" data-act="share" data-ll="${ll}" data-name="${esc(s.name||s.label)}">Share</button></div>
@@ -1606,7 +1740,7 @@ function minePopup(m){const sn=m.snap,ll=`${m.lat.toFixed(5)},${m.lon.toFixed(5)
  ${sn?`<div>${esc(sn.label)} · score <b>${sn.score}/100</b> for ${esc(sn.style)}${sn.restricted?' · <b class="down">no-fly</b>':''} <span class="status">(checked ${esc(sn.date)})</span></div>${missLine(sn)}
  ${(sn.flags||[]).length?`<ul>${sn.flags.map(f=>`<li style="color:${f[0]==='no'?'#d93025':'inherit'}">${esc(f[1])}</li>`).join('')}</ul>`:''}${getThere(sn,m.lat,m.lon)}${busyHTML(sn)}${bestTimeHTML(sn,m.lat,m.lon)}${calcHTML(sn,sn.style)}`
  :'<div class="status">Scan this area to check it and score it.</div>'}
- ${sunLine(m.lat,m.lon)}${sunDirHTML(m.lat,m.lon)}
+ ${sunLine(m.lat,m.lon)}${tnoteHTML(m.lat,m.lon,sn)}${sunDirHTML(m.lat,m.lon)}
  <div class="row"><button type="button" data-act="flyMine" data-id="${esc(m.id)}">Flew here</button><button type="button" data-act="edit" data-id="${esc(m.id)}">Edit</button><button type="button" data-act="share" data-ll="${ll}" data-name="${esc(m.name)}">Share</button></div>
  <div class="row"><button type="button" data-act="wb" data-ll="${ll}">Then and now</button><button type="button" data-act="range" data-ll="${ll}">Video range</button><button type="button" data-act="trip" data-ll="${ll}" data-name="${esc(m.name)}" data-score="${sn?sn.score:''}">Add to trip</button></div>${links(m.lat,m.lon)}</div>`}
 function openDlg(o){
@@ -1879,7 +2013,7 @@ function openShared(){
  map.setView([lat,lon],16);
  L.marker([lat,lon],{icon:L.divIcon({className:'',html:'<div class="star">★</div>',iconSize:[22,22]}),zIndexOffset:3000}).addTo(sharedLayer)
   .bindPopup(()=>`<div class="pop"><h4>${esc(name)}</h4><div class="status">Shared with you</div>
-   <div class="snap"><img src="${satImg(lat,lon,150,504,300)}" width="252" height="150" alt="Satellite view around this spot" crossorigin="anonymous"><i></i></div>${sunLine(lat,lon)}${sunDirHTML(lat,lon)}
+   <div class="snap"><img src="${satImg(lat,lon,150,504,300)}" width="252" height="150" alt="Satellite view around this spot" crossorigin="anonymous"><i></i></div>${sunLine(lat,lon)}${tnoteHTML(lat,lon,null)}${sunDirHTML(lat,lon)}
    <div class="row"><button type="button" data-act="scanAt" data-ll="${ll}">Scan around it</button><button type="button" data-act="saveAt" data-ll="${ll}" data-name="${esc(name)}">Save</button></div>${links(lat,lon)}</div>`,{maxWidth:280}).openPopup();
  status('Opened a shared spot. Scan around it to score it, or save it to My spots.');
  history.replaceState(null,'',location.pathname+location.search); // a reload goes back to the normal start
@@ -1916,10 +2050,15 @@ document.addEventListener('click',e=>{
 const pick=(sel,fn)=>e=>{if(e.type==='keydown'&&e.key!=='Enter')return;if(e.target.closest('a'))return;const li=e.target.closest(sel);if(li)fn(li)};
 const onRes=pick('[data-i]',li=>focusSpot(current.list[+li.dataset.i]));
 const onMine=pick('[data-mid]',li=>{const m=mine.find(x=>x.id===li.dataset.mid);if(m){map.setView([m.lat,m.lon],16);openDlg(m)}});
+const onWhere=pick('[data-wid]',li=>{const m=mine.find(x=>x.id===li.dataset.wid);if(m)focusMine(m)});
+['click','keydown'].forEach(t=>$('#whereList').addEventListener(t,onWhere));
+$('#whereR').value=String(store.get('fpv.whereR',100000));$('#whereR').onchange=()=>{store.set('fpv.whereR',+$('#whereR').value);whereToFly()};
+$('#whereBtn').onclick=whereToFly;
 ['click','keydown'].forEach(t=>{$('#results').addEventListener(t,onRes);$('#mineList').addEventListener(t,onMine)});
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
  document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
- for(const t of ['results','mine','trip'])$('#tab-'+t).hidden=b.dataset.tab!==t});
+ for(const t of ['results','mine','trip'])$('#tab-'+t).hidden=b.dataset.tab!==t;
+ if(b.dataset.tab==='mine'&&mine.length&&Date.now()-whereAt>30*6e4)whereToFly()});
 $('#tripBtn').onclick=planTrip;$('#photoClose').onclick=()=>$('#photoDlg').close();
 $('#style').value=store.get('fpv.style','all');
 $('#style').onchange=()=>{store.set('fpv.style',$('#style').value);
@@ -1952,6 +2091,7 @@ map.on('popupopen',e=>{sunLayer.clearLayers();const el=e.popup.getElement();if(!
  [[d.rise,'#f0b429','Sunrise'],[d.set,'#e8590c','Sunset']].forEach(([a,col,n])=>L.polyline([[c.lat,c.lng],end(a,600)],{color:col,weight:3,dashArray:'2 7',lineCap:'round',interactive:false}).addTo(sunLayer)
   .bindTooltip(n,{permanent:false}))});
 map.on('popupclose',()=>sunLayer.clearLayers());
+map.on('popupopen',e=>{const el=e.popup.getElement();if(el)el.querySelectorAll('.tnote').forEach(fillTnote)});
 $('#hideRestricted').checked=store.get('fpv.hideRestricted',true);
 $('#hideRestricted').onchange=()=>{store.set('fpv.hideRestricted',$('#hideRestricted').checked);render()};$('#showHaz').onchange=render;
 $('#scanBtn').onclick=()=>{const c=map.getCenter();scan(c.lat,c.lng)};
