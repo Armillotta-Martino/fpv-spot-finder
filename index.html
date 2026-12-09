@@ -51,6 +51,11 @@ button:disabled{opacity:.55;cursor:wait}
 .opts .chk input{margin-top:1px;flex:none}
 .opts small{display:block;font-size:12.5px;color:var(--muted);line-height:1.35;font-weight:400}.opts label>small{margin-top:-1px}
 .opts small a{color:inherit}
+.ignlist{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.ignlist li.ign{display:flex;align-items:center;gap:10px;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.ignlist li.ign small{display:block}.ignlist li.ign button{flex:none;min-height:36px;padding:6px 12px}
+.ignlist li.hint{font-size:12.5px;color:var(--muted);line-height:1.35}
+.apt.off{filter:grayscale(1);opacity:.55}
 .grp{grid-column:1/-1;margin:10px 0 0;font:600 13px/1.2 Barlow,sans-serif;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
 .chk input{width:18px;height:18px;accent-color:var(--accent)}
 .status{font-size:14px;color:var(--muted);min-height:21px}
@@ -211,7 +216,7 @@ dialog h2{margin:0;font:700 24px/1.1 "Barlow Condensed",sans-serif}
    </label>
    <label>Airport no-fly ring
     <select id="airBuf"><option value="5000">5 km</option><option value="8000">8 km</option><option value="9000" selected>9 km (Thai rule)</option></select>
-    <small>Spots closer to an airport are no-fly.</small>
+    <small>Spots closer to an airport are no-fly. Tap ✈ on the map to ignore one.</small>
    </label>
   </div>
   <details class="more">
@@ -230,6 +235,8 @@ dialog h2{margin:0;font:700 24px/1.1 "Barlow Condensed",sans-serif}
    <label class="chk wide"><input type="checkbox" id="hideRestricted" checked><span>No-fly spots<small>Spots inside airport rings, military areas and other no-fly zones.</small></span></label>
    <h3 class="grp wide">On the map</h3>
    <label class="chk wide"><input type="checkbox" id="showHaz" checked><span>Show hazards<small>Airport rings, power lines, military areas, parks and private land.</small></span></label>
+   <h3 class="grp wide">Ignored no-fly zones</h3>
+   <ul id="ignList" class="ignlist wide"></ul>
    <h3 class="grp wide">Official airspace (optional)</h3>
    <label class="wide">OpenAIP key
     <input type="text" id="oaipKey" placeholder="Paste your free openaip.net key" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -590,7 +597,7 @@ function parse(data,minArea){
    const big=t.icao||t.iata||t.military||/international|regional|public|military/.test((t['aerodrome:type']||'')+(t.aerodrome||''));
    const L=lines(el),segs=L.map(shape);
    H.air.push({cls:big?'major':t.aeroway==='airstrip'?'strip':'minor',c:pr(pt.lat,pt.lon),ll:pt,segs,polys:segs.filter(s=>s.pts.length>3&&d2(s.pts[0],s.pts[s.pts.length-1])<1),
-    name:t.name||t['name:en']||(t.aeroway==='airstrip'?'Airstrip':'Airfield')});
+    name:(/[a-z]/i.test(t.name||'')?t.name:t['name:en']||t.name)||(t.aeroway==='airstrip'?'Airstrip':'Airfield')}); // English name when the local one is in another script
    continue;
   }
   if(t.amenity==='parking'){if(pt)H.parking.push(pr(pt.lat,pt.lon));continue}
@@ -670,14 +677,17 @@ function score(s,H){
  if(s.relief!=null){const r=clamp(s.relief/4,0,15)*st.relief;add(r,`Terrain: ${Math.round(s.relief)} m height change`);if(s.relief>=10)why.push(Math.round(s.relief)+' m of height change')}
  else if(st.relief)add(7.5*st.relief,'Terrain (not checked yet, half counted)');
  // airports: no-fly inside the ring (only the nearest one is listed); helipads: warning, no-fly only very close
- let air=null,heli=null;
+ let air=null,heli=null,ignA=null;s.blk=[];
  for(const a of H.air){const R=airR(a);if(d2(s.p,a.c)>=R+a.ext)continue;const d=airDist(a,s.p);if(d>=R)continue;
-  if(a.cls==='heli'){if(!heli||d<heli.d)heli={a,d}}else if(!air||d<air.d)air={a,d}}
- if(air){restricted=true;flags.push(['no',air.d?`${fmtDist(air.d)} from ${air.a.name}`:`Inside ${air.a.name}`])}
+  if(a.cls==='heli'){if(!heli||d<heli.d)heli={a,d}}else if(airIgn(a)){if(!ignA||d<ignA.d)ignA={a,d}}else if(!air||d<air.d)air={a,d}}
+ if(air){restricted=true;s.blk.push({kind:'air',name:air.a.name,ll:air.a.ll});flags.push(['no',air.d?`${fmtDist(air.d)} from ${air.a.name}`:`Inside ${air.a.name}`])}
+ else if(ignA)flags.push(['warn',`${ignA.d?fmtDist(ignA.d)+' from':'Inside'} ${ignA.a.name} (airfield you ignore)`]);
  if(heli){if(heli.d<150){restricted=true;flags.push(['no',`Helipad ${fmtDist(heli.d)} away`])}
   else{add(-10,'Helipad nearby');flags.push(['warn',`Helipad ${fmtDist(heli.d)} away: watch for helicopters`])}}
  for(const m of H.mil){if(nearBB(s.p,m.bb,300)&&(inPoly(s.p,m.pts)||lineDist(s.p,m.pts)<300)){restricted=true;flags.push(['no','Military area'])}}
- for(const z of H.zones||[])if(inZone(s.p,z)){const t=`${z.label}: ${z.name} (${z.lim})`;if(z.level==='no'){restricted=true;flags.push(['no',t])}else{add(-z.pen,z.label);flags.push(['warn',t])}}
+ for(const z of H.zones||[])if(inZone(s.p,z)){const t=`${z.label}: ${z.name} (${z.lim})`;
+  if(zoneIgn(z)){flags.push(['warn',`${z.name} (zone you ignore)`]);continue}
+  if(z.level==='no'){restricted=true;s.blk.push({kind:'zone',name:z.name,ll:zoneLL(z)});flags.push(['no',t])}else{add(-z.pen,z.label);flags.push(['warn',t])}}
  // places to avoid: nearest of each kind only
  const nearest=new Map();
  for(const x of H.sens){const d=d2(s.p,x.c);if(d>=x.av[3])continue;const k=x.av[1];if(!nearest.has(k)||d<nearest.get(k).d)nearest.set(k,{x,d})}
@@ -1668,6 +1678,31 @@ const satImg=(lat,lon,half,w,h)=>{const dy=half/110540,dx=half*(w/h)/(111320*Mat
 const spotHalf=s=>clamp(Math.sqrt(s.area||0)*.7,120,700);
 // spots you marked "not a good spot": hidden on every scan from now on
 let hiddenSpots=store.get('fpv.hidden',[]);
+/* no-fly zones you chose to ignore (an airfield that is closed, or where you have permission) */
+let ignored=store.get('fpv.ign',[]); // [{id,kind:'air'|'zone',name,lat,lon,t}]
+const ignNear=(kind,name,lat,lon)=>ignored.find(x=>x.kind===kind&&(kind==='air'?map.distance([x.lat,x.lon],[lat,lon])<1500:x.name===name&&map.distance([x.lat,x.lon],[lat,lon])<60000));
+const airIgn=a=>a.cls!=='heli'&&ignNear('air',a.name,a.ll.lat,a.ll.lon);
+const zoneLL=z=>({lat:P0.lat+(z.bb[1]+z.bb[3])/2/P0.ky,lon:P0.lon+(z.bb[0]+z.bb[2])/2/P0.kx});
+const zoneIgn=z=>{const c=zoneLL(z);return ignNear('zone',z.name,c.lat,c.lon)};
+function saveIgn(){store.set('fpv.ign',ignored);renderIgn();syncSoon()}
+function renderIgn(){const ul=$('#ignList');if(!ul)return;
+ ul.innerHTML=ignored.length?ignored.map(x=>`<li class="ign"><span><b>${esc(x.name)}</b><small>${x.kind==='air'?'Airfield':'Airspace zone'}: spots near it are not counted as no-fly</small></span><button type="button" data-act="unign" data-id="${esc(x.id)}">Use again</button></li>`).join('')
+  :'<li class="hint">None. To ignore one, tap its ✈ or its red area on the map, or the “Ignore” button on a no-fly spot.</li>'}
+function ignAdd(kind,name,lat,lon){
+ if(!confirm(`Ignore ${name}?\n\nSpots near it will no longer count as no-fly. Only do this if it is closed or you have permission to fly there. You can turn it back on in More settings.`))return;
+ ignored.push({id:`ign-${kind}-${name}@${lat.toFixed(2)},${lon.toFixed(2)}`,kind,name,lat,lon,t:Date.now()});saveIgn();map.closePopup();
+ if(current.H&&!current.H.restored){rescore();status(`Ignoring ${name}: spots near it are scored normally now (they keep a warning).`)}else status(`Ignoring ${name}. Scan again to update the scores.`)}
+function ignDrop(id){const x=ignored.find(y=>y.id===id);if(!x)return;
+ ignored=ignored.filter(y=>y.id!==id);tomb[id]=Date.now();store.set('fpv.del',tomb);saveIgn();map.closePopup();
+ if(current.H&&!current.H.restored){rescore();status(`${x.name} counts as a no-fly zone again.`)}else status(`${x.name} counts as a no-fly zone again. Scan again to update the scores.`)}
+const ignBtn=(kind,name,ll,txt)=>`<button type="button" data-act="ign" data-kind="${kind}" data-name="${esc(name)}" data-ll="${ll.lat.toFixed(5)},${ll.lon.toFixed(5)}">${txt}</button>`;
+function airPop(a){const ig=airIgn(a),r=airR(a);
+ return`<div class="pop"><h4>✈ ${esc(a.name)}</h4><div class="psub">${ig?'Airfield · <b>ignored by you</b>':`Airfield · no-fly ring about ${fmtDist(r)}`}</div>
+ <p class="status">${ig?'Spots near it are scored as if it were not there, with a warning chip so you remember.':`Spots within about ${fmtDist(r)} of its runways and boundary count as no-fly. If it is closed or you have permission to fly near it, you can ignore it.`}</p>
+ <div class="row">${ig?`<button type="button" data-act="unign" data-id="${esc(ig.id)}">Use it again</button>`:ignBtn('air',a.name,a.ll,'Ignore this airfield')}</div></div>`}
+function zonePop(z){const ig=zoneIgn(z);
+ return`<div class="pop"><h4>${esc(z.name)}</h4><div class="psub">${esc(z.label)} (${esc(z.lim)}) · openAIP${ig?' · <b>ignored by you</b>':''}</div>
+ <div class="row">${ig?`<button type="button" data-act="unign" data-id="${esc(ig.id)}">Use it again</button>`:ignBtn('zone',z.name,zoneLL(z),'Ignore this zone')}</div></div>`}
 hiddenSpots.forEach((h,i)=>{if(!h.id)h.id='h'+(h.date||'').replace(/-/g,'')+'_'+i+Math.random().toString(36).slice(2,6)}); // older entries had no id
 let tomb=store.get('fpv.del',{}); // id -> when it was deleted, so a sync does not bring it back
 const markDel=id=>{if(!id)return;tomb[id]=Date.now();store.set('fpv.del',tomb)};
@@ -1692,16 +1727,18 @@ function render(){
  });
  if($('#showHaz').checked&&!H.restored){
   const inv=p=>[p[1]/P0.ky+P0.lat,p[0]/P0.kx+P0.lon];
-  (H.zones||[]).forEach(z=>{const col=z.level==='no'?'#d93025':'#d99a00',tip=`${esc(z.label)}: ${esc(z.name)} (${esc(z.lim)}) · openAIP`;
-   z.rings.forEach(g=>L.polygon(g.pts.map(inv),{stroke:false,fillColor:col,fillOpacity:.1}).bindTooltip(tip,{sticky:true}).addTo(hazLayer));
+  (H.zones||[]).forEach(z=>{const ig=zoneIgn(z),col=ig?'#8a96a3':z.level==='no'?'#d93025':'#d99a00',tip=`${esc(z.label)}: ${esc(z.name)} (${esc(z.lim)}) · openAIP${ig?' · ignored by you':''}`;
+   z.rings.forEach(g=>L.polygon(g.pts.map(inv),{stroke:false,fillColor:col,fillOpacity:ig?.04:.1}).bindTooltip(tip,{sticky:true}).bindPopup(()=>zonePop(z),{maxWidth:280}).addTo(hazLayer));
    z.edges.forEach(e=>L.polyline(e.map(inv),{color:col,weight:2,dashArray:'8 4',interactive:false}).addTo(hazLayer))});
   H.air.forEach(a=>{const r=airR(a);
    if(a.cls==='heli'){L.circle([a.ll.lat,a.ll.lon],{radius:r,color:'#d99a00',weight:1,dashArray:'3 5',fillOpacity:.03})
     .bindTooltip(`${esc(a.name)}: watch for helicopters within ${fmtDist(r)}`).addTo(hazLayer);return}
    if(!a.outline||a.outlineR!==r){a.outline=airOutline(a,r).map(inv);a.outlineR=r} // cached: only redone when the distance setting changes
-   L.polygon(a.outline,{color:'#d93025',weight:1.5,fillOpacity:.07}).bindTooltip(`${esc(a.name)}: about ${fmtDist(r)} keep-out from runways and boundary`).addTo(hazLayer);
-   a.segs.forEach(sg=>L.polyline(sg.pts.map(inv),{color:'#d93025',weight:2,interactive:false}).addTo(hazLayer));
-   L.marker([a.ll.lat,a.ll.lon],{icon:L.divIcon({className:'',html:'<div class="apt">✈</div>',iconSize:[24,24]}),interactive:false}).addTo(hazLayer);
+   const ig=airIgn(a),col=ig?'#8a96a3':'#d93025';
+   L.polygon(a.outline,{color:col,weight:1.5,dashArray:ig?'6 6':null,fillOpacity:ig?.02:.07})
+    .bindTooltip(ig?`${esc(a.name)}: ignored by you`:`${esc(a.name)}: about ${fmtDist(r)} keep-out from runways and boundary`).bindPopup(()=>airPop(a),{maxWidth:280}).addTo(hazLayer);
+   a.segs.forEach(sg=>L.polyline(sg.pts.map(inv),{color:col,weight:2,interactive:false}).addTo(hazLayer));
+   L.marker([a.ll.lat,a.ll.lon],{icon:L.divIcon({className:'',html:`<div class="apt${ig?' off':''}">✈</div>`,iconSize:[24,24]}),zIndexOffset:-500}).bindPopup(()=>airPop(a),{maxWidth:280}).addTo(hazLayer);
   });
   H.sens.forEach(x=>{const nf=x.av[2]>0;
    L.circleMarker([x.ll.lat,x.ll.lon],{radius:6,color:nf?'#d93025':'#d99a00',fillColor:nf?'#d93025':'#d99a00',fillOpacity:.6,weight:1})
@@ -1716,11 +1753,13 @@ function render(){
  // nearest airport to the scan centre, even when it is outside the search circle
  $('#airInfo').hidden=!!H.restored;
  if(!H.restored){
- const apts=H.air.filter(a=>a.cls!=='heli').map(a=>({a,d:airDist(a,[0,0])})).sort((x,y)=>x.d-y.d);
+ const apts=H.air.filter(a=>a.cls!=='heli'&&!airIgn(a)).map(a=>({a,d:airDist(a,[0,0])})).sort((x,y)=>x.d-y.d),
+  ign=H.air.filter(airIgn).map(a=>a.name);
  $('#airInfo').hidden=false;
  $('#airInfo').textContent=apts.length?`Nearest airfield: ${apts[0].a.name}, ${fmtDist(apts[0].d)} from the scan centre (keep-out ${fmtDist(airR(apts[0].a))}).`
   :`No airfield found within ${fmtDist(+$('#radius').value+30000)}.`;
  const oa=H.oaip;
+ if(ign.length)$('#airInfo').textContent+=` Ignoring ${[...new Set(ign)].join(', ')}.`;
  $('#airInfo').textContent+=!oa?' Add an OpenAIP key in the settings for official airspace.'
   :oa.err?` OpenAIP: ${oa.err}.`:` OpenAIP: ${oa.zones.length?oa.zones.length+(oa.zones.length>1?' airspace zones reach':' airspace zone reaches')+' down to drone height here.':'no airspace zones down to drone height here.'}`;
  }
@@ -1781,6 +1820,7 @@ function popup(s){
  ${missLine(s)}${popChips(s.why,s.flags)}
  ${s.desc?`<p>${esc(s.desc)}</p>`:''}${bestTimeHTML(s,s.ll.lat,s.ll.lon)}${tnoteHTML(s.ll.lat,s.ll.lon,s)}
  ${popSect('Getting there and people',getThere(s,s.ll.lat,s.ll.lon)+busyHTML(s))}${popSun(s.ll.lat,s.ll.lon)}
+ ${s.restricted&&s.blk&&s.blk.length&&current.H&&!current.H.restored?`<div class="row">${s.blk.map(b=>ignBtn(b.kind,b.name,b.ll,'Ignore '+esc(b.name))).join('')}</div><div class="status">Only if it is closed or you have permission to fly there.</div>`:''}
  ${!s.checked&&current.H&&!current.H.restored?`<div class="row"><button type="button" data-act="checkOne" data-id="${esc(s.id)}">Check this spot now</button></div><div class="status">Terrain, buildings and access are not checked yet, so they count as half.</div>`:''}
  ${calcHTML(s)}${srcNote(s)?`<div class="status">${srcNote(s).slice(3)}${s.wd?` · <a href="https://www.wikidata.org/wiki/${esc(s.wd)}" target="_blank" rel="noopener">Wikidata page</a>`:''}</div>`:''}
  <div class="acts"><button type="button" class="primary" data-act="save" data-id="${esc(s.id)}">Save</button><button type="button" data-act="fly" data-id="${esc(s.id)}">Flew here</button><button type="button" data-act="share" data-ll="${ll}" data-name="${nm}">Share</button>
@@ -2012,7 +2052,7 @@ async function gh(path,opt={}){
  if(!r.ok){const e=Error(r.status===403||r.status===404&&opt.method==='POST'?'the token needs the “gist” permission':'GitHub answered '+r.status);e.code=r.status;throw e}
  return r.json()}
 const payload=()=>{const cut=Date.now()-365*864e5;for(const k in tomb)if(tomb[k]<cut)delete tomb[k];
- return{app:'fpv-spot-finder',v:1,at:Date.now(),mine,hidden:hiddenSpots,lists,del:tomb}};
+ return{app:'fpv-spot-finder',v:1,at:Date.now(),mine,hidden:hiddenSpots,lists,ign:ignored,del:tomb}};
 async function findGist(){let id=store.get('fpv.gistId',null);if(id)return id;
  for(let page=1;page<=10;page++){const arr=await gh(`/gists?per_page=100&page=${page}`);
   const g=arr.find(g=>g.files&&g.files[GIST_FILE]);if(g){store.set('fpv.gistId',g.id);return g.id}if(arr.length<100)break}
@@ -2026,7 +2066,7 @@ function mergeSpot(x,y){const r={...newer(x,y)},a=x.snap,b=y.snap;
  const fl=mergeById(x.flights||[],y.flights||[],f=>f).filter(f=>!tomb[f.id]).sort((p,q)=>p.d<q.d?1:-1);if(fl.length)r.flights=fl;else delete r.flights;
  return r}
 const sig=o=>JSON.stringify([...(o.mine||[]).map(x=>x.id+':'+(x.t||0)+':'+(x.snap&&x.snap.date||'')+':'+(x.flights||[]).map(f=>f.id).join('+')),'|',
- ...(o.hidden||[]).map(x=>x.id+':'+(x.t||0)),'|',...(o.lists||[]).map(x=>x.id+':'+(x.t||0)),'|',...Object.keys(o.del||{})].sort());
+ ...(o.hidden||[]).map(x=>x.id+':'+(x.t||0)),'|',...(o.ign||[]).map(x=>x.id+':'+(x.t||0)),'|',...(o.lists||[]).map(x=>x.id+':'+(x.t||0)),'|',...Object.keys(o.del||{})].sort());
 async function syncNow(){
  if(!syncTok())return;if(syncing){syncAgain=true;return}syncing=true;syncMsg('Syncing…');
  try{
@@ -2040,9 +2080,10 @@ async function syncNow(){
   mine=mergeById(mine,R.mine||[],mergeSpot).filter(alive);
   hiddenSpots=mergeById(hiddenSpots,R.hidden||[],newer).filter(alive);
   lists=mergeById(lists,R.lists||[],newer).filter(alive);
+  ignored=mergeById(ignored,R.ign||[],newer).filter(alive);store.set('fpv.ign',ignored);
   store.set('fpv.del',tomb);
   const now=payload(),after=sig(now);
-  if(after!==before){applying=true;try{renderMine();renderHidden();renderLists();linkSaved();rescore()}finally{applying=false}}
+  if(after!==before){applying=true;try{renderMine();renderHidden();renderLists();renderIgn();linkSaved();rescore()}finally{applying=false}}
   if(after!==sig(R))await gh('/gists/'+id,{method:'PATCH',body:JSON.stringify({files:{[GIST_FILE]:{content:JSON.stringify(now)}}})});
   store.set('fpv.syncAt',Date.now());
   syncMsg(`Synced ${new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}: ${mine.length} spots, ${hiddenSpots.length} hidden, ${lists.length} lists.`);
@@ -2120,6 +2161,8 @@ function openShared(){
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-act]');if(!b)return;
  if(b.dataset.act==='sat'){const[la,lo]=b.dataset.ll.split(',').map(Number);Object.values(bases).forEach(l=>map.removeLayer(l));bases.Satellite.addTo(map);map.setView([la,lo],17)}
+ if(b.dataset.act==='ign'){const[la,lo]=b.dataset.ll.split(',').map(Number);ignAdd(b.dataset.kind,b.dataset.name,la,lo);return}
+ if(b.dataset.act==='unign'){ignDrop(b.dataset.id);return}
  if(b.dataset.act==='checkOne'){const s=current.spots.find(x=>x.id===b.dataset.id);if(s)checkOne(s,b)}
  if(b.dataset.act==='save'){const s=current.spots.find(x=>x.id===b.dataset.id);if(s)openDlg({lat:s.ll.lat,lon:s.ll.lon,name:s.name||s.label,snap:snapOf(s)})}
  if(b.dataset.act==='hide'){const s=current.spots.find(x=>x.id===b.dataset.id);if(s){
@@ -2162,6 +2205,7 @@ $('#style').value=store.get('fpv.style','all');renderHelp();
 $('#style').onchange=()=>{store.set('fpv.style',$('#style').value);renderHelp();
  if(current.H&&current.H.restored)return status('Scan again to score these spots for the new style.');
  if(!current.H)return;current.spots.forEach(s=>score(s,current.H));render();refine()};
+renderIgn();
 $('#airBuf').value=store.get('fpv.airBuf','9000');
 for(const id of ['radius','minArea']){const v=store.get('fpv.'+id,null);if(v!=null&&[...$('#'+id).options].some(o=>o.value===v))$('#'+id).value=v;$('#'+id).addEventListener('change',()=>store.set('fpv.'+id,$('#'+id).value))}
 for(const id of ['skipWater','skipPriv','useWd','useLc','showHaz']){const v=store.get('fpv.'+id,null);if(v!=null)$('#'+id).checked=v;$('#'+id).addEventListener('change',()=>{store.set('fpv.'+id,$('#'+id).checked);if(/^skip/.test(id))render()})}
