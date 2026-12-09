@@ -4,6 +4,9 @@ A map app that suggests places to fly FPV: open ground, abandoned buildings, qua
 
 - Flying styles (all-round, freestyle, cinematic, mountain surfing, tiny whoop) change what scores high
 - "Things to fly around": bandos and structures, or open land with trees in it or tree lines along its edges, score higher for freestyle and tiny whoop; empty fields count less there (they still score well in all-round, for testing and long range)
+- Open land with trees or a few structures to fly around counts almost like a bando in freestyle (up to 34 of 42 for its type)
+- Water next to a spot costs points (a crash or failsafe there can lose the quad), and lakes count less as spots
+- "How scores work" at the top of the suggestions lists every bonus and penalty with the real numbers for the chosen flying style
 - Shops and bars that are only marked as closed are listed as "Closed business", not as bandos
 - The top spots are checked against real building counts and terrain relief
 - Each spot's popup shows how its score is worked out, point by point
@@ -45,6 +48,7 @@ A map app that suggests places to fly FPV: open ground, abandoned buildings, qua
 - Where to fly: My spots ranks your saved spots near the map for today and tomorrow, from each spot's own forecast, its quiet hours and its real golden hour; tap one to open it on the map
 - Real sunrise and sunset behind hills: from the terrain up to 40 km away, each spot shows when the sun goes behind the hills (and comes over them in the morning), and golden hour follows it
 - Wind higher up: the wind at 80 and 120 m is shown and counts in the flying rating; spot bubbles warn about rough air when the wind comes over a hill just upwind, or swirls around buildings
+- Cleaner layout: less-used settings fold under "More settings", the 3-day planner folds to one line with the best time, the tabs stay at the top while scrolling, and spot bubbles have a score badge, short chips, folded sections and a compact button grid; bubbles follow the light or dark theme
 - Wind, gusts and terrain relief come from Open-Meteo
 - Sunrise, sunset, golden hour and first/last light for the scanned place, in its local time (calculated in the app, no extra service)
 - Place search uses Photon

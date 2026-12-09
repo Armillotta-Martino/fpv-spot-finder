@@ -120,9 +120,9 @@ button.on{border-color:var(--accent);color:var(--accent)}
 .tnote{font-size:13px;margin:4px 0}.tnote>div{margin:3px 0}.warnline{color:light-dark(#8a5a00,#f0c14b);font-weight:600}
 #whereList .item p{margin:2px 0}#whereList .g{color:#c77d12}.whererow{align-items:center;flex-wrap:wrap}
 .calc{font-size:13px;margin:6px 0}.calc summary{cursor:pointer;font-weight:600;min-height:28px;display:flex;align-items:center}
-.calc table{width:100%;border-collapse:collapse;margin:4px 0}.calc td{padding:2px 0;border-bottom:1px solid #eee}
+.calc table{width:100%;border-collapse:collapse;margin:4px 0}.calc td{padding:2px 0;border-bottom:1px solid var(--line)}
 .calc td+td{text-align:right;white-space:nowrap;padding-left:8px;font-variant-numeric:tabular-nums}
-.missline{font-size:13px;margin:2px 0 4px;color:var(--muted)}.missline .down,.missline .gap{font-weight:600}.missline .gap{color:#8a5a00}.miss{margin-top:6px;padding-top:6px;border-top:1px solid #ddd}.miss>div:not(.status){font-weight:600;margin-top:4px}.there{font-size:13px;margin:4px 0}.there .links{margin-top:4px}.sundir{display:flex;gap:8px;align-items:center;font-size:12.5px;margin:4px 0}.sundir svg{flex:none;color:var(--muted)}.rules summary{cursor:pointer;min-height:28px}.rules ul{margin:6px 0;padding-left:18px;font-size:14px;display:grid;gap:3px}.flights{margin:4px 0;padding-left:18px;font-size:13px}.flights button{min-height:24px;padding:0 6px;font-size:12px;margin-left:4px}.calc tr.hd td{font-weight:600;color:var(--muted);border-bottom:1px solid #ccc;padding-top:6px}.calc small{display:block;color:#888;font-size:11.5px;line-height:1.3}.calc tr.full td+td{color:#1e8e3e}.calc tr.zero td+td{color:#999}.calc tr.part td+td{color:#b07800}.calc .up{color:#1e8e3e}.calc .down{color:#d93025}.calc .tot td{font-weight:700;border-bottom:0}.sunline .g{color:#c77d12}
+.missline{font-size:13px;margin:2px 0 4px;color:var(--muted)}.missline .down,.missline .gap{font-weight:600}.missline .gap{color:light-dark(#8a5a00,#f0c14b)}.miss{margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}.miss>div:not(.status){font-weight:600;margin-top:4px}.there{font-size:13px;margin:4px 0}.there .links{margin-top:4px}.sundir{display:flex;gap:8px;align-items:center;font-size:12.5px;margin:4px 0}.sundir svg{flex:none;color:var(--muted)}.rules summary{cursor:pointer;min-height:28px}.rules ul{margin:6px 0;padding-left:18px;font-size:14px;display:grid;gap:3px}.flights{margin:4px 0;padding-left:18px;font-size:13px}.flights button{min-height:24px;padding:0 6px;font-size:12px;margin-left:4px}.calc tr.hd td{font-weight:600;color:var(--muted);border-bottom:1px solid var(--line);padding-top:6px}.calc small{display:block;color:var(--muted);font-size:11.5px;line-height:1.3}.calc tr.full td+td{color:var(--good)}.calc tr.zero td+td{color:var(--muted)}.calc tr.part td+td{color:light-dark(#b07800,#f0c14b)}.calc .up{color:var(--good)}.calc .down{color:#d93025}.calc .tot td{font-weight:700;border-bottom:0}.sunline .g{color:#c77d12}
 .acc{display:inline-block;font:600 12px/1.6 Barlow,sans-serif;padding:0 7px;border-radius:99px;vertical-align:2px;white-space:nowrap}
 .acc.open{background:#1f9d5522;color:var(--good)}.acc.maybe{background:none;color:var(--good);box-shadow:inset 0 0 0 1px #1f9d5566}.acc.part{background:#d99a0022;color:light-dark(#8a5a00,#f0c14b)}.acc.closed{background:#d9302522;color:var(--bad)}.acc.unsure{background:#8a96a322;color:var(--muted)}
 #results .item{grid-template-columns:44px minmax(0,1fr) 72px}.thumb{width:72px;height:72px;border-radius:8px;object-fit:cover;background:var(--soft)}
@@ -135,7 +135,33 @@ dialog form{display:grid;gap:10px}
 dialog h2{margin:0;font:700 24px/1.1 "Barlow Condensed",sans-serif}
 .stars{display:flex;gap:4px}.stars button{min-width:44px;font-size:20px;padding:0}
 .stars button.on{color:var(--accent);border-color:var(--accent)}
+/* panel sections */
+.more{border:1px solid var(--line);border-radius:12px;padding:0 14px}
+.more>summary,.planbox>summary,.sect>summary,.help>summary,.calc>summary,.rules>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:600;list-style:none}
+.more>summary::-webkit-details-marker,.calc>summary::-webkit-details-marker,.rules>summary::-webkit-details-marker,.planbox>summary::-webkit-details-marker,.sect>summary::-webkit-details-marker,.help>summary::-webkit-details-marker{display:none}
+.more>summary::before,.calc>summary::before,.rules>summary::before,.planbox>summary::before,.sect>summary::before,.help>summary::before{content:"";width:7px;height:7px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .15s;flex:none;margin-right:2px}
+.more[open]>summary::before,.calc[open]>summary::before,.rules[open]>summary::before,.planbox[open]>summary::before,.sect[open]>summary::before,.help[open]>summary::before{transform:rotate(45deg)}
+.more>summary .status{font-weight:400;min-height:0}.more[open]{padding-bottom:12px}
+.planbox>summary{font-weight:400;min-height:36px}.calc>summary{min-height:34px;font-size:13.5px}.planbox>summary .g{color:#e8a33d;font-weight:600}
+.help{margin-bottom:10px;font-size:14px}.help ul{margin:4px 0 10px;padding-left:18px;display:grid;gap:3px}.help p{margin:4px 0 10px}
+.tabs{position:sticky;top:-20px;z-index:5;background:var(--panel);margin:0 -20px;padding:0 20px}
+/* spot bubbles */
+.phead{display:flex;gap:10px;align-items:center;margin-bottom:4px}.phead .badge{width:40px;height:40px;font-size:17px;flex:none}
+.phead h4{margin:0;font-size:16px;line-height:1.2}.psub{font-size:12.5px;color:var(--muted);line-height:1.4}
+.stars-s{color:var(--accent);letter-spacing:1px}
+/* bubbles follow the light or dark theme */
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--panel);color:var(--ink);box-shadow:0 3px 16px #0006}
+.leaflet-container a.leaflet-popup-close-button{color:var(--muted);font-size:20px;width:26px;height:26px}
+.leaflet-popup-content a{color:var(--accent)}.leaflet-popup-content .links a{color:var(--ink)}
+.pop .chips{margin:6px 0}.pop .chip{font-size:12px;padding:0 7px}.chip.yes{border-color:#1f9d5555;color:light-dark(#17703d,#6fd39a)}
+.sect{border-top:1px solid var(--line);font-size:13px}.sect>summary{min-height:34px;font-size:13.5px}.sect[open]{padding-bottom:6px}
+.pop .calc{border-top:1px solid var(--line);margin:0;padding-top:2px}
+.acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:8px}
+.pop .acts button{min-height:34px;font-size:12.5px;padding:2px 4px;white-space:normal;line-height:1.15;border-radius:8px}
+.pop .acts button.quiet{color:var(--muted)}
 @media(max-width:760px){
+ .lede{display:none}
+ .tabs{top:0;margin:0 -16px;padding:0 16px}
  .app{grid-template-columns:1fr;grid-template-rows:56dvh auto;height:auto}
  #map{grid-row:1;height:56dvh}
  .panel{grid-row:2;border-right:0;overflow:visible;padding:16px}
@@ -173,11 +199,15 @@ dialog h2{margin:0;font:700 24px/1.1 "Barlow Condensed",sans-serif}
    <label>Search radius
     <select id="radius"><option value="2000">2 km</option><option value="4000" selected>4 km</option><option value="7000">7 km</option><option value="10000">10 km</option><option value="15000">15 km (slower)</option><option value="20000">20 km (slow)</option><option value="30000">30 km (very slow)</option></select>
    </label>
-   <label>Smallest area
-    <select id="minArea"><option value="2000">0.2 ha</option><option value="5000" selected>0.5 ha</option><option value="20000">2 ha</option><option value="100000">10 ha</option></select>
+   <label>Keep away from airports
+    <select id="airBuf"><option value="5000">5 km</option><option value="8000">8 km</option><option value="9000" selected>9 km (Thai rule)</option></select>
    </label>
-   <label class="wide">Keep away from airports
-    <select id="airBuf"><option value="5000">5 km</option><option value="8000">8 km</option><option value="9000" selected>9 km (Thailand rule)</option></select>
+  </div>
+  <details class="more">
+   <summary>More settings</summary>
+   <div class="opts">
+   <label class="wide">Smallest area
+    <select id="minArea"><option value="2000">0.2 ha</option><option value="5000" selected>0.5 ha</option><option value="20000">2 ha</option><option value="100000">10 ha</option></select>
    </label>
    <label class="chk"><input type="checkbox" id="hideRestricted" checked> Hide no-fly spots</label>
    <label class="chk"><input type="checkbox" id="showHaz" checked> Show hazards</label>
@@ -188,7 +218,8 @@ dialog h2{margin:0;font:700 24px/1.1 "Barlow Condensed",sans-serif}
    <label class="wide">OpenAIP key for official airspace (optional, saved only on this device)
     <input type="text" id="oaipKey" placeholder="Paste your free openaip.net API key" autocomplete="off" autocapitalize="off" spellcheck="false">
    </label>
-  </div>
+   </div>
+  </details>
   <div id="status" class="status" role="status">Search a place or pan the map, then scan.</div>
   <div id="airInfo" class="status" hidden></div>
   <button type="button" id="retryBtn" hidden>Retry the spot checks</button>
@@ -200,6 +231,7 @@ dialog h2{margin:0;font:700 24px/1.1 "Barlow Condensed",sans-serif}
    <button type="button" data-tab="trip">Trip <span id="nTrip"></span></button>
   </nav>
   <div id="tab-results">
+   <details id="scoreHelp" class="wx rules help"></details>
    <label class="sortby">Sort by <select id="sortBy"><option value="score">Best score</option><option value="dist">Closest to scan centre</option><option value="me">Closest to me</option><option value="kind">Type of spot</option></select></label>
    <ol id="results" class="list"></ol></div>
   <div id="tab-mine" hidden>
@@ -379,21 +411,21 @@ const KIND_LABEL=Object.fromEntries([...TYPES].reverse().map(t=>[t[2],t[1]])); /
 
 /* Flying styles: base points per spot type, plus weights for size, terrain and crowding */
 const STYLES={
- all:      {name:'All-round',size:1,relief:1,crowd:1,obs:6,empty:1,
-            base:{closed:3,dam:30,view:22,water:18,bando:32,ruins:28,works:30,site:24,rail:18,quarry:30,cliff:24,peak:22,lot:24,beach:20,open:20,meadow:20,farm:12,grass:9,park:10,reserve:4}},
- freestyle:{name:'Freestyle',size:.6,relief:.5,crowd:.8,obs:16,empty:.4,
-            base:{closed:3,dam:30,view:10,water:10,bando:42,ruins:34,works:38,site:32,rail:22,quarry:30,cliff:18,peak:10,lot:28,beach:14,open:14,meadow:14,farm:8,grass:8,park:10,reserve:2}},
+ all:      {name:'All-round',size:1,relief:1,crowd:1,obs:6,empty:1,play:24,
+            base:{closed:3,dam:30,view:22,water:12,bando:32,ruins:28,works:30,site:24,rail:18,quarry:30,cliff:24,peak:22,lot:24,beach:20,open:20,meadow:20,farm:12,grass:9,park:10,reserve:4}},
+ freestyle:{name:'Freestyle',size:.6,relief:.5,crowd:.8,obs:16,empty:.4,play:34,
+            base:{closed:3,dam:30,view:10,water:6,bando:42,ruins:34,works:38,site:32,rail:22,quarry:30,cliff:18,peak:10,lot:28,beach:14,open:14,meadow:14,farm:8,grass:8,park:10,reserve:2}},
  cinematic:{name:'Cinematic / cruising',size:1.2,relief:1,crowd:1,obs:0,empty:1,
-            base:{closed:3,dam:34,view:32,water:30,bando:14,ruins:22,works:10,site:6,rail:16,quarry:24,cliff:30,peak:32,lot:8,beach:32,open:26,meadow:22,farm:16,grass:6,park:8,reserve:6}},
+            base:{closed:3,dam:34,view:32,water:24,bando:14,ruins:22,works:10,site:6,rail:16,quarry:24,cliff:30,peak:32,lot:8,beach:32,open:26,meadow:22,farm:16,grass:6,park:8,reserve:6}},
  mountain: {name:'Mountain surfing / dives',size:.6,relief:2,crowd:.8,obs:0,empty:1,
-            base:{closed:3,dam:30,view:30,water:14,bando:6,ruins:10,works:6,site:4,rail:6,quarry:30,cliff:36,peak:36,lot:4,beach:10,open:22,meadow:14,farm:8,grass:4,park:6,reserve:6}},
- whoop:    {name:'Tiny whoop',size:.3,relief:0,crowd:1.2,obs:8,empty:.5,
-            base:{closed:3,dam:6,view:6,water:4,bando:30,ruins:24,works:20,site:16,rail:12,quarry:10,cliff:6,peak:8,lot:20,beach:16,open:16,meadow:22,farm:8,grass:18,park:22,reserve:2}},
+            base:{closed:3,dam:30,view:30,water:10,bando:6,ruins:10,works:6,site:4,rail:6,quarry:30,cliff:36,peak:36,lot:4,beach:10,open:22,meadow:14,farm:8,grass:4,park:6,reserve:6}},
+ whoop:    {name:'Tiny whoop',size:.3,relief:0,crowd:1.2,obs:8,empty:.5,play:26,
+            base:{closed:3,dam:6,view:6,water:2,bando:30,ruins:24,works:20,site:16,rail:12,quarry:10,cliff:6,peak:8,lot:20,beach:16,open:16,meadow:22,farm:8,grass:18,park:22,reserve:2}},
 };
 const styleNow=()=>STYLES[$('#style').value]||STYLES.all;
 // rough best possible raw score for a style, used to scale scores to 0-100
-// +20: building, satellite, water and parking bonuses (the empty-land ones count less in some styles), plus things to fly around
-const styleMax=st=>Math.max(...Object.values(st.base))+25*st.size+15*st.relief+20-14*(1-st.empty)+st.obs;
+// +16: building, satellite and parking bonuses (the empty-land ones count less in some styles), plus things to fly around
+const styleMax=st=>Math.max(...Object.values(st.base))+25*st.size+15*st.relief+16-14*(1-st.empty)+st.obs;
 
 /* places to avoid: [test, label, no-fly within (m), warn within (m), score penalty] — rough distances, not official zones */
 const AVOID=[
@@ -599,10 +631,24 @@ function parse(data,minArea){
  return {spots,H};
 }
 
+const PLAY_KINDS=new Set(['open','meadow','farm','grass','lot']);
 function score(s,H){
  const st=styleNow();
- let pts=st.base[s.kind]??10;const why=[],flags=[];let restricted=false;
- const calc=[[`Base: ${s.label}`,pts]],add=(v,label)=>{if(!v)return;pts+=v;calc.push([label,v])};
+ // things to fly around: structures, trees in it or along its edges, a few buildings (freestyle needs these; long range doesn't)
+ let obs=0,obsWhy=[];
+ const KIND_OBS={bando:[1,'structures'],ruins:[1,'ruins'],works:[1,'structures'],site:[.9,'structures'],rail:[.8,'old railway'],dam:[.8,'the dam wall'],quarry:[.7,'quarry walls'],lot:[.5,'rubble and edges'],cliff:[.5,'the cliff face']};
+ if(KIND_OBS[s.kind]){obs=KIND_OBS[s.kind][0];obsWhy=[KIND_OBS[s.kind][1]]}
+ if(s.lc){const tri=(v,a,b,c)=>v<=a||v>=c?0:v<=b?(v-a)/(b-a):(c-v)/(c-b),L0=s.lc;
+  const tIn=tri(L0.trees,.03,.2,.65),tEdge=tri(L0.eTrees||0,.05,.35,1.01),bIn=tri(L0.built,.01,.1,.35),bEdge=tri(L0.eBuilt||0,.03,.15,.5)*.6;
+  const ins=s.bld&&!s.isPoint&&s.bld.inside>=1&&s.bld.inside<=20?.6:0;
+  const mix=clamp(Math.max(tIn,tEdge)*.7+Math.max(bIn,bEdge,ins)*.6,0,1);
+  if(mix>obs){obs=mix;obsWhy=[tIn>=tEdge&&tIn>.2?'trees in it':tEdge>.2?'tree lines along the edges':'',Math.max(bIn,bEdge,ins)>.2?(ins?'a few buildings inside':'some structures'):''].filter(Boolean)}}
+ // open land with trees or a few structures is a playground: in freestyle it counts closer to a bando
+ let b0=st.base[s.kind]??10,play=0;
+ if(st.play&&PLAY_KINDS.has(s.kind)&&st.play>b0&&obs>.15){play=Math.round((st.play-b0)*clamp((obs-.15)/.4,0,1)*10)/10;b0+=play}
+ const typeName=s.label+(play?' with things to fly around':'');
+ let pts=b0;const why=[],flags=[];let restricted=false;
+ const calc=[[`Base: ${typeName}`,pts]],add=(v,label)=>{if(!v)return;pts+=v;calc.push([label,v])};
  if(s.area){const z=clamp(10*Math.log10(s.area/1000),0,25)*st.size;add(z,'Size '+fmtArea(s.area));why.push('Size '+fmtArea(s.area))}
  if(s.relief!=null){const r=clamp(s.relief/4,0,15)*st.relief;add(r,`Terrain: ${Math.round(s.relief)} m height change`);if(s.relief>=10)why.push(Math.round(s.relief)+' m of height change')}
  // airports: no-fly inside the ring (only the nearest one is listed); helipads: warning, no-fly only very close
@@ -630,7 +676,7 @@ function score(s,H){
   const o=s.lc.open,checkOpen=!urban&&!['water','dam','view','peak','cliff','quarry','rail'].includes(s.kind);
   if(checkOpen&&o>=.6){add(6*st.empty,'Satellite: open ground');why.push(`Satellite: ${Math.round(o*100)}% open ground`)}
   else if(checkOpen&&o<.25){add(-12,'Satellite: not open');flags.push(['warn',`Satellite: mostly ${s.lc.trees>=s.lc.built?'trees':'buildings'}`])}
-  if(s.kind!=='water'&&s.lc.nearWater>=.08){add(st===STYLES.whoop?0:4,'Next to water');why.push('Next to water')}
+  if(s.kind!=='water'&&s.lc.nearWater>=.08){add(st===STYLES.whoop?-2:-4,'Next to water');flags.push(['warn','Water next to it: a crash or failsafe there can lose the quad'])}
  }
  if(H.pg){let pd=Infinity,pq=null;for(const q of nearPts(H.pg,s.p,2000)){const d=d2(s.p,q);if(d<pd){pd=d;pq=q}}
   s.park=pq?{d:Math.round(pd),lat:+(pq[1]/P0.ky+P0.lat).toFixed(6),lon:+(pq[0]/P0.kx+P0.lon).toFixed(6)}:null;
@@ -656,15 +702,6 @@ function score(s,H){
    else if(nearRes||streets>=4){add(-6*st.crowd,'Some houses nearby');why.push('Some houses nearby')}else why.push('Away from housing');
   }
  }
- // things to fly around: structures, trees in it or along its edges, a few buildings (freestyle needs these; long range doesn't)
- let obs=0,obsWhy=[];
- const KIND_OBS={bando:[1,'structures'],ruins:[1,'ruins'],works:[1,'structures'],site:[.9,'structures'],rail:[.8,'old railway'],dam:[.8,'the dam wall'],quarry:[.7,'quarry walls'],lot:[.5,'rubble and edges'],cliff:[.5,'the cliff face']};
- if(KIND_OBS[s.kind]){obs=KIND_OBS[s.kind][0];obsWhy=[KIND_OBS[s.kind][1]]}
- if(s.lc){const tri=(v,a,b,c)=>v<=a||v>=c?0:v<=b?(v-a)/(b-a):(c-v)/(c-b),L0=s.lc;
-  const tIn=tri(L0.trees,.03,.2,.65),tEdge=tri(L0.eTrees||0,.05,.35,1.01),bIn=tri(L0.built,.01,.1,.35),bEdge=tri(L0.eBuilt||0,.03,.15,.5)*.6;
-  const ins=s.bld&&!s.isPoint&&s.bld.inside>=1&&s.bld.inside<=20?.6:0;
-  const mix=clamp(Math.max(tIn,tEdge)*.7+Math.max(bIn,bEdge,ins)*.6,0,1);
-  if(mix>obs){obs=mix;obsWhy=[tIn>=tEdge&&tIn>.2?'trees in it':tEdge>.2?'tree lines along the edges':'',Math.max(bIn,bEdge,ins)>.2?(ins?'a few buildings inside':'some structures'):''].filter(Boolean)}}
  if(st.obs&&obs>.05){add(obs*st.obs,'Things to fly around');if(obs>=.4&&obsWhy.length)why.push('Things to fly around: '+obsWhy.join(', '))}
  if(H.power.some(l=>nearBB(s.p,l.bb,100)&&lineDist(s.p,l.pts)<100)){add(-10,'Power lines nearby');flags.push(['warn','Power lines nearby'])}
  if(H.road.some(l=>nearBB(s.p,l.bb,120)&&lineDist(s.p,l.pts)<120)){add(-8,'Busy road nearby');flags.push(['warn','Busy road nearby'])}
@@ -705,8 +742,8 @@ function score(s,H){
  else if(s.src==='wikidata'&&s.kind==='ruins')flags.push(['warn','Historic site: drone rules may apply']);
  // what keeps it from 100: points lost, and bonuses it did not get
  const has=l=>calc.some(c=>c[0]===l),gain=[];
- const [bk,bv]=Object.entries(st.base).sort((a,b)=>b[1]-a[1])[0],b0=st.base[s.kind]??10;
- if(bv>b0)gain.push([`Spot type: ${KIND_LABEL[bk]} gets ${bv} in this style, ${s.label} gets ${b0}`,bv-b0]);
+ const [bk,bv]=Object.entries(st.base).sort((a,b)=>b[1]-a[1])[0],canPlay=st.play&&PLAY_KINDS.has(s.kind)&&st.play>(st.base[s.kind]??10);
+ if(bv>b0)gain.push([`Spot type: ${KIND_LABEL[bk]} gets ${bv} in this style, ${typeName} gets ${Math.round(b0*10)/10}${canPlay&&b0<st.play?` (open land with trees or a few structures gets up to ${st.play})`:''}`,bv-b0]);
  const szGot=s.area?clamp(10*Math.log10(s.area/1000),0,25)*st.size:0;
  if(25*st.size-szGot>=.5)gain.push([s.area?'Bigger area (full points from about 300 ha)':'Size unknown: only a point on the map',25*st.size-szGot]);
  const rfGot=s.relief!=null?clamp(s.relief/4,0,15)*st.relief:0;
@@ -716,17 +753,15 @@ function score(s,H){
  if(st.obs&&st.obs-obs*st.obs>=.5)gain.push([`Things to fly around (${st.name} likes bandos, structures, tree lines)`,st.obs-obs*st.obs]);
  const chkOpen=!urban&&!['water','dam','view','peak','cliff','quarry','rail'].includes(s.kind);
  if(chkOpen&&!has('Satellite: open ground'))gain.push([s.lc?'Satellite shows open ground':'Satellite not checked',6*st.empty]);
- if(st!==STYLES.whoop&&s.kind!=='water'&&!has('Next to water'))gain.push(['Next to water',4]);
  if(!has('Parking nearby'))gain.push(['Parking within 400 m',3]);
  if(!has('Public land')&&!restricted)gain.push([has('No fence mapped, road or track reaches it')?'Public land (instead of just no fence mapped)':'Public land, or no fence and a road reaching it',has('No fence mapped, road or track reaches it')?2:5]);
  // every bonus as got / most possible, then the points lost
- const rows=[[`Type: ${s.label}`,b0,bv,bv>b0?`best in this style: ${KIND_LABEL[bk]}`:''],
+ const rows=[[`Type: ${typeName}`,b0,bv,[bv>b0?`best in this style: ${KIND_LABEL[bk]}`:'',canPlay?`open land gets up to ${st.play} with trees or a few structures to fly around`:''].filter(Boolean).join('; ')],
   [s.area?`Size ${fmtArea(s.area)}`:'Size (only a point on the map)',szGot,25*st.size,'full points from about 300 ha']];
  if(st.relief)rows.push([s.relief!=null?`Terrain: ${Math.round(s.relief)} m height change`:'Terrain (not checked yet)',rfGot,15*st.relief,'full points from 60 m']);
  if(st.obs)rows.push([`Things to fly around${obsWhy.length&&obs>.05?': '+obsWhy.join(', '):''}`,obs>.05?obs*st.obs:0,st.obs,'bandos and structures get full points; open land needs trees or a few structures']);
  if(!urban)rows.push([s.bld?'Few or no buildings around':'Buildings around (not checked yet)',val('Almost no buildings around')||val('Few buildings around'),8*st.empty,`${Math.round(8*st.empty*10)/10} almost none, ${Math.round(3*st.empty*10)/10} a few`]);
  if(chkOpen)rows.push([s.lc?'Satellite: open ground':'Satellite (not checked)',val('Satellite: open ground'),6*st.empty,'']);
- if(st!==STYLES.whoop&&s.kind!=='water')rows.push(['Next to water',has('Next to water')?4:0,4,'']);
  rows.push(['Parking within 400 m',has('Parking nearby')?3:0,3,'']);
  rows.push(['Open access',has('Public land')?5:has('No fence mapped, road or track reaches it')?3:0,5,'5 public land, 3 no fence mapped and a road reaches it']);
  if(s.src==='import')rows.push(['On your own list',10,10,'']);
@@ -1156,10 +1191,11 @@ function planHTML(w,lat,lon){
  const list=wins.length?`<ol class="plan">${wins.map((c,i)=>`<li><b>${dayName(c.a,off,now)} ${hm(c.a)}–${hm(c.b)}</b>${i?'':' <span class="acc open">Best</span>'}<br>
    gusts ${Math.round(c.gmin)===Math.round(c.gmax)?Math.round(c.gmax):Math.round(c.gmin)+"–"+Math.round(c.gmax)} km/h · ${c.p<10?'dry':c.p+'% rain chance'}${c.gold?' · <span class="g">golden hour</span>':''}${gusty?' · gusty, careful':''}</li>`).join('')}</ol>`
   :'<p class="status">No calm, dry daylight window in the next 3 days.</p>';
+ const best=wins[0]?`${dayName(wins[0].a,off,now)} ${hm(wins[0].a)}–${hm(wins[0].b)}${wins[0].gold?' · golden hour':''}`:'no calm window';
  const days=[...new Set(hrs.map(h=>h.day))].map(d=>{const hs=hrs.filter(h=>h.day===d&&h.light);if(!hs.length)return'';
   return`<div class="pday"><span>${dayName(hs[0].t+36e5/2,off,now)}</span><div class="cells">${hs.map(h=>`<i class="${h.rate}${h.gold?' gold':''}${h.past?' past':''}" title="${hm(h.t)} · gusts ${Math.round(h.g)} km/h · ${h.p}% rain"></i>`).join('')}</div></div>`}).join('');
- return`<div class="planbox"><h4>Best times to fly, next 3 days</h4>${list}<div class="pdays">${days}</div>
-  <div class="legend"><i class="good"></i>calm <i class="ok"></i>gusty <i class="bad"></i>too windy or rain <i class="good gold"></i>golden hour · daylight hours only</div></div>`;
+ return`<details class="planbox"><summary><b>Best times, next 3 days:</b> <span class="${wins[0]?'g':''}">${best}</span></summary>${list}<div class="pdays">${days}</div>
+  <div class="legend"><i class="good"></i>calm <i class="ok"></i>gusty <i class="bad"></i>too windy or rain <i class="good gold"></i>golden hour · daylight hours only</div></details>`;
 }
 async function weather(lat,lon){
  const box=$('#wx');tzOff=null;
@@ -1277,7 +1313,7 @@ function wbDraw(box,i){const caps=wbCache.get(box.dataset.ll),[lat,lon]=box.data
   <div class="wbyears">${caps.map((x,k)=>`<button type="button" data-act="wbShow" data-i="${k}" class="${k===i?'on':''}">${lbl(x,k)}</button>`).join('')}</div>
   <div class="status">${caps.length>1?'A building site that looks the same for years is probably stalled.':'Only one photo of this place in the archive.'}</div>`}
 async function showWayback(btn){const pop=btn.closest('.pop');let box=pop.querySelector('.wb');
- if(!box){box=document.createElement('div');box.className='wb';btn.closest('.row').after(box)}
+ if(!box){box=document.createElement('div');box.className='wb';btn.closest('.acts,.row').after(box)}
  box.dataset.ll=btn.dataset.ll;box.innerHTML='<div class="status">Looking for older satellite photos…</div>';
  try{if(!wbCache.has(btn.dataset.ll)){const [lat,lon]=btn.dataset.ll.split(',').map(Number);wbCache.set(btn.dataset.ll,await wbCaptures(lat,lon,(d,n)=>{box.innerHTML=`<div class="status">Looking for older satellite photos: checked ${d} of ${n} years…</div>`}))}
   if(!wbCache.get(btn.dataset.ll).length){box.innerHTML='<div class="status">No older photos found here.</div>';wbCache.delete(btn.dataset.ll)}
@@ -1699,20 +1735,46 @@ function calcHTML(s,styleName=styleNow().name){
 function missLine(s){const m=s.calc&&s.calc.miss;if(!m||s.score>=100)return'';
  const top=[...m.lost.map(([l,v])=>[l,v,1]),...m.gain.map(([l,v])=>[l,-v,0])].sort((a,b)=>a[1]-b[1]).slice(0,3);
  return top.length?`<div class="missline">Why not 100: ${top.map(([l,v,lost])=>`${esc(l.replace(/:.*$/,'').replace(/ \(.*\)$/,''))} <span class="${lost?'down':'gap'}">${lost?'−':'+'}${Math.round(-v)}${lost?'':' missed'}</span>`).join(' · ')}</div>`:''}
+// the parts every spot bubble shares
+const popHead=(name,s,sub)=>`<div class="phead">${s?`<span class="badge" style="background:${colorFor(s)}"${s.restricted?' title="No-fly"':''}>${s.score}</span>`:'<span class="badge" style="background:var(--accent)">★</span>'}
+ <div><h4>${esc(name)}</h4><div class="psub">${sub}</div></div></div>`;
+const popChips=(why,flags)=>why.length||flags.length?`<div class="chips">${why.map(w=>`<span class="chip yes">${esc(w)}</span>`).join('')}${flags.map(f=>`<span class="chip ${f[0]}">${esc(f[1])}</span>`).join('')}</div>`:'';
+const popSect=(title,html)=>html.trim()?`<details class="sect"><summary>${title}</summary>${html}</details>`:'';
+const popSun=(lat,lon)=>popSect('Sun times and directions',sunLine(lat,lon)+sunDirHTML(lat,lon));
 function popup(s){
- const ll=`${s.ll.lat.toFixed(5)},${s.ll.lon.toFixed(5)}`;
- return `<div class="pop"><h4>${esc(s.name||s.label)} ${accBadge(s)}</h4>
+ const ll=`${s.ll.lat.toFixed(5)},${s.ll.lon.toFixed(5)}`,nm=esc(s.name||s.label);
+ return `<div class="pop">${popHead(s.name||s.label,s,`${s.name?esc(s.label)+' · ':''}${esc(styleNow().name)} ${accBadge(s)}${s.restricted?' <b class="down">no-fly</b>':''}`)}
  <div class="snap"><img src="${satImg(s.ll.lat,s.ll.lon,spotHalf(s),504,300)}" width="252" height="150" alt="Satellite view around this spot" crossorigin="anonymous"><i></i></div>
- <div>${esc(s.label)} · score <b>${s.score}/100</b> for ${esc(styleNow().name)}${s.restricted?' · <b class="down">no-fly</b>':''}</div>${missLine(s)}
- <ul>${s.why.map(w=>`<li>${esc(w)}</li>`).join('')}${s.flags.map(f=>`<li style="color:${f[0]==='no'?'#d93025':'inherit'}">${esc(f[1])}</li>`).join('')}</ul>
- ${s.desc?`<p>${esc(s.desc)}</p>`:''}${getThere(s,s.ll.lat,s.ll.lon)}${busyHTML(s)}${bestTimeHTML(s,s.ll.lat,s.ll.lon)}${sunLine(s.ll.lat,s.ll.lon)}${tnoteHTML(s.ll.lat,s.ll.lon,s)}${sunDirHTML(s.ll.lat,s.ll.lon)}${srcNote(s)?`<div class="status">${srcNote(s).slice(3)}${s.wd?` · <a href="https://www.wikidata.org/wiki/${esc(s.wd)}" target="_blank" rel="noopener">Wikidata page</a>`:''}</div>`:''}
-${calcHTML(s)}
- <div class="row"><button type="button" data-act="sat" data-ll="${ll}">Satellite</button><button type="button" data-act="save" data-id="${esc(s.id)}">Save</button></div>
- <div class="row"><button type="button" data-act="fly" data-id="${esc(s.id)}">Flew here</button><button type="button" data-act="share" data-ll="${ll}" data-name="${esc(s.name||s.label)}">Share</button></div>
- <div class="row"><button type="button" data-act="wb" data-ll="${ll}">Then and now</button><button type="button" data-act="range" data-ll="${ll}">Video range</button></div>
- <div class="row"><button type="button" data-act="trip" data-ll="${ll}" data-name="${esc(s.name||s.label)}" data-score="${s.score}">Add to trip</button><button type="button" data-act="hide" data-id="${esc(s.id)}">Not a good spot</button></div>
+ ${missLine(s)}${popChips(s.why,s.flags)}
+ ${s.desc?`<p>${esc(s.desc)}</p>`:''}${bestTimeHTML(s,s.ll.lat,s.ll.lon)}${tnoteHTML(s.ll.lat,s.ll.lon,s)}
+ ${popSect('Getting there and people',getThere(s,s.ll.lat,s.ll.lon)+busyHTML(s))}${popSun(s.ll.lat,s.ll.lon)}
+ ${calcHTML(s)}${srcNote(s)?`<div class="status">${srcNote(s).slice(3)}${s.wd?` · <a href="https://www.wikidata.org/wiki/${esc(s.wd)}" target="_blank" rel="noopener">Wikidata page</a>`:''}</div>`:''}
+ <div class="acts"><button type="button" class="primary" data-act="save" data-id="${esc(s.id)}">Save</button><button type="button" data-act="fly" data-id="${esc(s.id)}">Flew here</button><button type="button" data-act="share" data-ll="${ll}" data-name="${nm}">Share</button>
+  <button type="button" data-act="sat" data-ll="${ll}">Satellite</button><button type="button" data-act="wb" data-ll="${ll}">Then and now</button><button type="button" data-act="range" data-ll="${ll}">Video range</button>
+  <button type="button" data-act="trip" data-ll="${ll}" data-name="${nm}" data-score="${s.score}">Add to trip</button><button type="button" class="quiet" data-act="hide" data-id="${esc(s.id)}">Not a good spot</button></div>
  ${links(s.ll.lat,s.ll.lon)}</div>`;
 }
+function scoreHelpHTML(){const st=styleNow(),r=v=>Math.round(v*10)/10;
+ const types=Object.entries(st.base).filter(([k])=>k!=='closed').sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${esc(KIND_LABEL[k]||k)} ${v}`).join(' · ');
+ return`<summary><b>How scores work</b> · ${esc(st.name)}</summary>
+ <p>Each spot collects points, then the total becomes a score out of 100. A spot reaches 100 at 85% of the most possible in this style (${r(styleMax(st)*.85)} points), so it doesn't need every bonus. Each spot's bubble shows its own breakdown.</p>
+ <b>Points for</b><ul>
+ <li><b>Type of spot:</b> ${types}.${st.play?` Open land with trees or a few structures to fly around counts up to ${st.play}.`:''}</li>
+ <li><b>Size:</b> up to ${r(25*st.size)} (full from about 300 ha)</li>
+ ${st.relief?`<li><b>Height change:</b> up to ${r(15*st.relief)} (full from 60 m)</li>`:''}
+ ${st.obs?`<li><b>Things to fly around:</b> up to ${st.obs}. Bandos and structures get it all; open land needs trees or a few structures</li>`:''}
+ <li><b>Few or no buildings around:</b> up to ${r(8*st.empty)} · <b>satellite shows open ground:</b> ${r(6*st.empty)}</li>
+ <li><b>Parking within 400 m:</b> 3 · <b>open access:</b> up to 5</li>
+ <li><b>On your own list:</b> 10 · <b>your taste</b> (your flight ratings and hidden spots): −10 to +10</li></ul>
+ <b>Points lost</b><ul>
+ <li><b>Next to water:</b> −${st===STYLES.whoop?2:4}, a crash or failsafe there can lose the quad</li>
+ <li><b>Buildings around:</b> −${r(6*st.crowd)} to −${r(16*st.crowd)}; buildings inside the area −8</li>
+ <li><b>Power lines</b> −10 · <b>busy road</b> −8 · <b>railway</b> −6 · <b>helipad</b> −10</li>
+ <li><b>Schools, hospitals, police, stadiums, ports, government sites</b> nearby: −3 to −15</li>
+ <li><b>Park or protected area</b> −15 · <b>private land</b> −25 (bandos −8) · <b>fenced</b> −12 · <b>private access</b> −10 · <b>partly fenced</b> −4</li>
+ <li><b>Satellite shows trees or buildings</b> instead of open ground: −12</li></ul>
+ <p class="status">No-fly spots (airports, military areas, royal palaces, prisons, official airspace) keep their score but are marked no-fly, and are hidden unless you untick “Hide no-fly spots”.</p>`}
+const renderHelp=()=>{$('#scoreHelp').innerHTML=scoreHelpHTML()};
 const srcNote=s=>s.src==='landcover'?' · found on satellite land cover, not on the map':s.src==='wikidata'?' · from Wikidata':s.src==='import'?' · from your list “'+esc(s.list)+'”':s.also==='wikidata'?' · also on Wikidata':s.also==='import'?' · also in your list':'';
 // how to get there: nearest parking and whether a public road or track reaches the spot
 const dirURL=(la,lo)=>`https://www.google.com/maps/dir/?api=1&destination=${(+la).toFixed(6)},${(+lo).toFixed(6)}`;
@@ -1734,15 +1796,16 @@ function renderMine(){
   <div><h3>${esc(m.name)}</h3><p>${(m.flights||[]).length?`Flown ${m.flights.length}× · last ${esc(m.flights[0].d)} · `:''}${esc(m.notes||'No notes')}</p>${links(m.lat,m.lon)}</div></li>`).join('');
 }
 function minePopup(m){const sn=m.snap,ll=`${m.lat.toFixed(5)},${m.lon.toFixed(5)}`;
- return`<div class="pop"><h4>${esc(m.name)} ${sn?accBadge(sn):''}</h4>
+ const stars=`<span class="stars-s">${'★'.repeat(m.rating||0)}${'☆'.repeat(5-(m.rating||0))}</span>`;
+ return`<div class="pop">${popHead(m.name,sn,`${stars} ${sn?`${esc(sn.label)} · ${esc(sn.style)} ${accBadge(sn)}${sn.restricted?' <b class="down">no-fly</b>':''}`:'My spot'}`)}
  <div class="snap"><img src="${satImg(m.lat,m.lon,sn?spotHalf(sn):150,504,300)}" width="252" height="150" alt="Satellite view around this spot" crossorigin="anonymous"><i></i></div>
- <div>${'★'.repeat(m.rating||0)}${'☆'.repeat(5-(m.rating||0))}</div>${m.notes?`<p>${esc(m.notes)}</p>`:''}${flightsHTML(m)}
- ${sn?`<div>${esc(sn.label)} · score <b>${sn.score}/100</b> for ${esc(sn.style)}${sn.restricted?' · <b class="down">no-fly</b>':''} <span class="status">(checked ${esc(sn.date)})</span></div>${missLine(sn)}
- ${(sn.flags||[]).length?`<ul>${sn.flags.map(f=>`<li style="color:${f[0]==='no'?'#d93025':'inherit'}">${esc(f[1])}</li>`).join('')}</ul>`:''}${getThere(sn,m.lat,m.lon)}${busyHTML(sn)}${bestTimeHTML(sn,m.lat,m.lon)}${calcHTML(sn,sn.style)}`
- :'<div class="status">Scan this area to check it and score it.</div>'}
- ${sunLine(m.lat,m.lon)}${tnoteHTML(m.lat,m.lon,sn)}${sunDirHTML(m.lat,m.lon)}
- <div class="row"><button type="button" data-act="flyMine" data-id="${esc(m.id)}">Flew here</button><button type="button" data-act="edit" data-id="${esc(m.id)}">Edit</button><button type="button" data-act="share" data-ll="${ll}" data-name="${esc(m.name)}">Share</button></div>
- <div class="row"><button type="button" data-act="wb" data-ll="${ll}">Then and now</button><button type="button" data-act="range" data-ll="${ll}">Video range</button><button type="button" data-act="trip" data-ll="${ll}" data-name="${esc(m.name)}" data-score="${sn?sn.score:''}">Add to trip</button></div>${links(m.lat,m.lon)}</div>`}
+ ${m.notes?`<p>${esc(m.notes)}</p>`:''}${flightsHTML(m)}
+ ${sn?`${missLine(sn)}${popChips([],sn.flags||[])}${bestTimeHTML(sn,m.lat,m.lon)}`:'<div class="status">Scan this area to check it and score it.</div>'}
+ ${tnoteHTML(m.lat,m.lon,sn)}
+ ${sn?popSect('Getting there and people',getThere(sn,m.lat,m.lon)+busyHTML(sn)):''}${popSun(m.lat,m.lon)}
+ ${sn?`${calcHTML(sn,sn.style)}<div class="status">Checked ${esc(sn.date)}</div>`:''}
+ <div class="acts"><button type="button" class="primary" data-act="flyMine" data-id="${esc(m.id)}">Flew here</button><button type="button" data-act="edit" data-id="${esc(m.id)}">Edit</button><button type="button" data-act="share" data-ll="${ll}" data-name="${esc(m.name)}">Share</button>
+  <button type="button" data-act="wb" data-ll="${ll}">Then and now</button><button type="button" data-act="range" data-ll="${ll}">Video range</button><button type="button" data-act="trip" data-ll="${ll}" data-name="${esc(m.name)}" data-score="${sn?sn.score:''}">Add to trip</button></div>${links(m.lat,m.lon)}</div>`}
 function openDlg(o){
  editing=o;rating=o.rating||0;$('#dlgTitle').textContent=o.id?'Edit spot':'Save spot';
  $('#fName').value=o.name||'';$('#fNotes').value=o.notes||'';$('#fCoords').textContent=`${o.lat.toFixed(5)}, ${o.lon.toFixed(5)}`;
@@ -2060,8 +2123,8 @@ document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
  for(const t of ['results','mine','trip'])$('#tab-'+t).hidden=b.dataset.tab!==t;
  if(b.dataset.tab==='mine'&&mine.length&&Date.now()-whereAt>30*6e4)whereToFly()});
 $('#tripBtn').onclick=planTrip;$('#photoClose').onclick=()=>$('#photoDlg').close();
-$('#style').value=store.get('fpv.style','all');
-$('#style').onchange=()=>{store.set('fpv.style',$('#style').value);
+$('#style').value=store.get('fpv.style','all');renderHelp();
+$('#style').onchange=()=>{store.set('fpv.style',$('#style').value);renderHelp();
  if(current.H&&current.H.restored)return status('Scan again to score these spots for the new style.');
  if(!current.H)return;current.spots.forEach(s=>score(s,current.H));render();refine()};
 $('#airBuf').value=store.get('fpv.airBuf','9000');
