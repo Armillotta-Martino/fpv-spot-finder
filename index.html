@@ -1500,8 +1500,8 @@ async function fillTnote(el){const[lat,lon]=el.dataset.ll.split(',').map(Number)
 
 /* ---------- where to fly: saved spots ranked by the forecast, quiet hours and golden hour ---------- */
 let whereAt=0;
-function focusMine(m){map.setView([m.lat,m.lon],Math.max(map.getZoom(),15));
- setTimeout(()=>mineLayer.eachLayer(l=>{const c=l.getLatLng&&l.getLatLng();if(c&&Math.abs(c.lat-m.lat)<1e-7&&Math.abs(c.lng-m.lon)<1e-7)l.openPopup()}),350);
+function focusMine(m){let done=false;const open=()=>{if(done)return;done=true;mineLayer.eachLayer(l=>{const c=l.getLatLng&&l.getLatLng();if(c&&Math.abs(c.lat-m.lat)<1e-7&&Math.abs(c.lng-m.lon)<1e-7)l.openPopup()})};
+ map.once('moveend',()=>setTimeout(open,80));setTimeout(open,1200);map.setView([m.lat,m.lon],Math.max(map.getZoom(),15));
  if(innerWidth<=760)$('#map').scrollIntoView({behavior:'smooth'})}
 // the best window at one spot today or tomorrow
 function spotPlan(m,w,real){const off=w.utc_offset_seconds||0,now=Date.now(),sn=m.snap||{};
@@ -1865,7 +1865,9 @@ function getThere(s,lat,lon){const p=s.park&&s.park.d<=2000?s.park:null,a=s.acc,
  if(a)bits.push(a.pubD!=null&&a.pubD<=10?'a public road or track reaches it':a.pubD!=null?`nearest public road or track ${fmtDist(a.pubD)} from its edge`:a.road==='private'?'only private roads reach it':'no public road or track mapped close by');
  if(!bits.length)return'';
  return`<div class="there"><b>Getting there:</b> ${bits.join(' · ')}<div class="links">${p?`<a href="${dirURL(p.lat,p.lon)}" target="_blank" rel="noopener">Directions to parking</a>`:''}<a href="${dirURL(lat,lon)}" target="_blank" rel="noopener">Directions to the spot</a></div></div>`}
-function focusSpot(s){map.setView([s.ll.lat,s.ll.lon],Math.max(map.getZoom(),16));setTimeout(()=>s.marker.openPopup(),400);if(innerWidth<=760)$('#map').scrollIntoView({behavior:'smooth'})}
+function focusSpot(s){let done=false;const open=()=>{if(!done){done=true;s.marker.openPopup()}};
+ map.once('moveend',()=>setTimeout(open,80));setTimeout(open,1200); // open the bubble once the map has stopped moving, so it is sized and placed right
+ map.setView([s.ll.lat,s.ll.lon],Math.max(map.getZoom(),16));if(innerWidth<=760)$('#map').scrollIntoView({behavior:'smooth'})}
 
 /* ---------- my spots ---------- */
 let mine=store.get('fpv.mine',[]),editing=null,rating=0;
@@ -2230,11 +2232,18 @@ $('#retryBtn').onclick=()=>{$('#retryBtn').hidden=true;refine()};
 for(const id of ['skipWater','skipPriv']){const el=$('#'+id);el.checked=store.get('fpv.'+id,true);el.onchange=()=>{store.set('fpv.'+id,el.checked);render();refine()}}
 // opening the score breakdown makes the popup taller: move the map so it stays in view
 // popups never grow taller than the map: they scroll inside, and the map moves so the top shows
+// bubbles: as tall as the map allows (minus room for the pointer, the map credits and a margin), and kept fully inside it
+const popRoom=()=>{const m=$('#map').getBoundingClientRect();return Math.max(180,Math.round(Math.min(m.height,innerHeight)-(innerWidth<=760?100:80)))};
+const setPopMax=()=>{L.Popup.prototype.options.maxHeight=popRoom()}; // read by Leaflet before it pans the map to a new bubble
+setPopMax();addEventListener('resize',setPopMax);
+// the map changes height (phone address bar hiding or showing, rotating): resize an open bubble too
+map.on('resize',()=>{setPopMax();const p=map._popup;if(p&&p.isOpen()){p.update();fitPopup(p.getElement())}});
 function fitPopup(pop){if(!pop)return;const m=$('#map').getBoundingClientRect(),body=pop.querySelector('.leaflet-popup-content');
- body.style.maxHeight=Math.max(200,m.height-(innerWidth<=760?96:70))+'px';body.style.overflowY='auto';
- const r=pop.getBoundingClientRect(),dy=r.top-m.top-10;if(dy<0)map.panBy([0,dy],{animate:false})}
+ body.style.maxHeight=popRoom()+'px';body.style.overflowY='auto';
+ const r=pop.getBoundingClientRect(),up=r.top-(m.top+8),down=r.bottom-(m.bottom-26);
+ if(up<0)map.panBy([0,up],{animate:false});else if(down>0)map.panBy([0,Math.min(down,up)],{animate:false})}
 document.addEventListener('toggle',e=>{const pop=e.target.closest&&e.target.closest('.leaflet-popup');if(pop&&e.target.open)fitPopup(pop)},true);
-map.on('popupopen',e=>{$('#map').classList.add('popopen');setTimeout(()=>fitPopup(e.popup.getElement()),60)});
+map.on('popupopen',e=>{$('#map').classList.add('popopen');setTimeout(()=>fitPopup(e.popup.getElement()),60);setTimeout(()=>fitPopup(e.popup.getElement()),500)});
 map.on('popupclose',()=>$('#map').classList.remove('popopen')); // opening another bubble closes this one first, then adds it back
 Object.assign(L.Popup.prototype.options,{autoPanPaddingTopLeft:L.point(8,8),autoPanPaddingBottomRight:L.point(8,26)});
 // sunrise and sunset lines from the spot whose popup is open
