@@ -31,6 +31,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-
 .app{display:grid;grid-template-columns:400px minmax(0,1fr);height:100dvh}
 .panel{background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;padding:20px 20px 28px;display:flex;flex-direction:column;gap:14px}
 #map{height:100%;background:var(--soft)}
+.panel>*{flex-shrink:0} /* long text never gets squeezed into overlapping lines */
 h1{font:700 34px/1.05 "Barlow Condensed",sans-serif;margin:0;letter-spacing:.2px}
 h1 b{color:var(--accent)}
 .lede{margin:4px 0 0;color:var(--muted);font-size:15px}
@@ -651,6 +652,7 @@ function score(s,H){
  const calc=[[`Base: ${typeName}`,pts]],add=(v,label)=>{if(!v)return;pts+=v;calc.push([label,v])};
  if(s.area){const z=clamp(10*Math.log10(s.area/1000),0,25)*st.size;add(z,'Size '+fmtArea(s.area));why.push('Size '+fmtArea(s.area))}
  if(s.relief!=null){const r=clamp(s.relief/4,0,15)*st.relief;add(r,`Terrain: ${Math.round(s.relief)} m height change`);if(s.relief>=10)why.push(Math.round(s.relief)+' m of height change')}
+ else if(st.relief)add(7.5*st.relief,'Terrain (not checked yet, half counted)');
  // airports: no-fly inside the ring (only the nearest one is listed); helipads: warning, no-fly only very close
  let air=null,heli=null;
  for(const a of H.air){const R=airR(a);if(d2(s.p,a.c)>=R+a.ext)continue;const d=airDist(a,s.p);if(d>=R)continue;
@@ -694,12 +696,12 @@ function score(s,H){
  }else if(!urban){ // fallback guess from residential areas and streets
   const inRes=H.res.some(r=>nearBB(s.p,r.bb,0)&&inPoly(s.p,r.pts));
   if(H.coarse){ // big search: housing known only as rough boxes
-   if(inRes){add(-6*st.crowd,'May be in a built-up area');flags.push(['warn','May be in a built-up area'])}
+   if(inRes){add(-6*st.crowd,'May be in a built-up area');flags.push(['warn','May be in a built-up area'])}else add(4*st.empty,s.bldNone?'Buildings around (none mapped here, half counted)':'Buildings around (not checked yet, half counted)');
   }else{
    const nearRes=!inRes&&H.res.some(r=>nearBB(s.p,r.bb,200)&&lineDist(s.p,r.pts)<200);
    const streets=nearPts(H.sg,s.p,300).length;
    if(inRes||streets>=10){add(-14*st.crowd,'In a built-up area');flags.push(['warn','In a built-up area'])}
-   else if(nearRes||streets>=4){add(-6*st.crowd,'Some houses nearby');why.push('Some houses nearby')}else why.push('Away from housing');
+   else if(nearRes||streets>=4){add(-6*st.crowd,'Some houses nearby');why.push('Some houses nearby')}else{why.push('Away from housing');add(4*st.empty,s.bldNone?'Buildings around (none mapped here, half counted)':'Buildings around (not checked yet, half counted)')}
   }
  }
  if(st.obs&&obs>.05){add(obs*st.obs,'Things to fly around');if(obs>=.4&&obsWhy.length)why.push('Things to fly around: '+obsWhy.join(', '))}
@@ -727,8 +729,9 @@ function score(s,H){
   else if(usual)access='usual';
   else if(a.road==='public'){access='nofence';add(3,'No fence mapped, road or track reaches it');why.push('No fence on the map and a public road or track reaches it')}
   else{access='unsure';why.push('No road or track on the map nearby')}
- }else if(!pv&&pubLand)access='public';
+ }else if(!pv&&pubLand){access='public';add(2.5,'Open access (not checked yet, half counted)')}
  else if(!pv&&usual)access='usual';
+ else if(!pv)add(2.5,'Open access (not checked yet, half counted)');
  s.access=access;
  if(!s.private&&!urban&&s.src!=='import'&&(access==='fenced'||access==='private'))s.private=access==='fenced'?'Fenced':'Private access';
  if(s.kind==='farm')flags.push(['warn','Ask the landowner']);
@@ -746,24 +749,26 @@ function score(s,H){
  if(bv>b0)gain.push([`Spot type: ${KIND_LABEL[bk]} gets ${bv} in this style, ${typeName} gets ${Math.round(b0*10)/10}${canPlay&&b0<st.play?` (open land with trees or a few structures gets up to ${st.play})`:''}`,bv-b0]);
  const szGot=s.area?clamp(10*Math.log10(s.area/1000),0,25)*st.size:0;
  if(25*st.size-szGot>=.5)gain.push([s.area?'Bigger area (full points from about 300 ha)':'Size unknown: only a point on the map',25*st.size-szGot]);
- const rfGot=s.relief!=null?clamp(s.relief/4,0,15)*st.relief:0;
- if(15*st.relief-rfGot>=.5)gain.push([s.relief==null?'Terrain not checked yet':'More height change (full points from 60 m)',15*st.relief-rfGot]);
+ const rfGot=s.relief!=null?clamp(s.relief/4,0,15)*st.relief:7.5*st.relief;
+ if(15*st.relief-rfGot>=.5)gain.push([s.relief==null?'Terrain not checked yet (counted as half)':'More height change (full points from 60 m)',15*st.relief-rfGot]);
  const val=l=>{const c=calc.find(c=>c[0]===l);return c?c[1]:0};
- if(!urban&&!has('Almost no buildings around'))gain.push([s.bld?'Almost no buildings around':'Buildings not checked yet',8*st.empty-val('Few buildings around')]);
+ const bHalf=val('Buildings around (not checked yet, half counted)')||val('Buildings around (none mapped here, half counted)');
+ if(!urban&&!has('Almost no buildings around'))gain.push([s.bld?'Almost no buildings around':'Buildings not checked yet (counted as half)',8*st.empty-val('Few buildings around')-bHalf]);
  if(st.obs&&st.obs-obs*st.obs>=.5)gain.push([`Things to fly around (${st.name} likes bandos, structures, tree lines)`,st.obs-obs*st.obs]);
  const chkOpen=!urban&&!['water','dam','view','peak','cliff','quarry','rail'].includes(s.kind);
  if(chkOpen&&!has('Satellite: open ground'))gain.push([s.lc?'Satellite shows open ground':'Satellite not checked',6*st.empty]);
  if(!has('Parking nearby'))gain.push(['Parking within 400 m',3]);
- if(!has('Public land')&&!restricted)gain.push([has('No fence mapped, road or track reaches it')?'Public land (instead of just no fence mapped)':'Public land, or no fence and a road reaching it',has('No fence mapped, road or track reaches it')?2:5]);
+ if(has('Open access (not checked yet, half counted)'))gain.push(['Access not checked yet (counted as half)',2.5]);
+ else if(!has('Public land')&&!restricted&&s.acc)gain.push([has('No fence mapped, road or track reaches it')?'Public land (instead of just no fence mapped)':'Public land, or no fence and a road reaching it',has('No fence mapped, road or track reaches it')?2:5]);
  // every bonus as got / most possible, then the points lost
  const rows=[[`Type: ${typeName}`,b0,bv,[bv>b0?`best in this style: ${KIND_LABEL[bk]}`:'',canPlay?`open land gets up to ${st.play} with trees or a few structures to fly around`:''].filter(Boolean).join('; ')],
   [s.area?`Size ${fmtArea(s.area)}`:'Size (only a point on the map)',szGot,25*st.size,'full points from about 300 ha']];
- if(st.relief)rows.push([s.relief!=null?`Terrain: ${Math.round(s.relief)} m height change`:'Terrain (not checked yet)',rfGot,15*st.relief,'full points from 60 m']);
+ if(st.relief)rows.push([s.relief!=null?`Terrain: ${Math.round(s.relief)} m height change`:'Terrain (not checked yet, half counted)',rfGot,15*st.relief,'full points from 60 m']);
  if(st.obs)rows.push([`Things to fly around${obsWhy.length&&obs>.05?': '+obsWhy.join(', '):''}`,obs>.05?obs*st.obs:0,st.obs,'bandos and structures get full points; open land needs trees or a few structures']);
- if(!urban)rows.push([s.bld?'Few or no buildings around':'Buildings around (not checked yet)',val('Almost no buildings around')||val('Few buildings around'),8*st.empty,`${Math.round(8*st.empty*10)/10} almost none, ${Math.round(3*st.empty*10)/10} a few`]);
+ if(!urban)rows.push([s.bld?'Few or no buildings around':bHalf?(s.bldNone?'Buildings around (none mapped here, half counted)':'Buildings around (not checked yet, half counted)'):'Buildings around (not checked yet)',val('Almost no buildings around')||val('Few buildings around')||bHalf,8*st.empty,`${Math.round(8*st.empty*10)/10} almost none, ${Math.round(3*st.empty*10)/10} a few`]);
  if(chkOpen)rows.push([s.lc?'Satellite: open ground':'Satellite (not checked)',val('Satellite: open ground'),6*st.empty,'']);
  rows.push(['Parking within 400 m',has('Parking nearby')?3:0,3,'']);
- rows.push(['Open access',has('Public land')?5:has('No fence mapped, road or track reaches it')?3:0,5,'5 public land, 3 no fence mapped and a road reaches it']);
+ rows.push([has('Open access (not checked yet, half counted)')?'Open access (not checked yet, half counted)':'Open access',has('Public land')?5:has('No fence mapped, road or track reaches it')?3:val('Open access (not checked yet, half counted)'),5,'5 public land, 3 no fence mapped and a road reaches it']);
  if(s.src==='import')rows.push(['On your own list',10,10,'']);
  if(tw&&tw.v>0)rows.push([`Your taste (${tw.why})`,tw.v,10,'']);
  s.busy=busyOf(s,H);
@@ -913,7 +918,7 @@ async function addBuildings(list){
  const q=`[out:json][timeout:60];(${list.map(s=>`way["building"](around:${Math.round(s._D)},${s.ll.lat.toFixed(6)},${s.ll.lon.toFixed(6)});`).join('')});out center qt;`;
  const data=await overpass(q);
  const B=data.elements.filter(e=>e.center).map(e=>pr(e.center.lat,e.center.lon));
- if(!B.length)return false; // no buildings at all around any top spot: most likely just not mapped here
+ if(!B.length){list.forEach(s=>s.bldNone=true);return false} // no buildings at all around any top spot: most likely just not mapped here
  const G=grid(B,200);
  for(const s of list){const near=nearPts(G,s.p,s._D);
   s.bld={n:near.length,inside:s.poly?near.filter(b=>inPoly(b,s.poly)).length:0,D:s._D}}
@@ -1076,26 +1081,38 @@ function mergeExtra(spots,extra,src,r){
  }
 }
 
+// one spot, now: terrain, buildings, fences and roads
+async function checkOne(s,btn){const cur=current;btn.disabled=true;btn.textContent='Checking…';
+ const [rel,bld,acc]=await Promise.allSettled([addRelief([s]),addBuildings([s]),addAccess([s])]);
+ if(current!==cur)return;
+ if(bld.value===false&&cur.spots.some(x=>x.bld&&x.bld.n>0)){s.bld={n:0,inside:0,D:s._D};s.bldNone=false} // buildings are mapped nearby, just none at this spot
+ s.checked=bld.status==='fulfilled'&&acc.status==='fulfilled';
+ score(s,cur.H);linkSaved();render();saveLast();
+ if(!s.checked)status('Could not finish checking that spot: the map server is busy. Try again in a minute.',true);
+ if(s.marker){map.closePopup();s.marker.openPopup()}}
 /* check terrain + buildings for the current top spots that haven't been checked yet */
 async function refine(){
  const cur=current,{spots,H}=cur;if(!H||H.restored)return;
  let miss=[];
  // spots dropped by the checks make room for new ones at the top, so keep going until the top list is all checked
- for(let round=0;round<4;round++){
-  const todo=spots.filter(s=>!s.restricted&&!skipped(s)).sort((a,b)=>b.score-a.score).slice(0,H.coarse?60:40).filter(s=>!s.checked);
+ for(let round=0;round<12;round++){
+  const todo=spots.filter(s=>!s.restricted&&!skipped(s)&&!s.checked).sort((a,b)=>b.score-a.score).slice(0,H.coarse?60:40);
   if(!todo.length)break;
   todo.forEach(s=>s.checked=true);
-  status(`${spots.length} candidate spots. Checking terrain, buildings, fences and access roads for ${todo.length} top spots${round?' (round '+(round+1)+')':''}… slow but thorough.`);
+  const left=spots.filter(s=>!s.restricted&&!skipped(s)&&!s.checked).length;
+  status(`${spots.length} candidate spots. Checking terrain, buildings, fences and access roads: ${todo.length} ${round?'more':'top'} spots now${left?`, ${left} more after these`:''}… slow but thorough. Unchecked parts count as half meanwhile.`);
   const [rel,bld,acc]=await Promise.allSettled([addRelief(todo),addBuildings(todo),addAccess(todo)]);
   if(current!==cur)return; // a new scan started meanwhile
+  // later batches can be all empty land: if buildings are mapped elsewhere in this scan, these spots really have none
+  if(bld.value===false&&spots.some(x=>x.bld&&x.bld.n>0))todo.forEach(x=>{x.bld={n:0,inside:0,D:x._D};x.bldNone=false});
   const failed=bld.status==='rejected'||acc.status==='rejected';
   if(failed)todo.forEach(s=>s.checked=false); // allow a retry
   $('#retryBtn').hidden=!failed;
   spots.forEach(s=>score(s,H));linkSaved();render();saveLast();
-  miss=[rel.status==='rejected'&&'terrain',bld.status==='rejected'&&'buildings',bld.value===false&&'buildings (not mapped here)',acc.status==='rejected'&&'fences and access roads'].filter(Boolean);
+  miss=[rel.status==='rejected'&&'terrain',bld.status==='rejected'&&'buildings',bld.value===false&&todo.some(x=>x.bldNone)&&'buildings (not mapped here)',acc.status==='rejected'&&'fences and access roads'].filter(Boolean);
   if(failed)break;
  }
- status(`${spots.length} candidate spots, ${spots.filter(s=>s.restricted).length} inside no-fly rings, ${spots.filter(skipped).length} skipped (lakes, private or fenced). Top spots checked for terrain, buildings, fences and access${miss.length?'; could not load: '+miss.join(', ')+' (press Retry)':''}.${H.missing&&H.missing.length?` Not loaded after 3 tries: ${H.missing.join(', ')}. Scan again to include them.`:''}`);
+ status(`${spots.length} candidate spots, ${spots.filter(s=>s.restricted).length} inside no-fly rings, ${spots.filter(skipped).length} skipped (lakes, private or fenced). ${spots.some(s=>!s.restricted&&!skipped(s)&&!s.checked)?'Most spots':'All spots'} checked for terrain, buildings, fences and access${miss.length?'; could not load: '+miss.join(', ')+' (press Retry)':''}.${H.missing&&H.missing.length?` Not loaded after 3 tries: ${H.missing.join(', ')}. Scan again to include them.`:''}`);
 }
 
 /* ---------- sun: sunrise, sunset, golden hour (standard solar position formulas) ---------- */
@@ -1748,6 +1765,7 @@ function popup(s){
  ${missLine(s)}${popChips(s.why,s.flags)}
  ${s.desc?`<p>${esc(s.desc)}</p>`:''}${bestTimeHTML(s,s.ll.lat,s.ll.lon)}${tnoteHTML(s.ll.lat,s.ll.lon,s)}
  ${popSect('Getting there and people',getThere(s,s.ll.lat,s.ll.lon)+busyHTML(s))}${popSun(s.ll.lat,s.ll.lon)}
+ ${!s.checked&&current.H&&!current.H.restored?`<div class="row"><button type="button" data-act="checkOne" data-id="${esc(s.id)}">Check this spot now</button></div><div class="status">Terrain, buildings and access are not checked yet, so they count as half.</div>`:''}
  ${calcHTML(s)}${srcNote(s)?`<div class="status">${srcNote(s).slice(3)}${s.wd?` · <a href="https://www.wikidata.org/wiki/${esc(s.wd)}" target="_blank" rel="noopener">Wikidata page</a>`:''}</div>`:''}
  <div class="acts"><button type="button" class="primary" data-act="save" data-id="${esc(s.id)}">Save</button><button type="button" data-act="fly" data-id="${esc(s.id)}">Flew here</button><button type="button" data-act="share" data-ll="${ll}" data-name="${nm}">Share</button>
   <button type="button" data-act="sat" data-ll="${ll}">Satellite</button><button type="button" data-act="wb" data-ll="${ll}">Then and now</button><button type="button" data-act="range" data-ll="${ll}">Video range</button>
@@ -1757,7 +1775,7 @@ function popup(s){
 function scoreHelpHTML(){const st=styleNow(),r=v=>Math.round(v*10)/10;
  const types=Object.entries(st.base).filter(([k])=>k!=='closed').sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${esc(KIND_LABEL[k]||k)} ${v}`).join(' · ');
  return`<summary><b>How scores work</b> · ${esc(st.name)}</summary>
- <p>Each spot collects points, then the total becomes a score out of 100. A spot reaches 100 at 85% of the most possible in this style (${r(styleMax(st)*.85)} points), so it doesn't need every bonus. Each spot's bubble shows its own breakdown.</p>
+ <p>Each spot collects points, then the total becomes a score out of 100. A spot reaches 100 at 85% of the most possible in this style (${r(styleMax(st)*.85)} points), so it doesn't need every bonus. Terrain, buildings and access are checked spot by spot after the scan; until a spot is checked they count as half. Each spot's bubble shows its own breakdown.</p>
  <b>Points for</b><ul>
  <li><b>Type of spot:</b> ${types}.${st.play?` Open land with trees or a few structures to fly around counts up to ${st.play}.`:''}</li>
  <li><b>Size:</b> up to ${r(25*st.size)} (full from about 300 ha)</li>
@@ -2086,6 +2104,7 @@ function openShared(){
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-act]');if(!b)return;
  if(b.dataset.act==='sat'){const[la,lo]=b.dataset.ll.split(',').map(Number);Object.values(bases).forEach(l=>map.removeLayer(l));bases.Satellite.addTo(map);map.setView([la,lo],17)}
+ if(b.dataset.act==='checkOne'){const s=current.spots.find(x=>x.id===b.dataset.id);if(s)checkOne(s,b)}
  if(b.dataset.act==='save'){const s=current.spots.find(x=>x.id===b.dataset.id);if(s)openDlg({lat:s.ll.lat,lon:s.ll.lon,name:s.name||s.label,snap:snapOf(s)})}
  if(b.dataset.act==='hide'){const s=current.spots.find(x=>x.id===b.dataset.id);if(s){
   hiddenSpots.push({id:'h'+Date.now().toString(36),t:Date.now(),lat:+s.ll.lat.toFixed(6),lon:+s.ll.lon.toFixed(6),r:Math.max(80,Math.min(400,Math.sqrt(s.area||0)/2)),name:s.name||s.label,kind:s.kind,label:s.label,src:s.src,date:new Date().toISOString().slice(0,10)});

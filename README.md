@@ -8,7 +8,7 @@ A map app that suggests places to fly FPV: open ground, abandoned buildings, qua
 - Water next to a spot costs points (a crash or failsafe there can lose the quad), and lakes count less as spots
 - "How scores work" at the top of the suggestions lists every bonus and penalty with the real numbers for the chosen flying style
 - Shops and bars that are only marked as closed are listed as "Closed business", not as bandos
-- The top spots are checked against real building counts and terrain relief
+- After a scan every spot is checked against real building counts, terrain relief, fences and access roads, best spots first; until a spot is checked those parts count as half, so unchecked spots are not pushed down. "Check this spot now" in a bubble checks one spot straight away
 - Each spot's popup shows how its score is worked out, point by point
 - Finds bandos from many tags: abandoned or disused buildings, industrial sites, stalled construction, abandoned railways
 - Dams, lakes, reservoirs and viewpoints
