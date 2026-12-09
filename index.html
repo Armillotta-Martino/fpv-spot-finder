@@ -1644,11 +1644,19 @@ function saveLast(){const c=current;if(!c.H||c.H.restored)return;
   const keep=c.spots.map(s=>({id:s.id,src:s.src,label:s.label,kind:s.kind,name:s.name,ll:{lat:+s.ll.lat.toFixed(6),lon:+s.ll.lon.toFixed(6)},
    area:s.area,relief:s.relief,score:s.score,why:s.why,flags:s.flags,calc:s.calc,restricted:s.restricted,busy:s.busy,access:s.access,acc:s.acc,park:s.park,private:s.private,desc:s.desc,wd:s.wd,list:s.list,also:s.also,isPoint:s.isPoint,saved:s.saved,
    rings:top.has(s)?s.rings.map(g=>g.map(p=>({lat:+p.lat.toFixed(5),lon:+p.lon.toFixed(5)}))):[]}));
-  localStorage.setItem('fpv.lastScan',JSON.stringify({lat:P0.lat,lon:P0.lon,r:c.r,date:Date.now(),style:$('#style').value,spots:keep}))}catch{}}
+  const L0={lat:P0.lat,lon:P0.lon,r:c.r,date:Date.now(),style:$('#style').value,spots:keep};
+  // the map's hazards too (airfields, airspace, power lines...), so they still show after a reload; map points rounded to 10 cm
+  const haz={};for(const k of HAZ_KEYS)haz[k]=c.H[k]||[];
+  const hz=JSON.stringify(haz,function(k,v){return k==='outline'||k==='outlineR'?undefined:Array.isArray(this)&&typeof v==='number'?Math.round(v*10)/10:v});
+  try{localStorage.setItem('fpv.lastScan',JSON.stringify({...L0,haz:JSON.parse(hz)}))}
+  catch{localStorage.setItem('fpv.lastScan',JSON.stringify({...L0,haz:{air:haz.air.map(a=>({...a,outline:undefined})),zones:haz.zones}}))} // too big: airfields and airspace only
+ }catch{}}
+const HAZ_KEYS=['air','zones','sens','priv','privLines','privPts','parks','power','mil'];
 function restoreLast(){const L0=store.get('fpv.lastScan',null);if(!L0||!Array.isArray(L0.spots))return false;
  setProj(L0.lat,L0.lon);
  for(const s of L0.spots){s.p=pr(s.ll.lat,s.ll.lon);s.rings=s.rings||[];s.flags=s.flags||[];s.why=s.why||[]}
  current={spots:L0.spots,r:L0.r,H:{restored:true,date:L0.date,style:L0.style,air:[],sens:[],zones:[],priv:[],privLines:[],privPts:[],parks:[],power:[],mil:[],busy:[]}};
+ for(const k of HAZ_KEYS)if(L0.haz&&Array.isArray(L0.haz[k]))current.H[k]=L0.haz[k];
  scanCircle=L.circle([L0.lat,L0.lon],{radius:L0.r,color:'#ff5a1f',weight:1.5,dashArray:'6 6',fill:false,interactive:false}).addTo(map);
  render();weather(L0.lat,L0.lon);showRules(L0.lat,L0.lon);
  status(`Showing your last scan from ${new Date(L0.date).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})}. Press “Scan map centre” to refresh it.`);
@@ -1691,10 +1699,10 @@ function renderIgn(){const ul=$('#ignList');if(!ul)return;
 function ignAdd(kind,name,lat,lon){
  if(!confirm(`Ignore ${name}?\n\nSpots near it will no longer count as no-fly. Only do this if it is closed or you have permission to fly there. You can turn it back on in More settings.`))return;
  ignored.push({id:`ign-${kind}-${name}@${lat.toFixed(2)},${lon.toFixed(2)}`,kind,name,lat,lon,t:Date.now()});saveIgn();map.closePopup();
- if(current.H&&!current.H.restored){rescore();status(`Ignoring ${name}: spots near it are scored normally now (they keep a warning).`)}else status(`Ignoring ${name}. Scan again to update the scores.`)}
+ if(current.H&&!current.H.restored){rescore();status(`Ignoring ${name}: spots near it are scored normally now (they keep a warning).`)}else{render();status(`Ignoring ${name}. Scan again to update the scores.`)}}
 function ignDrop(id){const x=ignored.find(y=>y.id===id);if(!x)return;
  ignored=ignored.filter(y=>y.id!==id);tomb[id]=Date.now();store.set('fpv.del',tomb);saveIgn();map.closePopup();
- if(current.H&&!current.H.restored){rescore();status(`${x.name} counts as a no-fly zone again.`)}else status(`${x.name} counts as a no-fly zone again. Scan again to update the scores.`)}
+ if(current.H&&!current.H.restored){rescore();status(`${x.name} counts as a no-fly zone again.`)}else{render();status(`${x.name} counts as a no-fly zone again. Scan again to update the scores.`)}}
 const ignBtn=(kind,name,ll,txt)=>`<button type="button" data-act="ign" data-kind="${kind}" data-name="${esc(name)}" data-ll="${ll.lat.toFixed(5)},${ll.lon.toFixed(5)}">${txt}</button>`;
 function airPop(a){const ig=airIgn(a),r=airR(a);
  return`<div class="pop"><h4>✈ ${esc(a.name)}</h4><div class="psub">${ig?'Airfield · <b>ignored by you</b>':`Airfield · no-fly ring about ${fmtDist(r)}`}</div>
@@ -1725,7 +1733,7 @@ function render(){
    .bindPopup(()=>popup(s),{maxWidth:280}).addTo(spotLayer);
   if(top)s.rings.forEach(g=>L.polyline(g.map(p=>[p.lat,p.lon]),{color:col,weight:2,opacity:.8,interactive:false}).addTo(areaLayer));
  });
- if($('#showHaz').checked&&!H.restored){
+ if($('#showHaz').checked){
   const inv=p=>[p[1]/P0.ky+P0.lat,p[0]/P0.kx+P0.lon];
   (H.zones||[]).forEach(z=>{const ig=zoneIgn(z),col=ig?'#8a96a3':z.level==='no'?'#d93025':'#d99a00',tip=`${esc(z.label)}: ${esc(z.name)} (${esc(z.lim)}) · openAIP${ig?' · ignored by you':''}`;
    z.rings.forEach(g=>L.polygon(g.pts.map(inv),{stroke:false,fillColor:col,fillOpacity:ig?.04:.1}).bindTooltip(tip,{sticky:true}).bindPopup(()=>zonePop(z),{maxWidth:280}).addTo(hazLayer));
@@ -1751,8 +1759,8 @@ function render(){
   H.mil.forEach(m=>L.polygon(m.pts.map(inv),{color:'#d93025',weight:1,fillOpacity:.12}).bindTooltip(esc(m.name)).addTo(hazLayer));
  }
  // nearest airport to the scan centre, even when it is outside the search circle
- $('#airInfo').hidden=!!H.restored;
- if(!H.restored){
+ $('#airInfo').hidden=!!H.restored&&!H.air.length;
+ if(!$('#airInfo').hidden){
  const apts=H.air.filter(a=>a.cls!=='heli'&&!airIgn(a)).map(a=>({a,d:airDist(a,[0,0])})).sort((x,y)=>x.d-y.d),
   ign=H.air.filter(airIgn).map(a=>a.name);
  $('#airInfo').hidden=false;
@@ -1760,7 +1768,7 @@ function render(){
   :`No airfield found within ${fmtDist(+$('#radius').value+30000)}.`;
  const oa=H.oaip;
  if(ign.length)$('#airInfo').textContent+=` Ignoring ${[...new Set(ign)].join(', ')}.`;
- $('#airInfo').textContent+=!oa?' Add an OpenAIP key in the settings for official airspace.'
+ if(!H.restored)$('#airInfo').textContent+=!oa?' Add an OpenAIP key in the settings for official airspace.'
   :oa.err?` OpenAIP: ${oa.err}.`:` OpenAIP: ${oa.zones.length?oa.zones.length+(oa.zones.length>1?' airspace zones reach':' airspace zone reaches')+' down to drone height here.':'no airspace zones down to drone height here.'}`;
  }
  $('#nRes').textContent=list.length?`(${list.length})`:'';
