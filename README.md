@@ -49,6 +49,8 @@ A map app that suggests places to fly FPV: open ground, abandoned buildings, qua
 - Real sunrise and sunset behind hills: from the terrain up to 40 km away, each spot shows when the sun goes behind the hills (and comes over them in the morning), and golden hour follows it
 - Wind higher up: the wind at 80 and 120 m is shown and counts in the flying rating; spot bubbles warn about rough air when the wind comes over a hill just upwind, or swirls around buildings
 - Cleaner layout: less-used settings fold under "More settings", the 3-day planner folds to one line with the best time, the tabs stay at the top while scrolling, and spot bubbles have a score badge, short chips, folded sections and a compact button grid; bubbles follow the light or dark theme
+- Settings explained in plain words, grouped (which spots to look for, leave out, on the map, official airspace), and remembered between visits
+- On phones the map buttons step aside while a spot bubble is open, so they never cover its text
 - Wind, gusts and terrain relief come from Open-Meteo
 - Sunrise, sunset, golden hour and first/last light for the scanned place, in its local time (calculated in the app, no extra service)
 - Place search uses Photon

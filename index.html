@@ -47,25 +47,29 @@ button:disabled{opacity:.55;cursor:wait}
 .row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
 .opts{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;font-size:14px;color:var(--muted)}
 .opts label{display:grid;gap:4px}.opts .wide{grid-column:1/-1}
-.opts .chk{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:15px;min-height:32px}
+.opts .chk{display:flex;align-items:flex-start;gap:10px;color:var(--ink);font-size:15px;min-height:32px;line-height:1.3}
+.opts .chk input{margin-top:1px;flex:none}
+.opts small{display:block;font-size:12.5px;color:var(--muted);line-height:1.35;font-weight:400}.opts label>small{margin-top:-1px}
+.opts small a{color:inherit}
+.grp{grid-column:1/-1;margin:10px 0 0;font:600 13px/1.2 Barlow,sans-serif;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
 .chk input{width:18px;height:18px;accent-color:var(--accent)}
 .status{font-size:14px;color:var(--muted);min-height:21px}
 .status.err{color:var(--bad)}
 .wx{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:8px}
 .wx-top{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
-.wx-big{font:700 30px/1 "Barlow Condensed",sans-serif;white-space:nowrap}
+.wx-big{font:700 30px/1.15 "Barlow Condensed",sans-serif;white-space:nowrap}
 .wx-big small{font-size:16px;color:var(--muted);font-weight:600}
 .verdict{margin-left:auto;font-weight:600;padding:2px 10px;border-radius:99px;color:#fff;font-size:14px}
 .hours{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;align-items:end;height:58px}
 .hours div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:11px;color:var(--muted)}
 .hours i{display:block;width:100%;border-radius:3px 3px 0 0;min-height:2px}
 .sun{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr) minmax(0,1.2fr) minmax(0,.8fr);gap:4px;border-top:1px solid var(--line);padding-top:8px;text-align:center}
-.sun b{display:block;font:700 18px/1.1 "Barlow Condensed",sans-serif;white-space:nowrap}
+.sun b{display:block;font:700 18px/1.15 "Barlow Condensed",sans-serif}
 .sun small{font-size:12px;color:var(--muted)}
 .sun .gold b{color:#e8a33d}
 .planbox{border-top:1px solid var(--line);padding-top:8px}.planbox h4{margin:0 0 4px;font-size:15px}
 .plan{margin:0 0 6px;padding-left:20px;font-size:14px;display:grid;gap:4px}.plan .g{color:#e8a33d}
-.pdays{display:grid;gap:3px}.pday{display:grid;grid-template-columns:72px 1fr;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.pdays{display:grid;gap:3px}.pday{display:grid;grid-template-columns:minmax(64px,max-content) 1fr;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
 .cells{display:flex;gap:2px}.cells i,.legend i{flex:1;height:14px;border-radius:3px;display:inline-block}
 .legend{font-size:12px;color:var(--muted);margin-top:6px}.legend i{width:12px;height:12px;vertical-align:-2px;margin:0 2px 0 6px}
 i.good{background:var(--good)}i.ok{background:var(--ok)}i.bad{background:var(--bad)}i.gold{box-shadow:inset 0 0 0 2px #ffd36a}i.past{opacity:.3}
@@ -138,14 +142,15 @@ dialog h2{margin:0;font:700 24px/1.1 "Barlow Condensed",sans-serif}
 .stars button.on{color:var(--accent);border-color:var(--accent)}
 /* panel sections */
 .more{border:1px solid var(--line);border-radius:12px;padding:0 14px}
-.more>summary,.planbox>summary,.sect>summary,.help>summary,.calc>summary,.rules>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:600;list-style:none}
+.more>summary,.planbox>summary,.sect>summary,.help>summary,.calc>summary,.rules>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;flex-wrap:nowrap;font-weight:600;list-style:none}
+.more>summary>span,.planbox>summary>span,.sect>summary>span,.help>summary>span,.calc>summary>span,.rules>summary>span{flex:1}
 .more>summary::-webkit-details-marker,.calc>summary::-webkit-details-marker,.rules>summary::-webkit-details-marker,.planbox>summary::-webkit-details-marker,.sect>summary::-webkit-details-marker,.help>summary::-webkit-details-marker{display:none}
 .more>summary::before,.calc>summary::before,.rules>summary::before,.planbox>summary::before,.sect>summary::before,.help>summary::before{content:"";width:7px;height:7px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .15s;flex:none;margin-right:2px}
 .more[open]>summary::before,.calc[open]>summary::before,.rules[open]>summary::before,.planbox[open]>summary::before,.sect[open]>summary::before,.help[open]>summary::before{transform:rotate(45deg)}
 .more>summary .status{font-weight:400;min-height:0}.more[open]{padding-bottom:12px}
 .planbox>summary{font-weight:400;min-height:36px}.calc>summary{min-height:34px;font-size:13.5px}.planbox>summary .g{color:#e8a33d;font-weight:600}
 .help{margin-bottom:10px;font-size:14px}.help ul{margin:4px 0 10px;padding-left:18px;display:grid;gap:3px}.help p{margin:4px 0 10px}
-.tabs{position:sticky;top:-20px;z-index:5;background:var(--panel);margin:0 -20px;padding:0 20px}
+.tabs{position:sticky;top:-20px;z-index:5;background:var(--panel);margin:0 -20px;padding:0 20px;box-shadow:0 6px 8px -6px #0006}
 /* spot bubbles */
 .phead{display:flex;gap:10px;align-items:center;margin-bottom:4px}.phead .badge{width:40px;height:40px;font-size:17px;flex:none}
 .phead h4{margin:0;font-size:16px;line-height:1.2}.psub{font-size:12.5px;color:var(--muted);line-height:1.4}
@@ -161,6 +166,8 @@ dialog h2{margin:0;font:700 24px/1.1 "Barlow Condensed",sans-serif}
 .pop .acts button{min-height:34px;font-size:12.5px;padding:2px 4px;white-space:normal;line-height:1.15;border-radius:8px}
 .pop .acts button.quiet{color:var(--muted)}
 @media(max-width:760px){
+ #map.popopen .leaflet-control-zoom,#map.popopen .leaflet-control-layers,#map.popopen .leaflet-control-scale,#map.popopen .rangectl{opacity:0;pointer-events:none}
+ .leaflet-control-zoom,.leaflet-control-layers,.leaflet-control-scale,.rangectl{transition:opacity .15s}
  .lede{display:none}
  .tabs{top:0;margin:0 -16px;padding:0 16px}
  .app{grid-template-columns:1fr;grid-template-rows:56dvh auto;height:auto}
@@ -196,28 +203,37 @@ dialog h2{margin:0;font:700 24px/1.1 "Barlow Condensed",sans-serif}
      <option value="mountain">Mountain surfing / dives: steep terrain</option>
      <option value="whoop">Tiny whoop: small quiet spots</option>
     </select>
+    <small>Changes which spots score highest.</small>
    </label>
-   <label>Search radius
+   <label>Search around
     <select id="radius"><option value="2000">2 km</option><option value="4000" selected>4 km</option><option value="7000">7 km</option><option value="10000">10 km</option><option value="15000">15 km (slower)</option><option value="20000">20 km (slow)</option><option value="30000">30 km (very slow)</option></select>
+    <small>Distance from the map centre or your pin.</small>
    </label>
-   <label>Keep away from airports
+   <label>Airport no-fly ring
     <select id="airBuf"><option value="5000">5 km</option><option value="8000">8 km</option><option value="9000" selected>9 km (Thai rule)</option></select>
+    <small>Spots closer to an airport are no-fly.</small>
    </label>
   </div>
   <details class="more">
    <summary>More settings</summary>
    <div class="opts">
-   <label class="wide">Smallest area
-    <select id="minArea"><option value="2000">0.2 ha</option><option value="5000" selected>0.5 ha</option><option value="20000">2 ha</option><option value="100000">10 ha</option></select>
+   <h3 class="grp wide">Which spots to look for</h3>
+   <label class="wide">Smallest spot
+    <select id="minArea"><option value="2000">0.2 ha (about 45 × 45 m)</option><option value="5000" selected>0.5 ha (about 70 × 70 m)</option><option value="20000">2 ha (about 140 × 140 m)</option><option value="100000">10 ha (about 300 × 300 m)</option></select>
+    <small>Smaller places are left out.</small>
    </label>
-   <label class="chk"><input type="checkbox" id="hideRestricted" checked> Hide no-fly spots</label>
-   <label class="chk"><input type="checkbox" id="showHaz" checked> Show hazards</label>
-   <label class="chk wide"><input type="checkbox" id="skipWater" checked> Skip lakes and reservoirs</label>
-   <label class="chk wide"><input type="checkbox" id="skipPriv" checked> Skip golf courses, resorts, school grounds and private land</label>
-   <label class="chk wide"><input type="checkbox" id="useWd" checked> Include Wikidata abandoned places &amp; ruins</label>
-   <label class="chk wide"><input type="checkbox" id="useLc" checked> Find unmapped open land from satellite land cover</label>
-   <label class="wide">OpenAIP key for official airspace (optional, saved only on this device)
-    <input type="text" id="oaipKey" placeholder="Paste your free openaip.net API key" autocomplete="off" autocapitalize="off" spellcheck="false">
+   <label class="chk wide"><input type="checkbox" id="useWd" checked><span>Abandoned places from Wikidata<small>Adds abandoned buildings, ruins and ghost towns that are not on the map.</small></span></label>
+   <label class="chk wide"><input type="checkbox" id="useLc" checked><span>Open land from satellite photos<small>Finds fields and empty lots that are not on the map. A little slower.</small></span></label>
+   <h3 class="grp wide">Leave out</h3>
+   <label class="chk wide"><input type="checkbox" id="skipWater" checked><span>Lakes and reservoirs<small>Flying over water: a crash means a lost quad.</small></span></label>
+   <label class="chk wide"><input type="checkbox" id="skipPriv" checked><span>Private land<small>Golf courses, resorts, hotel and school grounds, fenced or private places. Bandos are kept.</small></span></label>
+   <label class="chk wide"><input type="checkbox" id="hideRestricted" checked><span>No-fly spots<small>Spots inside airport rings, military areas and other no-fly zones.</small></span></label>
+   <h3 class="grp wide">On the map</h3>
+   <label class="chk wide"><input type="checkbox" id="showHaz" checked><span>Show hazards<small>Airport rings, power lines, military areas, parks and private land.</small></span></label>
+   <h3 class="grp wide">Official airspace (optional)</h3>
+   <label class="wide">OpenAIP key
+    <input type="text" id="oaipKey" placeholder="Paste your free openaip.net key" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <small>Marks official no-fly and restricted zones. Get a free key on <a href="https://www.openaip.net" target="_blank" rel="noopener">openaip.net</a>. Saved only on this device.</small>
    </label>
    </div>
   </details>
@@ -1211,7 +1227,7 @@ function planHTML(w,lat,lon){
  const best=wins[0]?`${dayName(wins[0].a,off,now)} ${hm(wins[0].a)}–${hm(wins[0].b)}${wins[0].gold?' · golden hour':''}`:'no calm window';
  const days=[...new Set(hrs.map(h=>h.day))].map(d=>{const hs=hrs.filter(h=>h.day===d&&h.light);if(!hs.length)return'';
   return`<div class="pday"><span>${dayName(hs[0].t+36e5/2,off,now)}</span><div class="cells">${hs.map(h=>`<i class="${h.rate}${h.gold?' gold':''}${h.past?' past':''}" title="${hm(h.t)} · gusts ${Math.round(h.g)} km/h · ${h.p}% rain"></i>`).join('')}</div></div>`}).join('');
- return`<details class="planbox"><summary><b>Best times, next 3 days:</b> <span class="${wins[0]?'g':''}">${best}</span></summary>${list}<div class="pdays">${days}</div>
+ return`<details class="planbox"><summary><span><b>Best times, next 3 days:</b> <span class="${wins[0]?'g':''}">${best}</span></span></summary>${list}<div class="pdays">${days}</div>
   <div class="legend"><i class="good"></i>calm <i class="ok"></i>gusty <i class="bad"></i>too windy or rain <i class="good gold"></i>golden hour · daylight hours only</div></details>`;
 }
 async function weather(lat,lon){
@@ -1260,7 +1276,7 @@ async function countryAt(lat,lon){const k=`${lat.toFixed(1)},${lon.toFixed(1)}`,
 async function showRules(lat,lon){const box=$('#rules');
  try{rulesCC=await countryAt(lat,lon)}catch{rulesCC=null}
  const r=RULES[rulesCC]||(EU.has(rulesCC)?RULES.EU:null);
- box.innerHTML=r?`<summary><b>Drone rules in ${r.name}</b> · quick reminders</summary><ul>${r.items.map(i=>`<li>${i}</li>`).join('')}</ul>
+ box.innerHTML=r?`<summary><span><b>Drone rules in ${r.name}</b> · quick reminders</span></summary><ul>${r.items.map(i=>`<li>${i}</li>`).join('')}</ul>
   <div class="links">${r.links.map(([u,t])=>lk(u,t)).join('')}</div><div class="status">Reminders only, not legal advice: rules change, check the official sites.</div>`
   :`<summary><b>Drone rules here</b></summary><p class="status">Check the national aviation authority's drone rules and official no-fly map before flying.</p>`;
  box.hidden=false;
@@ -1774,7 +1790,7 @@ function popup(s){
 }
 function scoreHelpHTML(){const st=styleNow(),r=v=>Math.round(v*10)/10;
  const types=Object.entries(st.base).filter(([k])=>k!=='closed').sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${esc(KIND_LABEL[k]||k)} ${v}`).join(' · ');
- return`<summary><b>How scores work</b> · ${esc(st.name)}</summary>
+ return`<summary><span><b>How scores work</b> · ${esc(st.name)}</span></summary>
  <p>Each spot collects points, then the total becomes a score out of 100. A spot reaches 100 at 85% of the most possible in this style (${r(styleMax(st)*.85)} points), so it doesn't need every bonus. Terrain, buildings and access are checked spot by spot after the scan; until a spot is checked they count as half. Each spot's bubble shows its own breakdown.</p>
  <b>Points for</b><ul>
  <li><b>Type of spot:</b> ${types}.${st.play?` Open land with trees or a few structures to fly around counts up to ${st.play}.`:''}</li>
@@ -2147,6 +2163,8 @@ $('#style').onchange=()=>{store.set('fpv.style',$('#style').value);renderHelp();
  if(current.H&&current.H.restored)return status('Scan again to score these spots for the new style.');
  if(!current.H)return;current.spots.forEach(s=>score(s,current.H));render();refine()};
 $('#airBuf').value=store.get('fpv.airBuf','9000');
+for(const id of ['radius','minArea']){const v=store.get('fpv.'+id,null);if(v!=null&&[...$('#'+id).options].some(o=>o.value===v))$('#'+id).value=v;$('#'+id).addEventListener('change',()=>store.set('fpv.'+id,$('#'+id).value))}
+for(const id of ['skipWater','skipPriv','useWd','useLc','showHaz']){const v=store.get('fpv.'+id,null);if(v!=null)$('#'+id).checked=v;$('#'+id).addEventListener('change',()=>{store.set('fpv.'+id,$('#'+id).checked);if(/^skip/.test(id))render()})}
 let oaipLayer=null;
 function setOaipLayer(){const k=$('#oaipKey').value.trim();
  if(oaipLayer){layerCtl.removeLayer(oaipLayer);map.removeLayer(oaipLayer);oaipLayer=null}
@@ -2161,10 +2179,12 @@ for(const id of ['skipWater','skipPriv']){const el=$('#'+id);el.checked=store.ge
 // opening the score breakdown makes the popup taller: move the map so it stays in view
 // popups never grow taller than the map: they scroll inside, and the map moves so the top shows
 function fitPopup(pop){if(!pop)return;const m=$('#map').getBoundingClientRect(),body=pop.querySelector('.leaflet-popup-content');
- body.style.maxHeight=Math.max(220,m.height-70)+'px';body.style.overflowY='auto';
+ body.style.maxHeight=Math.max(200,m.height-(innerWidth<=760?96:70))+'px';body.style.overflowY='auto';
  const r=pop.getBoundingClientRect(),dy=r.top-m.top-10;if(dy<0)map.panBy([0,dy],{animate:false})}
 document.addEventListener('toggle',e=>{const pop=e.target.closest&&e.target.closest('.leaflet-popup');if(pop&&e.target.open)fitPopup(pop)},true);
-map.on('popupopen',e=>setTimeout(()=>fitPopup(e.popup.getElement()),60));
+map.on('popupopen',e=>{$('#map').classList.add('popopen');setTimeout(()=>fitPopup(e.popup.getElement()),60)});
+map.on('popupclose',()=>$('#map').classList.remove('popopen')); // opening another bubble closes this one first, then adds it back
+Object.assign(L.Popup.prototype.options,{autoPanPaddingTopLeft:L.point(8,8),autoPanPaddingBottomRight:L.point(8,26)});
 // sunrise and sunset lines from the spot whose popup is open
 const sunLayer=L.layerGroup().addTo(map);
 map.on('popupopen',e=>{sunLayer.clearLayers();const el=e.popup.getElement();if(!el||!el.querySelector('.sundir'))return;
