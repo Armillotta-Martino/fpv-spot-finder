@@ -8,3 +8,5 @@ e2e/test-results/
 e2e/playwright-report/
 *.log
 .DS_Store
+e2e/lighthouse-*.json
+test-results/

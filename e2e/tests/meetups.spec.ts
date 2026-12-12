@@ -36,7 +36,7 @@ test('plan a meetup at a spot; it shows on the map and in the list', async ({ pa
   await expect(page.locator('.mk.meetup')).toHaveCount(1);
 
   await page.getByRole('button', { name: 'Close' }).click();
-  await page.getByRole('button', { name: 'Upcoming near you' }).first().click();
+  await page.getByRole('button', { name: 'Meetups', exact: true }).click();
   await expect(page.getByTestId('meetup-list').getByRole('listitem')).toHaveCount(1);
 });
 

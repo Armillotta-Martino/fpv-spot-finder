@@ -1,0 +1,16 @@
+{
+  "name": "FPV Spot Finder",
+  "short_name": "FPV Spots",
+  "description": "The best legal places to fly FPV near you, right now.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#121518",
+  "theme_color": "#ff5a1f",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

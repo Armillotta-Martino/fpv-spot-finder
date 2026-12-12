@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   boxCentre, inBox, isShortMapLink, KIND_SHORT, linkLatLon, parseLatLon, pointSpot, safetyAt, STYLE_IDS, tileBox, type Kind,
 } from '@fpv/scoring';
@@ -11,7 +11,10 @@ import { pinKey } from './lib/backend/v1import';
 import { readUrl, writeUrl } from './lib/links';
 import { cleanSettings, loadSettings, saveSettings, type PilotSettings } from './lib/settings';
 import { store } from './lib/store';
-import { MapView, type MapApi, type MapItem } from './map/MapView';
+import type { MapApi, MapItem } from './map/MapView';
+
+// The map library is most of the code: load it in its own file, in parallel with the first screen.
+const MapView = lazy(() => import('./map/MapView').then((m) => ({ default: m.MapView })));
 import { AppCtx, type Ctx, type Pending } from './ui/context';
 import { Icon } from './ui/Icon';
 import { Sheet, isDesktop, type Snap } from './ui/Sheet';
@@ -534,6 +537,7 @@ export function App() {
   return (
     <AppCtx.Provider value={ctx}>
       <main className="app">
+        <Suspense fallback={<div className="map" aria-hidden="true" />}>
         <MapView
           ref={mapApi}
           items={items}
@@ -547,6 +551,7 @@ export function App() {
           onReady={() => setMapReady(true)}
           onHazard={(note, name) => !sheet && setHazInfo({ note, name })}
         />
+        </Suspense>
 
         <header className="top">
           <div className="searchrow">
@@ -579,7 +584,7 @@ export function App() {
         </header>
 
         <div className="mapbtns" style={{ bottom: `calc(var(--bottom) + ${sheet && !isDesktop() ? Math.min(cover.current.bottom || peek, window.innerHeight * 0.6) + 12 : 24}px)` }} hidden={!!sheet && !isDesktop() && snap !== 'peek'}>
-          <button type="button" className="pillbtn" onClick={() => open({ kind: 'meetups' }, 'half')} aria-label={t.meetups}>
+          <button type="button" className="pillbtn" onClick={() => open({ kind: 'meetups' }, 'half')} title={t.meetups}>
             <Icon name="calendar" /> {t.upcoming}
           </button>
           <button type="button" className={'iconbtn' + (satellite ? ' on' : '')} onClick={() => setSatellite((x) => !x)} aria-pressed={satellite} aria-label={satellite ? t.streetMap : t.satellite} title={satellite ? t.streetMap : t.satellite}>
