@@ -89,3 +89,19 @@ Choices the brief left to the builder ("your call"), and why. Newest at the bott
 - **Pilots can still read each other's `is_admin`/`banned` flags**, because the old app reads its
   own flags from the same table. Close this after the switch-over (a later migration can limit
   reads of those two columns).
+
+## Meetups
+
+- **Pilots show as first name and last initial** ("Ann L."), from the Google name, everywhere
+  names appear. No email or full name is stored in the app's tables.
+- **The organiser is going to their own meetup**, and the database keeps the "going" count with
+  triggers; the app cannot set it. Joining locks the meetup row, so two pilots cannot both take
+  the last place.
+- **Guests see the count and the comments; only signed-in pilots see who is going.**
+- **A meetup can be planned up to 90 days ahead** and **disappears a day after it starts** (the
+  organiser still sees their own). Old rows stay in the database; they are small, and a cleanup
+  job can be added later if the free plan's 500 MB ever gets close.
+- **Cancel keeps the meetup visible, marked Cancelled**, so pilots who were going find out.
+- **Meetup badges and dropped pins are never folded into number clusters**; a meetup badge sits
+  at the top right of its spot.
+- **At most 10 new meetups and 100 comments a day per pilot.**

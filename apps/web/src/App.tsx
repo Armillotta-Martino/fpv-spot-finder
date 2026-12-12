@@ -206,6 +206,7 @@ export function App() {
     else if (p.action === 'meetup' && p.spot) open({ kind: 'newMeetup', spot: p.spot }, 'full');
     else if ((p.action === 'going' || p.action === 'comment') && p.extra?.meetup) {
       if (p.action === 'going') await be.setGoing(Number(p.extra.meetup), true).catch((e) => toast(errorText(e)));
+      setDataTick((x) => x + 1);
       open({ kind: 'meetup', id: Number(p.extra.meetup) }, 'full');
     } else if (p.spot) open({ kind: 'spot', key: p.spot.key, auto: p.action }, 'full');
     else if (p.action === 'signin') open({ kind: 'profile' }, 'full');
@@ -378,6 +379,13 @@ export function App() {
   useEffect(() => {
     if (!sheetKey) revealed.current = null;
   }, [sheetKey]);
+  // an open meetup is in the address, so a shared link (or the return from sign-in) opens it
+  const meetupId = sheet?.kind === 'meetup' ? sheet.id : null;
+  useEffect(() => {
+    if (meetupId == null) return;
+    const c = mapApi.current?.centre();
+    writeUrl({ at: c ? { ...c, zoom: mapApi.current!.zoom() } : undefined, meetup: meetupId });
+  }, [meetupId]);
 
   // ---------- markers ----------
   const items: MapItem[] = useMemo(() => {
@@ -402,7 +410,7 @@ export function App() {
         out.push({ key: s.spotKey, type: 'saved', lat: s.lat, lon: s.lon, label: s.name });
       }
     for (const m of meetups)
-      if (m.status !== 'hidden') out.push({ key: 'meetup:' + m.id, type: 'meetup', lat: m.lat + 0.00008, lon: m.lon + 0.00008, label: `${t.meetupTitle}: ${m.spotName}` });
+      if (m.status !== 'hidden') out.push({ key: 'meetup:' + m.id, type: 'meetup', lat: m.lat, lon: m.lon, label: `${t.meetupTitle}: ${m.spotName}` });
     if (pin) {
       const key = pinKey(pin.lat, pin.lon);
       if (!seen.has(key)) out.push({ key, type: 'pin', lat: pin.lat, lon: pin.lon, label: pin.name || t.pinHere });
@@ -674,6 +682,7 @@ export function App() {
             {sheet.kind === 'meetup' && (
               <MeetupView
                 id={sheet.id}
+                refreshKey={dataTick}
                 onSpot={(m) => {
                   if (m.spotKey.startsWith('pin:')) setPin({ lat: m.lat, lon: m.lon, name: m.spotName });
                   mapApi.current?.flyTo(m.lat, m.lon, 16);

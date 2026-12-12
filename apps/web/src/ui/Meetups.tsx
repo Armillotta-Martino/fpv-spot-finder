@@ -55,7 +55,7 @@ export function MeetupList({ box, centre, onOpen }: { box: Box | null; centre: {
   );
 }
 
-export function MeetupView({ id, onSpot, onChanged }: { id: number; onSpot(m: Meetup): void; onChanged(): void }) {
+export function MeetupView({ id, refreshKey = 0, onSpot, onChanged }: { id: number; refreshKey?: number; onSpot(m: Meetup): void; onChanged(): void }) {
   const app = useApp();
   const [m, setM] = useState<Meetup | null | undefined>(undefined);
   const [who, setWho] = useState<Attendee[] | null>(null);
@@ -80,7 +80,7 @@ export function MeetupView({ id, onSpot, onChanged }: { id: number; onSpot(m: Me
   }, [app, id, user]);
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, refreshKey]);
 
   const act = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -188,6 +188,12 @@ export function MeetupView({ id, onSpot, onChanged }: { id: number; onSpot(m: Me
   );
 }
 
+/** YYYY-MM-DD n days from now (the database takes meetups up to 90 days ahead). */
+const inDays = (n: number) => {
+  const d = new Date(Date.now() + n * 86400e3);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
 export function MeetupForm({ spot, onDone, onCancel }: { spot: SpotRef; onDone(m: Meetup): void; onCancel(): void }) {
   const app = useApp();
   const [date, setDate] = useState(today());
@@ -217,7 +223,7 @@ export function MeetupForm({ spot, onDone, onCancel }: { spot: SpotRef; onDone(m
       <div className="row" style={{ flexWrap: 'nowrap' }}>
         <label className="field" style={{ flex: 1 }}>
           {t.date}
-          <input type="date" value={date} min={today()} onChange={(e) => setDate(e.target.value)} required />
+          <input type="date" value={date} min={today()} max={inDays(90)} onChange={(e) => setDate(e.target.value)} required />
         </label>
         <label className="field" style={{ flex: 1 }}>
           {t.time}

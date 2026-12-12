@@ -61,6 +61,7 @@ export const MapView = forwardRef<MapApi, Props>(function MapView(props, ref) {
   const el = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MlMap | null>(null);
   const markers = useRef(new Map<string, { m: Marker; sig: string }>());
+  const loose = useRef<MapItem[]>([]);
   const index = useRef<Supercluster<MapItem, { best: number; n: number }> | null>(null);
   const propsRef = useRef(props);
   propsRef.current = props;
@@ -194,7 +195,10 @@ export const MapView = forwardRef<MapApi, Props>(function MapView(props, ref) {
         a.n += b.n;
       },
     });
-    sc.load(props.items.map((i) => ({ type: 'Feature', properties: i, geometry: { type: 'Point', coordinates: [i.lon, i.lat] } })));
+    // meetup badges and a dropped pin are never folded into a cluster
+    const free = (i: MapItem) => i.type === 'meetup' || i.type === 'pin';
+    loose.current = props.items.filter(free);
+    sc.load(props.items.filter((i) => !free(i)).map((i) => ({ type: 'Feature', properties: i, geometry: { type: 'Point', coordinates: [i.lon, i.lat] } })));
     index.current = sc;
     draw();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -244,6 +248,12 @@ export const MapView = forwardRef<MapApi, Props>(function MapView(props, ref) {
       keep.add(it.key);
       upsert(it.key, sig, lat, lon, () => markerEl(it, isSel, () => propsRef.current.onSelect(it.key)), isSel ? 10 : it.type === 'meetup' ? 5 : 0);
     }
+    for (const it of loose.current) {
+      if (it.lon < b.getWest() - pad || it.lon > b.getEast() + pad || it.lat < b.getSouth() - pad || it.lat > b.getNorth() + pad) continue;
+      const isSel = it.key === sel;
+      keep.add(it.key);
+      upsert(it.key, `${it.type}|${isSel}|${it.label}`, it.lat, it.lon, () => markerEl(it, isSel, () => propsRef.current.onSelect(it.key)), isSel ? 10 : 5, it.type === 'meetup' ? [16, -16] : undefined);
+    }
     for (const [k, v] of markers.current)
       if (!keep.has(k)) {
         v.m.remove();
@@ -251,7 +261,7 @@ export const MapView = forwardRef<MapApi, Props>(function MapView(props, ref) {
       }
   }
 
-  function upsert(key: string, sig: string, lat: number, lon: number, make: () => HTMLElement, z = 0) {
+  function upsert(key: string, sig: string, lat: number, lon: number, make: () => HTMLElement, z = 0, offset?: [number, number]) {
     const m = mapRef.current!;
     const have = markers.current.get(key);
     if (have && have.sig === sig) {
@@ -261,7 +271,7 @@ export const MapView = forwardRef<MapApi, Props>(function MapView(props, ref) {
     have?.m.remove();
     const elx = make();
     elx.style.zIndex = String(z);
-    const mk = new Marker({ element: elx, anchor: 'center' }).setLngLat([lon, lat]).addTo(m);
+    const mk = new Marker({ element: elx, anchor: 'center', offset }).setLngLat([lon, lat]).addTo(m);
     markers.current.set(key, { m: mk, sig });
   }
 
