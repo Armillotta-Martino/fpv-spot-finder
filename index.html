@@ -2340,7 +2340,7 @@ if(store.get('fpv.bandoOn',false)){bandoLayer.addTo(map);setTimeout(bandoLoad,90
  (Postgres + Google sign-in + photo storage); see SETUP.md. The two values below are meant to be
  public: what anybody holding them may do is decided by the rules in supabase/schema.sql.
  NEVER put the service_role key here. Empty values simply switch every community feature off. */
-const SB_URL='',SB_KEY='';
+const SB_URL='https://xwxcsehuypcuoypvbqzp.supabase.co',SB_KEY='sb_publishable__j_OwMZpSjc_W8VASjY_JA_-YUAIXUW';
 const sbUrl=()=>store.get('fpv.sbUrl','')||SB_URL,sbKey=()=>store.get('fpv.sbKey','')||SB_KEY;
 const commOn=()=>!!(sbUrl()&&sbKey());
 const photoUrl=p=>`${sbUrl()}/storage/v1/object/public/place-photos/${p}`;
