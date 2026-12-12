@@ -117,6 +117,10 @@ button.on{border-color:var(--accent);color:var(--accent)}
 .lrow span{flex:1}.lrow button{min-height:36px;font-size:14px}
 .diamond{width:12px;height:12px;background:#7b3fe4;transform:rotate(45deg);border:2px solid #fff;box-shadow:0 1px 3px #0007}
 .bandoIc{width:13px;height:13px;border-radius:3px;background:#a4342a;border:2px solid #fff;box-shadow:0 1px 3px #0007}
+.commIc{width:15px;height:15px;border-radius:50%;background:#0a7d6b;border:2px solid #fff;box-shadow:0 1px 3px #0007;position:relative}
+.commIc b{position:absolute;right:-5px;top:-7px;background:#111;color:#fff;border-radius:7px;font-size:9px;line-height:12px;padding:0 3px;font-weight:700}
+.who{font-size:12px;color:var(--mute)}
+.conn summary{cursor:pointer;margin-top:8px}.conn input{width:100%;margin-top:6px}
 .empty{color:var(--muted);font-size:15px;padding:12px 0}
 .fine{font-size:13px;color:var(--muted);margin-top:auto;border-top:1px solid var(--line);padding-top:12px}
 .fine a{color:inherit}
@@ -279,6 +283,15 @@ dialog h2{margin:0;font:700 24px/1.1 "Barlow Condensed",sans-serif}
    <input type="password" id="ghTok" placeholder="Paste your GitHub token (gist only)" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="GitHub token for sync">
    <div class="row" style="margin-top:8px"><button type="button" id="syncBtn">Sync now</button><button type="button" id="syncOff">Stop syncing here</button></div>
    <p class="status" id="syncStatus"></p>
+   <h2 class="sub">Community map</h2>
+   <p class="hint">Spots shared by other FPV pilots. Turn on <b>Community spots</b> in the layers button on the map to see them. Everything you share is public: a position, a name, your notes and any photos you add, under your first name.</p>
+   <div id="commBox"></div>
+   <p class="status" id="commStatus"></p>
+   <div id="commAdmin" hidden>
+    <h2 class="sub">Reported spots</h2>
+    <p class="hint">Spots that pilots reported, or that hid themselves after three reports. Only you see this.</p>
+    <ul id="repList" class="list"></ul>
+   </div>
    <h2 class="sub">Offline map areas</h2>
    <p class="hint">Saves the satellite photos of the area on screen, so the map still shows in a field with no signal. Zoom to the area you will fly first. OpenStreetMap does not allow bulk downloads, so its street map only works offline where you have already looked.</p>
    <button type="button" id="offBtn">Save the area on screen</button>
@@ -347,6 +360,44 @@ dialog h2{margin:0;font:700 24px/1.1 "Barlow Condensed",sans-serif}
    <button type="button" id="flyCancel">Cancel</button>
    <button type="submit" class="primary">Save flight</button>
   </div>
+ </form>
+</dialog>
+
+<dialog id="shareDlg">
+ <form id="shareForm">
+  <h2 id="shareTitle">Share this spot</h2>
+  <p class="hint">Other pilots will see this on the map, anywhere in the world. Do not share a place you cannot get into legally, somewhere dangerous, or anybody's home.</p>
+  <label>Name<input type="text" id="sName" required maxlength="80"></label>
+  <label>What is it?<select id="sType"></select></label>
+  <div>How good is it?<div class="stars" id="sStars"></div></div>
+  <label>Notes<textarea id="sNotes" maxlength="1000" placeholder="How to get in, parking, trees, who to ask, what flies well…"></textarea></label>
+  <label>Photos (up to 4)<input type="file" id="sPhotos" accept="image/*" multiple><small>Shrunk on your phone before they are sent, so the camera position and date are removed.</small></label>
+  <label class="chk wide"><input type="checkbox" id="sOk"><span>I have been there or seen it, it is not someone's home, and I am not telling people to break in.</span></label>
+  <p class="status" id="sCoords"></p>
+  <p class="status err" id="sErr" hidden></p>
+  <div class="row">
+   <button type="button" id="sDelete" hidden>Remove from the map</button>
+   <button type="button" id="sCancel">Cancel</button>
+   <button type="submit" class="primary" id="sSave">Share</button>
+  </div>
+ </form>
+</dialog>
+
+<dialog id="repDlg">
+ <form id="repForm">
+  <h2>Report this spot</h2>
+  <p class="hint">Only the person who looks after the map sees this. Three reports hide a spot until they check it.</p>
+  <label>What is wrong?<select id="rReason">
+   <option value="wrong">It is not there / wrong position</option>
+   <option value="gone">It has been demolished or built on</option>
+   <option value="private">Private property, people live or work there</option>
+   <option value="danger">Dangerous: guards, dogs, collapsing, no-fly</option>
+   <option value="spam">Spam or rubbish</option>
+   <option value="other">Something else</option>
+  </select></label>
+  <label>Anything to add?<textarea id="rNote" maxlength="300"></textarea></label>
+  <p class="status err" id="rErr" hidden></p>
+  <div class="row"><button type="button" id="rCancel">Cancel</button><button type="submit" class="primary">Send the report</button></div>
  </form>
 </dialog>
 
@@ -1992,7 +2043,7 @@ function minePopup(m){const sn=m.snap,ll=`${m.lat.toFixed(5)},${m.lon.toFixed(5)
  ${tnoteHTML(m.lat,m.lon,sn)}
  ${sn?popSect('Getting there and people',getThere(sn,m.lat,m.lon)+busyHTML(sn)):''}${popSun(m.lat,m.lon)}
  ${sn?`${calcHTML(sn,sn.style)}<div class="status">Checked ${esc(sn.date)}</div>`:''}
- <div class="acts"><button type="button" class="primary" data-act="flyMine" data-id="${esc(m.id)}">Flew here</button><button type="button" data-act="edit" data-id="${esc(m.id)}">Edit</button><button type="button" data-act="addPic" data-id="${esc(m.id)}">Add photo</button><button type="button" data-act="share" data-ll="${ll}" data-name="${esc(m.name)}">Share</button>
+ <div class="acts"><button type="button" class="primary" data-act="flyMine" data-id="${esc(m.id)}">Flew here</button><button type="button" data-act="edit" data-id="${esc(m.id)}">Edit</button><button type="button" data-act="addPic" data-id="${esc(m.id)}">Add photo</button>${commOn()?`<button type="button" data-act="shareComm" data-id="${esc(m.id)}">${m.commId?'Shared ✓':'Share with pilots'}</button>`:''}<button type="button" data-act="share" data-ll="${ll}" data-name="${esc(m.name)}">Share</button>
   <button type="button" data-act="wb" data-ll="${ll}">Then and now</button><button type="button" data-act="range" data-ll="${ll}">Video range</button><button type="button" data-act="trip" data-ll="${ll}" data-name="${esc(m.name)}" data-score="${sn?sn.score:''}">Add to trip</button></div>${links(m.lat,m.lon,true)}</div>`}
 function openDlg(o){
  editing=o;rating=o.rating||0;$('#dlgTitle').textContent=o.id?'Edit spot':'Save spot';
@@ -2006,6 +2057,7 @@ $('#fStars').addEventListener('click',e=>{const b=e.target.closest('[data-star]'
 $('#dlgForm').addEventListener('submit',e=>{
  const name=$('#fName').value.trim();if(!name){e.preventDefault();return}
  const rec={...editing,name,notes:$('#fNotes').value.trim(),video:$('#fVideo').value.trim(),rating,type:$('#fType').value,t:Date.now()};
+ if(editing.commId&&!rec.commId)rec.commId=editing.commId;
  if(!rec.type){delete rec.type;if(editing.type)delete rec.snap}
  if(rec.id)mine=mine.map(m=>m.id===rec.id?rec:m);else{rec.id='s'+Date.now().toString(36);rec.added=new Date().toLocaleDateString();mine.unshift(rec)}
  tasteMemo=null;renderMine();bandoDrawCached();map.closePopup();
@@ -2023,7 +2075,7 @@ function pinPopup(){const c=pin.getLatLng(),ll=`${c.lat.toFixed(6)},${c.lng.toFi
  <div class="row"><button type="button" class="primary" data-act="scanAt" data-ll="${ll}">Scan ${kmTxt(r)} around here</button></div>
  <div class="status">The dashed circle is the search area. Change it with “Search around”.</div>
  <div class="row"><button type="button" data-act="range" data-ll="${ll}">Check video range from here</button></div>
- <div class="row"><button type="button" data-act="bando" data-ll="${ll}" data-name="">There's a bando here</button></div>
+ <div class="row"><button type="button" data-act="bando" data-ll="${ll}" data-name="">There's a bando here</button>${commOn()?`<button type="button" data-act="shareHere" data-ll="${ll}">Share with pilots</button>`:''}</div>
  <div class="row"><button type="button" data-act="saveAt" data-ll="${ll}" data-name="">Save as my spot</button><button type="button" data-act="pinClear">Remove pin</button></div>${links(c.lat,c.lng,true)}</div>`}
 function dropPin(ll){setPicking(false);const r=+$('#radius').value;
  if(!pin){pin=L.marker(ll,{icon:PIN_ICON,draggable:true,autoPan:true,zIndexOffset:4000}).addTo(map).bindPopup(pinPopup,{maxWidth:280});
@@ -2283,6 +2335,180 @@ map.on('overlayremove',e=>{if(e.layer===bandoLayer){store.set('fpv.bandoOn',fals
 map.on('moveend',()=>{if(map.hasLayer(bandoLayer)){clearTimeout(bTimer);bTimer=setTimeout(bandoLoad,700)}});
 if(store.get('fpv.bandoOn',false)){bandoLayer.addTo(map);setTimeout(bandoLoad,900)}
 
+/* ---------- community map: spots pilots share with each other ----------
+ The app has no server of its own. Shared spots, photos and sign-in live in a Supabase project
+ (Postgres + Google sign-in + photo storage); see SETUP.md. The two values below are meant to be
+ public: what anybody holding them may do is decided by the rules in supabase/schema.sql.
+ NEVER put the service_role key here. Empty values simply switch every community feature off. */
+const SB_URL='',SB_KEY='';
+const sbUrl=()=>store.get('fpv.sbUrl','')||SB_URL,sbKey=()=>store.get('fpv.sbKey','')||SB_KEY;
+const commOn=()=>!!(sbUrl()&&sbKey());
+const photoUrl=p=>`${sbUrl()}/storage/v1/object/public/place-photos/${p}`;
+let sbWait=null,sbC=null,me=null,myProf=null,commLast=[],cTimer=null,cRun=0;
+async function sb(){
+ if(!commOn())throw new Error('The community map is not set up yet.');
+ if(!sbWait)sbWait=import('https://esm.sh/@supabase/supabase-js@2')
+  .then(m=>sbC=m.createClient(sbUrl(),sbKey(),{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce'}}))
+  .catch(e=>{sbWait=null;throw e});
+ return sbWait}
+const commMsg=(m,err)=>{const el=$('#commStatus');if(el){el.textContent=m;el.classList.toggle('err',!!err)}};
+const cStatus=(m,err)=>{if(!$('#scanBtn').disabled)status(m,err)};
+const myName=()=>((me&&(me.user_metadata.full_name||me.user_metadata.name))||'Pilot').split(' ')[0].slice(0,40)||'Pilot';
+
+async function commInit(){if(!commOn())return renderComm();
+ try{const c=await sb();const{data}=await c.auth.getSession();await setMe(data&&data.session);
+  c.auth.onAuthStateChange((_e,ses)=>{setMe(ses)});
+ }catch(e){renderComm();commMsg('Could not reach the community server: '+e.message,true)}}
+async function setMe(ses){me=ses?ses.user:null;myProf=null;
+ if(me)try{const c=await sb();
+  await c.from('profiles').upsert({id:me.id,name:myName()},{onConflict:'id',ignoreDuplicates:true});
+  const{data}=await c.from('profiles').select('name,is_admin,banned').eq('id',me.id).maybeSingle();
+  myProf=(Array.isArray(data)?data[0]:data)||null;
+ }catch(e){}
+ renderComm();if(map.hasLayer(commLayer))commDraw(commLast);
+ if(myProf&&myProf.is_admin)loadReports()}
+async function signIn(){try{const c=await sb();
+ const{error}=await c.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.href.split('#')[0].split('?')[0]}});
+ if(error)throw error}catch(e){commMsg('Sign-in failed: '+e.message,true)}}
+async function signOut(){try{const c=await sb();await c.auth.signOut();commMsg('Signed out. The shared spots are still there to look at.')}catch(e){}}
+
+function renderComm(){const box=$('#commBox');if(!box)return;
+ if(!commOn()){box.innerHTML='<p class="hint">Not set up yet. See SETUP.md in the project to connect a free Supabase project, or paste its two values below.</p>'+connHTML();wireConn();return}
+ box.innerHTML=(me?`<p><b>${esc(myProf&&myProf.name||myName())}</b> <span class="who">signed in${myProf&&myProf.is_admin?' · you look after this map':''}${myProf&&myProf.banned?' · you cannot post':''}</span></p>
+   <div class="row"><button type="button" id="signOutBtn">Sign out</button></div>`
+  :`<p class="hint">Sign in to add a spot, a photo or a report. You can look at the map without signing in.</p>
+   <div class="row"><button type="button" class="primary" id="signInBtn">Sign in with Google</button></div>`)+connHTML();
+ const i=$('#signInBtn');if(i)i.onclick=signIn;const o=$('#signOutBtn');if(o)o.onclick=signOut;
+ $('#commAdmin').hidden=!(myProf&&myProf.is_admin);wireConn()}
+const connHTML=()=>`<details class="conn"><summary class="hint">Connection (only this browser)</summary>
+ <input type="text" id="sbUrlIn" placeholder="https://xxxx.supabase.co" value="${esc(store.get('fpv.sbUrl',''))}" autocomplete="off" spellcheck="false" aria-label="Supabase project URL">
+ <input type="text" id="sbKeyIn" placeholder="anon public key (eyJ...)" value="${esc(store.get('fpv.sbKey',''))}" autocomplete="off" spellcheck="false" aria-label="Supabase anon key">
+ <div class="row" style="margin-top:6px"><button type="button" id="sbSave">Use these</button></div>
+ <p class="hint">For testing before the values are built into the app. Never paste the service_role key.</p></details>`;
+function wireConn(){const b=$('#sbSave');if(!b)return;
+ b.onclick=()=>{store.set('fpv.sbUrl',$('#sbUrlIn').value.trim().replace(/\/+$/,''));store.set('fpv.sbKey',$('#sbKeyIn').value.trim());
+  commMsg('Saved. Loading the community map\u2026');sbWait=null;sbC=null;commLayerOn();if(commOn()&&!map.hasLayer(commLayer))commLayer.addTo(map);commInit().then(()=>commLoad())}}
+
+/* the map layer */
+const commLayer=L.layerGroup();
+function commDraw(rows){commLayer.clearLayers();let n=0;
+ for(const p of rows||[]){
+  if(hiddenSpots.some(h=>mDist(h,p)<h.r))continue;
+  const pics=(p.place_photos||[]).filter(x=>x.status==='ok').length;n++;
+  L.marker([p.lat,p.lon],{icon:L.divIcon({className:'',html:`<div class="commIc">${pics?`<b>${pics}</b>`:''}</div>`,iconSize:[15,15]}),zIndexOffset:1600})
+   .bindPopup(()=>commPopup(p),{maxWidth:280}).addTo(commLayer)}
+ return n}
+const commCount=n=>n?`${n} shared spot${n===1?'':'s'} from other pilots on this part of the map.`:'No pilot has shared a spot here yet. Yours can be the first: drop a pin and press \u201cShare with pilots\u201d.';
+async function commLoad(){
+ if(!map.hasLayer(commLayer)||!commOn())return;
+ if(map.getZoom()<9){commLayer.clearLayers();return cStatus('Zoom in to see the shared spots.')}
+ if(!navigator.onLine){commDraw(store.get('fpv.commCache',[]));return cStatus('No signal: showing the shared spots from last time.')}
+ const b=map.getBounds(),run=++cRun;
+ try{const c=await sb();
+  const{data,error}=await c.from('places')
+   .select('id,lat,lon,kind,name,notes,rating,status,reports,created_at,user_id,profiles(name),place_photos(path,status)')
+   .gte('lat',b.getSouth()).lte('lat',b.getNorth()).gte('lon',b.getWest()).lte('lon',b.getEast())
+   .order('created_at',{ascending:false}).limit(300);
+  if(error)throw error;
+  if(run!==cRun)return;
+  commLast=data||[];store.set('fpv.commCache',commLast.slice(0,150));
+  cStatus(commCount(commDraw(commLast)));
+ }catch(e){if(run===cRun){commDraw(store.get('fpv.commCache',[]));cStatus('Could not load the shared spots: '+e.message,true)}}}
+function commPopup(p){const ll=`${p.lat.toFixed(6)},${p.lon.toFixed(6)}`,who=(p.profiles&&p.profiles.name)||'a pilot';
+ const pics=(p.place_photos||[]).filter(x=>x.status==='ok').slice(0,4),own=!!(me&&p.user_id===me.id),adm=!!(myProf&&myProf.is_admin);
+ return`<div class="pop"><h4>${esc(p.name)}</h4>
+ <div class="status">${esc(OWN_TYPES[p.kind]||p.kind)} \u00b7 shared by ${esc(who)}${p.rating?' \u00b7 '+'\u2605'.repeat(p.rating):''}${p.status!=='ok'?' \u00b7 <b class="down">hidden after reports</b>':''}</div>
+ ${pics.length?`<div class="fphotos">${pics.map(x=>`<img src="${esc(photoUrl(x.path))}" alt="Photo shared by ${esc(who)}" data-act="commPic" data-url="${esc(photoUrl(x.path))}" loading="lazy" onerror="this.remove()">`).join('')}</div>`
+  :`<div class="snap"><img src="${satImg(p.lat,p.lon,150,504,300)}" width="252" height="150" alt="Satellite view of this spot" crossorigin="anonymous"><i></i></div>`}
+ ${p.notes?`<p>${esc(p.notes)}</p>`:''}
+ <div class="row"><button type="button" class="primary" data-act="commSave" data-id="${p.id}">Save to my spots</button><button type="button" data-act="scanAt" data-ll="${ll}">Scan around it</button></div>
+ <div class="row">${own||adm?`<button type="button" data-act="commEdit" data-id="${p.id}">Edit</button><button type="button" data-act="commDel" data-id="${p.id}">Delete</button>`:''}${!own&&me?`<button type="button" data-act="commRep" data-id="${p.id}">Report</button>`:''}${adm&&p.status!=='ok'?`<button type="button" data-act="commShow" data-id="${p.id}">Put back</button>`:''}</div>
+ <div class="status">Shared by another pilot and not checked by the app. Look before you go: owners, fences, guards and the no-fly rules are on you.</div>
+ ${links(p.lat,p.lon)}</div>`}
+
+/* sharing a spot */
+let sharing=null,shareRating=0;
+function openShare(o){
+ if(!commOn())return;
+ if(!me){$('#tab-mine').hidden=false;commMsg('Sign in with Google first, then press \u201cShare with pilots\u201d again.',true);
+  document.querySelector('[data-tab="mine"]').click();$('#commBox').scrollIntoView({behavior:'smooth'});return}
+ if(myProf&&myProf.banned)return status('You cannot post on the community map.',true);
+ sharing=o;shareRating=o.rating||0;
+ $('#shareTitle').textContent=o.id?'Edit the shared spot':'Share this spot';
+ $('#sType').innerHTML=Object.entries(OWN_TYPES).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('');
+ $('#sType').value=OWN_TYPES[o.kind]?o.kind:'bando';
+ $('#sName').value=o.name||'';$('#sNotes').value=o.notes||'';$('#sPhotos').value='';$('#sOk').checked=!!o.id;
+ $('#sErr').hidden=true;$('#sDelete').hidden=!o.id;$('#sSave').textContent=o.id?'Save':'Share';
+ $('#sCoords').textContent=`${o.lat.toFixed(5)}, ${o.lon.toFixed(5)}`;
+ drawShareStars();$('#shareDlg').showModal()}
+function drawShareStars(){$('#sStars').innerHTML=[1,2,3,4,5].map(n=>`<button type="button" data-sstar="${n}" class="${n<=shareRating?'on':''}" aria-label="${n} stars">\u2605</button>`).join('')}
+$('#sStars').addEventListener('click',e=>{const b=e.target.closest('[data-sstar]');if(b){shareRating=+b.dataset.sstar;drawShareStars()}});
+$('#sCancel').onclick=()=>$('#shareDlg').close();
+async function uploadPics(c,placeId,files){let n=0;if(!placeId)return 0;
+ for(const f of [...files].slice(0,4)){try{
+  const cv=await shrink(f,1600),blob=await new Promise(ok=>cv.toBlob(ok,'image/jpeg',.82));
+  if(!blob||blob.size>2.9e6)continue;
+  const path=`${me.id}/${placeId}-${Date.now().toString(36)}${Math.random().toString(36).slice(2,6)}.jpg`;
+  const up=await c.storage.from('place-photos').upload(path,blob,{contentType:'image/jpeg',cacheControl:'86400'});
+  if(up.error)continue;
+  const ins=await c.from('place_photos').insert({place_id:placeId,user_id:me.id,path});
+  if(!ins.error)n++;
+ }catch(e){}}
+ return n}
+$('#shareForm').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const name=$('#sName').value.trim(),err=$('#sErr');
+ if(name.length<2)return;
+ if(!$('#sOk').checked){err.textContent='Please tick the box first.';err.hidden=false;return}
+ const btn=$('#sSave');btn.disabled=true;btn.textContent='Sending\u2026';err.hidden=true;
+ try{
+  const c=await sb(),row={lat:+sharing.lat.toFixed(6),lon:+sharing.lon.toFixed(6),kind:$('#sType').value,
+   name,notes:$('#sNotes').value.trim()||null,rating:shareRating||null};
+  let id=sharing.id;
+  if(id){const{error}=await c.from('places').update(row).eq('id',id);if(error)throw error}
+  else{const{data,error}=await c.from('places').insert({...row,user_id:me.id}).select('id');
+   if(error)throw error;
+   id=(Array.isArray(data)?data[0]:data||{}).id;
+   if(!id)throw new Error('the server did not give the new spot an id');
+   if(sharing.mineId){const m=mine.find(x=>x.id===sharing.mineId);if(m){m.commId=id;renderMine()}}}
+  const nPics=await uploadPics(c,id,$('#sPhotos').files);
+  $('#shareDlg').close();map.closePopup();
+  if(!map.hasLayer(commLayer)){commLayer.addTo(map);store.set('fpv.commOn',true)}
+  await commLoad();
+  status(id&&sharing.id?'Your shared spot is updated.':`Shared with every pilot${nPics?` and ${nPics} photo${nPics>1?'s':''} sent`:''}. Thank you!`);
+ }catch(x){err.textContent=/row-level|policy/i.test(x.message||'')?'The map would not take it: you may have hit the 30 spots a day limit.':'Could not share it: '+(x.message||x);err.hidden=false}
+ finally{btn.disabled=false;btn.textContent=sharing&&sharing.id?'Save':'Share'}});
+$('#sDelete').onclick=async()=>{
+ if(!sharing||!sharing.id||!confirm('Remove this spot from the community map for everybody?'))return;
+ try{const c=await sb();const{error}=await c.from('places').delete().eq('id',sharing.id);if(error)throw error;
+  $('#shareDlg').close();map.closePopup();const m=mine.find(x=>x.commId===sharing.id);if(m){delete m.commId;renderMine()}
+  await commLoad();status('Removed from the community map.')}
+ catch(x){$('#sErr').textContent='Could not remove it: '+(x.message||x);$('#sErr').hidden=false}};
+
+/* reporting and looking after the map */
+let reporting=null;
+$('#rCancel').onclick=()=>$('#repDlg').close();
+$('#repForm').addEventListener('submit',async e=>{e.preventDefault();
+ try{const c=await sb();const{error}=await c.from('reports').insert({place_id:reporting,user_id:me.id,reason:$('#rReason').value,note:$('#rNote').value.trim()||null});
+  if(error&&!/duplicate|unique/i.test(error.message))throw error;
+  $('#repDlg').close();map.closePopup();await commLoad();status('Thank you. The report is with the person who looks after the map.')}
+ catch(x){$('#rErr').textContent='Could not send the report: '+(x.message||x);$('#rErr').hidden=false}});
+async function loadReports(){const ul=$('#repList');if(!ul||!(myProf&&myProf.is_admin))return;
+ try{const c=await sb();
+  const{data}=await c.from('places').select('id,name,lat,lon,status,reports,profiles(name)').gt('reports',0).order('reports',{ascending:false}).limit(50);
+  ul.innerHTML=(data||[]).length?data.map(p=>`<li class="lrow"><span><b>${esc(p.name)}</b> \u00b7 ${p.reports} report${p.reports>1?'s':''}${p.status!=='ok'?' \u00b7 hidden':''}<small>by ${esc((p.profiles&&p.profiles.name)||'a pilot')} \u00b7 ${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}</small></span>
+   <button type="button" data-act="commGo" data-ll="${p.lat},${p.lon}">Show</button><button type="button" data-act="commShow" data-id="${p.id}">Put back</button><button type="button" data-act="commDel" data-id="${p.id}">Delete</button></li>`).join('')
+   :'<li class="hint">Nothing reported. Good.</li>'}
+ catch(e){ul.innerHTML='<li class="hint">Could not load the reports.</li>'}}
+
+let commAdded=false;
+const commLayerOn=()=>{if(commOn()&&!commAdded){layerCtl.addOverlay(commLayer,'Community spots');commAdded=true}};
+commLayerOn();
+map.on('overlayadd',e=>{if(e.layer===commLayer){store.set('fpv.commOn',true);commLoad()}});
+map.on('overlayremove',e=>{if(e.layer===commLayer){store.set('fpv.commOn',false);commLayer.clearLayers()}});
+map.on('moveend',()=>{if(map.hasLayer(commLayer)){clearTimeout(cTimer);cTimer=setTimeout(commLoad,700)}});
+commInit().then(()=>{if(commOn()&&store.get('fpv.commOn',true)){commLayer.addTo(map);setTimeout(commLoad,600)}});
+
 /* ---------- sync between devices through a secret GitHub Gist ---------- */
 const GIST_FILE='fpv-spot-finder.json';
 let syncing=false,syncAgain=false,syncTimer=null,applying=false;
@@ -2423,6 +2649,24 @@ document.addEventListener('click',e=>{
  if(b.dataset.act==='photo'){const m=mine.find(x=>x.id===b.dataset.id),f=m&&(m.flights||[]).find(x=>x.id===b.dataset.f),ph=(f?f.photos||[]:m&&m.photos||[]).find(x=>x.id===b.dataset.pid);openPhoto(b.dataset.pid,ph&&ph.thumb)}
  if(b.dataset.act==='addPic'){const m=mine.find(x=>x.id===b.dataset.id);if(m){const inp=$('#minePhotos');
   inp.onchange=async()=>{const fs=[...inp.files];inp.value='';if(!fs.length)return;status('Adding photos\u2026');await addPhotos(m,m,fs);map.closePopup();status(`Photo added to \u201c${m.name}\u201d.`)};inp.click()}}
+ if(b.dataset.act==='shareComm'){const m=mine.find(x=>x.id===b.dataset.id);if(m)openShare({lat:m.lat,lon:m.lon,name:m.name,kind:m.type||'bando',notes:m.notes,rating:m.rating,id:m.commId,mineId:m.id})}
+ if(b.dataset.act==='shareHere'){const[la,lo]=b.dataset.ll.split(',').map(Number);openShare({lat:la,lon:lo,name:b.dataset.name||'',kind:'bando'})}
+ if(b.dataset.act==='commSave'){const p=commLast.find(x=>String(x.id)===b.dataset.id);
+  if(p){map.closePopup();openDlg({lat:p.lat,lon:p.lon,name:p.name,type:p.kind,notes:(p.notes?p.notes+'\n':'')+'Shared by '+((p.profiles&&p.profiles.name)||'a pilot')+' on the community map.',commId:p.id})}}
+ if(b.dataset.act==='commEdit'){const p=commLast.find(x=>String(x.id)===b.dataset.id);
+  if(p)openShare({lat:p.lat,lon:p.lon,name:p.name,kind:p.kind,notes:p.notes||'',rating:p.rating||0,id:p.id})}
+ if(b.dataset.act==='commDel'){const id=b.dataset.id;
+  if(confirm('Remove this spot from the community map for everybody?'))sb().then(c=>c.from('places').delete().eq('id',id))
+   .then(({error})=>{if(error)throw error;map.closePopup();loadReports();return commLoad()})
+   .then(()=>status('Removed from the community map.')).catch(x=>status('Could not remove it: '+(x.message||x),true))}
+ if(b.dataset.act==='commShow'){const id=b.dataset.id;
+  sb().then(c=>c.from('places').update({status:'ok',reports:0}).eq('id',id))
+   .then(({error})=>{if(error)throw error;map.closePopup();loadReports();return commLoad()})
+   .then(()=>status('Put back on the community map.')).catch(x=>status('Could not put it back: '+(x.message||x),true))}
+ if(b.dataset.act==='commRep'){if(!me)return status('Sign in first to report a spot.',true);
+  reporting=+b.dataset.id;$('#rErr').hidden=true;$('#rNote').value='';$('#repDlg').showModal()}
+ if(b.dataset.act==='commGo'){const[la,lo]=b.dataset.ll.split(',').map(Number);map.setView([la,lo],17);if(innerWidth<=760)$('#map').scrollIntoView({behavior:'smooth'})}
+ if(b.dataset.act==='commPic'){const d=$('#photoDlg');$('#photoImg').src=b.dataset.url;$('#photoNote').hidden=true;d.showModal()}
  if(b.dataset.act==='hideB'){const[la,lo]=b.dataset.ll.split(',').map(Number);
   hiddenSpots.push({id:'h'+Date.now().toString(36),t:Date.now(),lat:+la.toFixed(6),lon:+lo.toFixed(6),r:120,name:b.dataset.name||'Bando',kind:'bando',label:'Abandoned building (bando)',src:'osm',date:new Date().toISOString().slice(0,10)});
   map.closePopup();renderHidden();if(current.H&&!current.H.restored){rescore();refine()}bandoDrawCached();

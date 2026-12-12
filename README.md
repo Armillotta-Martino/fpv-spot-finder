@@ -14,6 +14,7 @@ A map app that suggests places to fly FPV: open ground, abandoned buildings, qua
 - Dams, lakes, reservoirs and viewpoints
 - Satellite land cover (Esri Sentinel-2, 10 m) finds open land that is not on the map, and checks whether mapped spots are really open
 - Abandoned places, ruins, ghost towns and unfinished buildings from Wikidata
+- Community map (optional): pilots sign in with Google and share spots, notes, a rating and photos with each other. Reports hide a bad spot after three of them, one person looks after the map and can restore, delete or ban. Everything lives in a free Supabase project (Postgres + storage) that you own; see [SETUP.md](SETUP.md). With no project connected, the app simply runs without it
 - Bandos anywhere in the world: a map layer (layers button, top right) that loads abandoned buildings, ruins and disused sites from OpenStreetMap for the part of the map you are looking at, keeps them on the device for a month so they also show with no signal, and lets you save one as your own, hide it ("Not a bando"), or add photos and a video link to it
 - Import your own urbex or bando maps (KML from Google My Maps, GPX, GeoJSON, CSV); they show on the map and join the suggestions
 - Pick a point: drop a pin on the map (the "Pick a point" button, or a long-press), drag it, see the search circle and scan around it
