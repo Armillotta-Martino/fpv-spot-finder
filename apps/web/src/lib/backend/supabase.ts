@@ -29,7 +29,7 @@ const ok = <T>(r: { data: T | null; error: any }): T => {
   return r.data as T;
 };
 
-const authorOf = (r: Row) => (r.profiles?.name ? r.profiles.name + (r.profiles.initial ? ` ${r.profiles.initial}.` : '') : 'Pilot');
+const authorOf = (r: Row) => (r.profiles?.name as string | undefined) || 'Pilot';
 
 export class SupabaseBackend implements Backend {
   readonly kind = 'supabase' as const;
@@ -114,17 +114,17 @@ export class SupabaseBackend implements Backend {
   }
   async places(b: Box) {
     const rows = ok(
-      await this.sb.from('places').select('*,profiles(name,initial)').gte('lat', b.s).lte('lat', b.n).gte('lon', b.w).lte('lon', b.e).limit(500),
+      await this.sb.from('places').select('*,profiles(name)').gte('lat', b.s).lte('lat', b.n).gte('lon', b.w).lte('lon', b.e).limit(500),
     ) as Row[];
     return rows.map((r) => this.toPlace(r));
   }
   async place(id: number) {
-    const r = ok(await this.sb.from('places').select('*,profiles(name,initial)').eq('id', id).maybeSingle()) as Row | null;
+    const r = ok(await this.sb.from('places').select('*,profiles(name)').eq('id', id).maybeSingle()) as Row | null;
     return r ? this.toPlace(r) : null;
   }
   async addPlace(p: NewPlace) {
     const uid = await this.uid();
-    const r = ok(await this.sb.from('places').insert({ ...p, user_id: uid }).select('*,profiles(name,initial)').single()) as Row;
+    const r = ok(await this.sb.from('places').insert({ ...p, user_id: uid }).select('*,profiles(name)').single()) as Row;
     return this.toPlace(r);
   }
 
@@ -159,7 +159,7 @@ export class SupabaseBackend implements Backend {
   }
 
   async reviews(spotKey: string): Promise<Review[]> {
-    const rows = ok(await this.sb.from('reviews').select('*,profiles(name,initial)').eq('spot_key', spotKey).order('created_at', { ascending: false }).limit(100)) as Row[];
+    const rows = ok(await this.sb.from('reviews').select('*,profiles(name)').eq('spot_key', spotKey).order('created_at', { ascending: false }).limit(100)) as Row[];
     return rows.map((r) => ({ id: r.id, spotKey: r.spot_key, userId: r.user_id, author: authorOf(r), stars: r.stars, comment: r.comment || '', status: r.status, createdAt: r.created_at }));
   }
   async saveReview(spotKey: string, stars: number, comment: string) {
@@ -245,16 +245,16 @@ export class SupabaseBackend implements Backend {
   }
   async meetups(b: Box) {
     const rows = ok(
-      await this.sb.from('meetups').select('*,profiles(name,initial)').gte('lat', b.s).lte('lat', b.n).gte('lon', b.w).lte('lon', b.e).order('starts_at').limit(200),
+      await this.sb.from('meetups').select('*,profiles(name)').gte('lat', b.s).lte('lat', b.n).gte('lon', b.w).lte('lon', b.e).order('starts_at').limit(200),
     ) as Row[];
     return rows.map((r) => this.meetupRow(r));
   }
   async meetupsAt(spotKey: string) {
-    const rows = ok(await this.sb.from('meetups').select('*,profiles(name,initial)').eq('spot_key', spotKey).order('starts_at').limit(20)) as Row[];
+    const rows = ok(await this.sb.from('meetups').select('*,profiles(name)').eq('spot_key', spotKey).order('starts_at').limit(20)) as Row[];
     return rows.map((r) => this.meetupRow(r));
   }
   async meetup(id: number) {
-    const r = ok(await this.sb.from('meetups').select('*,profiles(name,initial)').eq('id', id).maybeSingle()) as Row | null;
+    const r = ok(await this.sb.from('meetups').select('*,profiles(name)').eq('id', id).maybeSingle()) as Row | null;
     return r ? this.meetupRow(r) : null;
   }
   async createMeetup(m: NewMeetup) {
@@ -263,7 +263,7 @@ export class SupabaseBackend implements Backend {
       await this.sb
         .from('meetups')
         .insert({ user_id: uid, spot_key: m.spot.key, lat: m.spot.lat, lon: m.spot.lon, spot_name: m.spot.name.slice(0, 80) || 'Spot', starts_at: m.startsAt, note: m.note || null, max_pilots: m.maxPilots })
-        .select('*,profiles(name,initial)')
+        .select('*,profiles(name)')
         .single(),
     ) as Row;
     return this.meetupRow(r);
@@ -286,11 +286,11 @@ export class SupabaseBackend implements Backend {
     return rows.map((r) => r.meetup_id as number);
   }
   async attendees(id: number): Promise<Attendee[]> {
-    const rows = ok(await this.sb.from('meetup_attendees').select('user_id,profiles(name,initial)').eq('meetup_id', id).order('created_at')) as Row[];
+    const rows = ok(await this.sb.from('meetup_attendees').select('user_id,profiles(name)').eq('meetup_id', id).order('created_at')) as Row[];
     return rows.map((r) => ({ userId: r.user_id, name: authorOf(r) }));
   }
   async comments(meetupId: number): Promise<Comment[]> {
-    const rows = ok(await this.sb.from('meetup_comments').select('*,profiles(name,initial)').eq('meetup_id', meetupId).order('created_at').limit(200)) as Row[];
+    const rows = ok(await this.sb.from('meetup_comments').select('*,profiles(name)').eq('meetup_id', meetupId).order('created_at').limit(200)) as Row[];
     return rows.map((r) => ({ id: r.id, meetupId: r.meetup_id, userId: r.user_id, author: authorOf(r), body: r.body, status: r.status, createdAt: r.created_at }));
   }
   async addComment(meetupId: number, body: string) {

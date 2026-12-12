@@ -10,12 +10,6 @@ insert into auth.users(id,email,raw_user_meta_data) values
 update public.profiles set is_admin = true where id = '55555555-5555-5555-5555-555555555555';
 update public.profiles set banned = true where id = '44444444-4444-4444-4444-444444444444';
 
-do $$ begin
- if (select string_agg(name || ' ' || initial, ',' order by id) from public.profiles) <> 'Ann L,Bo W,Somchai ,Pilot ,Mod E' then
-   raise exception 'FAIL initials: %', (select string_agg(name || ' ' || initial, ',' order by id) from public.profiles); end if;
- raise notice 'PASS pilots show as first name and last initial';
-end $$;
-
 -- ------------------------------------------------------------------ create
 begin;
  set local role authenticated; set local request.jwt.claim.sub='11111111-1111-1111-1111-111111111111';
@@ -69,7 +63,7 @@ begin;
  insert into public.meetup_attendees(meetup_id,user_id) select id, auth.uid() from public.meetups;
  do $$ begin
   if (select going from public.meetups) <> 3 then raise exception 'FAIL count'; end if;
-  if (select string_agg(p.name || ' ' || p.initial, ',' order by a.created_at) from public.meetup_attendees a join public.profiles p on p.id = a.user_id) is null
+  if (select string_agg(p.name, ',' order by a.created_at) from public.meetup_attendees a join public.profiles p on p.id = a.user_id) is null
     then raise exception 'FAIL signed-in pilot cannot see who is going'; end if;
   raise notice 'PASS the count follows who is going, and pilots see who';
  end $$;

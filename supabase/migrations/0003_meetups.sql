@@ -1,34 +1,6 @@
 -- Migration 0003: meetups. A pilot plans a session at any spot; others say they are going and
 -- talk in a short comment thread. Meetups disappear from the app a day after they start.
--- No email, no full name: pilots show as first name and last initial. Safe to run again.
-
--- ---------------------------------------------------------------- last initial
--- "Ann L." tells two Anns apart without showing a full name. Filled from the Google name.
-alter table public.profiles add column if not exists initial text not null default ''
-  check (char_length(initial) <= 1);
-
-create or replace function public.last_initial(meta jsonb) returns text
-language sql immutable as $$
-  select coalesce(upper(left(nullif(
-    case when array_length(regexp_split_to_array(trim(coalesce(meta->>'full_name', meta->>'name', '')), '\s+'), 1) > 1
-         then (regexp_split_to_array(trim(coalesce(meta->>'full_name', meta->>'name', '')), '\s+'))[
-                array_length(regexp_split_to_array(trim(coalesce(meta->>'full_name', meta->>'name', '')), '\s+'), 1)]
-    end, ''), 1)), '') $$;
-
-create or replace function public.handle_new_user() returns trigger
-language plpgsql security definer set search_path = public as $$
-begin
-  insert into public.profiles (id, name, initial)
-  values (new.id,
-          coalesce(nullif(split_part(coalesce(new.raw_user_meta_data->>'full_name',
-                                              new.raw_user_meta_data->>'name',''),' ',1),''),'Pilot'),
-          public.last_initial(new.raw_user_meta_data))
-  on conflict (id) do nothing;
-  return new;
-end $$;
-
-update public.profiles p set initial = public.last_initial(u.raw_user_meta_data)
-  from auth.users u where u.id = p.id and p.initial = '';
+-- No email, no full name: pilots show by first name only. Safe to run again.
 
 -- ---------------------------------------------------------------- meetups
 create table if not exists public.meetups (

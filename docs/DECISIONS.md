@@ -92,8 +92,8 @@ Choices the brief left to the builder ("your call"), and why. Newest at the bott
 
 ## Meetups
 
-- **Pilots show as first name and last initial** ("Ann L."), from the Google name, everywhere
-  names appear. No email or full name is stored in the app's tables.
+- **Pilots show by first name only**, with a round badge of its first letter, as the brief and
+  the sign-in screen promise. No email or full name is stored in the app's tables.
 - **The organiser is going to their own meetup**, and the database keeps the "going" count with
   triggers; the app cannot set it. Joining locks the meetup row, so two pilots cannot both take
   the last place.
