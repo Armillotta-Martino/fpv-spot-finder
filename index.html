@@ -175,84 +175,93 @@ dialog h2{margin:0;font:700 24px/1.1 "Barlow Condensed",sans-serif}
 .acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:8px}
 .pop .acts button{min-height:34px;font-size:12.5px;padding:2px 4px;white-space:normal;line-height:1.15;border-radius:8px}
 .pop .acts button.quiet{color:var(--muted)}
+/* header: title, account and settings */
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 8px}
+.top .lede{grid-column:1/-1}
+.hbtns{display:flex;gap:6px;align-items:center}
+button.icon{width:44px;min-width:44px;padding:0}
+.acct{max-width:160px}.acct .nm{overflow:hidden;text-overflow:ellipsis}
+.acct.in{border-radius:99px;padding:4px 12px 4px 4px}
+.acct .av{width:30px;height:30px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:15px;flex:none}
+form.search input{flex:1}
+.acts2{flex-wrap:nowrap}.acts2>#scanBtn{flex:1.7}
+.grab{display:none}
+.wxd>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px}
+.wxd>summary::-webkit-details-marker{display:none}
+.wxd>summary .wx-top{flex:1}.wxd>summary .wx-big{font-size:24px}
+.wxd>summary::after{content:"";width:7px;height:7px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .15s;flex:none;margin:0 2px 4px 0}
+.wxd[open]>summary::after{transform:rotate(-135deg);margin:4px 2px 0 0}
+.wxbody{display:grid;gap:8px;margin-top:8px}
+/* dialogs: settings and account */
+.dlghead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.dlghead h2{margin:0}
+dialog.sidedlg{width:min(480px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow-y:auto}
+dialog .fold,.panel .fold{margin-top:10px}
+#acctDlg .row{margin-top:8px}
+/* bubble buttons: 4 up front, the rest under More */
+.pop .acts.a4{grid-template-columns:1fr 1.25fr 1fr 1fr}
+.pop .acts a.btn{min-height:34px;font-size:12.5px;padding:2px 4px;border-radius:8px;color:var(--ink);font-weight:600}
+.pop .acts button[aria-expanded=true]{border-color:var(--accent);color:var(--accent)}
+.moreacts{border-top:1px solid var(--line);margin-top:8px;padding-top:2px}.moreacts .links{margin-top:6px}
+.snap img{aspect-ratio:252/120}
 @media(max-width:760px){
  #map.popopen .leaflet-control-zoom,#map.popopen .leaflet-control-layers,#map.popopen .leaflet-control-scale,#map.popopen .rangectl{opacity:0;pointer-events:none}
  .leaflet-control-zoom,.leaflet-control-layers,.leaflet-control-scale,.rangectl{transition:opacity .15s}
  .lede{display:none}
- .tabs{top:0;margin:0 -16px;padding:0 16px}
- .app{grid-template-columns:1fr;grid-template-rows:56dvh auto;height:auto}
- #map{grid-row:1;height:56dvh}
- .panel{grid-row:2;border-right:0;overflow:visible;padding:16px}
- h1{font-size:30px}
+ /* map fills the screen; the panel is a sheet over it that you drag up and down */
+ .app{display:block;height:100dvh}
+ #map{position:fixed;inset:0;height:auto}
+ #map .leaflet-bottom{bottom:var(--sheet-off,0px);transition:bottom .22s ease}
+ .panel{position:fixed;left:0;right:0;bottom:0;z-index:1100;height:50dvh;border-right:0;border-top:1px solid var(--line);border-radius:16px 16px 0 0;box-shadow:0 -6px 24px #0005;
+  padding:0 16px 20px;gap:10px;overflow-y:auto;overscroll-behavior:contain;transition:height .22s ease}
+ .panel.dragging,.panel.dragging~#map .leaflet-bottom{transition:none}
+ .grab{display:block;position:sticky;top:0;z-index:6;height:22px;margin:0 -16px -8px;background:var(--panel);cursor:grab;touch-action:none;border-radius:16px 16px 0 0}
+ .grab::before{content:"";position:absolute;left:50%;top:8px;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:var(--muted);opacity:.6}
+ .top h1{touch-action:none}
+ .tabs{top:14px;margin:0 -16px;padding:0 16px}
+ h1{font-size:26px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
 <div class="app">
- <aside class="panel">
-  <header>
+ <aside class="panel" id="panel">
+  <div class="grab" id="grab" role="button" tabindex="0" aria-label="Show more or less of the panel"></div>
+  <header class="top">
    <h1>FPV <b>Spot</b> Finder</h1>
+   <div class="hbtns">
+    <button type="button" id="acctBtn" class="acct" hidden>Sign in</button>
+    <button type="button" id="setBtn" class="icon" aria-label="Settings" title="Settings"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+   </div>
    <p class="lede">Finds open ground, bandos, quarries and hills nearby, scores them, and flags airfields and places to avoid.</p>
   </header>
   <form class="search" id="searchForm">
-   <input type="search" id="q" placeholder="Town, lat, lon or map link" autocomplete="off" aria-label="Search location">
+   <input type="search" id="q" placeholder="Town, lat, lon or map link" autocomplete="off" aria-label="Search location" enterkeyhint="search">
    <button type="submit">Go</button>
+   <button type="button" id="locBtn" class="icon" aria-label="Use my location" title="Use my location"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg></button>
   </form>
-  <div class="row">
-   <button type="button" id="locBtn">Use my location</button>
+  <div class="row acts2">
    <button type="button" id="pickBtn">Pick a point</button>
+   <button type="button" id="scanBtn" class="primary">Scan map centre</button>
   </div>
-  <button type="button" id="scanBtn" class="primary">Scan map centre</button>
-  <div class="opts">
-   <label class="wide">Flying style
-    <select id="style">
-     <option value="all">All-round</option>
-     <option value="freestyle">Freestyle: bandos, lots, obstacles</option>
-     <option value="cinematic">Cinematic / cruising: views, beaches, hills</option>
-     <option value="mountain">Mountain surfing / dives: steep terrain</option>
-     <option value="whoop">Tiny whoop: small quiet spots</option>
-    </select>
-    <small>Changes which spots score highest.</small>
-   </label>
-   <label>Search around
-    <select id="radius"><option value="2000">2 km</option><option value="4000" selected>4 km</option><option value="7000">7 km</option><option value="10000">10 km</option><option value="15000">15 km (slower)</option><option value="20000">20 km (slow)</option><option value="30000">30 km (very slow)</option></select>
-    <small>Distance from the map centre or your pin.</small>
-   </label>
-   <label>Airport no-fly ring
-    <select id="airBuf"><option value="5000">5 km</option><option value="8000">8 km</option><option value="9000" selected>9 km (Thai rule)</option></select>
-    <small>Spots closer to an airport are no-fly. Tap ✈ on the map to ignore one.</small>
-   </label>
-  </div>
-  <details class="more">
-   <summary>More settings</summary>
-   <div class="opts">
-   <h3 class="grp wide">Which spots to look for</h3>
-   <label class="wide">Smallest spot
-    <select id="minArea"><option value="2000">0.2 ha (about 45 × 45 m)</option><option value="5000" selected>0.5 ha (about 70 × 70 m)</option><option value="20000">2 ha (about 140 × 140 m)</option><option value="100000">10 ha (about 300 × 300 m)</option></select>
-    <small>Smaller places are left out.</small>
-   </label>
-   <label class="chk wide"><input type="checkbox" id="useWd" checked><span>Abandoned places from Wikidata<small>Adds abandoned buildings, ruins and ghost towns that are not on the map.</small></span></label>
-   <p class="hint">Bandos anywhere: turn on <b>Bandos (OpenStreetMap)</b> in the layers button at the top right of the map. Abandoned buildings, ruins and old factories then show wherever you move the map, and you can save, hide or photograph them.</p>
-   <label class="chk wide"><input type="checkbox" id="useLc" checked><span>Open land from satellite photos<small>Finds fields, empty lots and cleared land that are not on the map. A little slower.</small></span></label>
-   <h3 class="grp wide">Leave out</h3>
-   <label class="chk wide"><input type="checkbox" id="skipWater" checked><span>Lakes and reservoirs<small>Flying over water: a crash means a lost quad.</small></span></label>
-   <label class="chk wide"><input type="checkbox" id="skipPriv" checked><span>Private land<small>Golf courses, resorts, hotel and school grounds, fenced or private places. Bandos are kept.</small></span></label>
-   <label class="chk wide"><input type="checkbox" id="hideRestricted" checked><span>No-fly spots<small>Spots inside airport rings, military areas and other no-fly zones.</small></span></label>
-   <h3 class="grp wide">On the map</h3>
-   <label class="chk wide"><input type="checkbox" id="showHaz" checked><span>Show hazards<small>Airport rings, power lines, military areas, parks and private land.</small></span></label>
-   <h3 class="grp wide">Ignored no-fly zones</h3>
-   <ul id="ignList" class="ignlist wide"></ul>
-   <h3 class="grp wide">Official airspace (optional)</h3>
-   <label class="wide">OpenAIP key
-    <input type="text" id="oaipKey" placeholder="Paste your free openaip.net key" autocomplete="off" autocapitalize="off" spellcheck="false">
-    <small>Marks official no-fly and restricted zones. Get a free key on <a href="https://www.openaip.net" target="_blank" rel="noopener">openaip.net</a>. Saved only on this device.</small>
-   </label>
-   </div>
-  </details>
   <div id="status" class="status" role="status">Search a place or pan the map, then scan.</div>
   <div id="airInfo" class="status" hidden></div>
   <button type="button" id="retryBtn" hidden>Retry the spot checks</button>
+  <div class="opts">
+   <label>Flying style
+    <select id="style">
+     <option value="all">All-round</option>
+     <option value="freestyle">Freestyle</option>
+     <option value="cinematic">Cinematic</option>
+     <option value="mountain">Mountain surfing</option>
+     <option value="whoop">Tiny whoop</option>
+    </select>
+   </label>
+   <label>Search around
+    <select id="radius"><option value="2000">2 km</option><option value="4000" selected>4 km</option><option value="7000">7 km</option><option value="10000">10 km</option><option value="15000">15 km (slower)</option><option value="20000">20 km (slow)</option><option value="30000">30 km (very slow)</option></select>
+   </label>
+  </div>
   <section id="wx" class="wx" hidden></section>
   <details id="rules" class="wx rules" hidden></details>
   <nav class="tabs">
@@ -272,39 +281,17 @@ dialog h2{margin:0;font:700 24px/1.1 "Barlow Condensed",sans-serif}
    <h2 class="sub">Saved spots</h2>
    <ol id="mineList" class="list"></ol>
    <p class="empty">Long-press the map (right-click on a computer) to drop a pin, then save it as your spot or scan around it.</p>
-   <div class="row">
-    <button type="button" id="exportBtn">Export JSON</button>
-    <label class="btn">Import JSON<input type="file" id="importFile" accept=".json,application/json" hidden></label>
-   </div>
    <p class="hint" id="tasteSum"></p>
-   <h2 class="sub">Sync between devices</h2>
-   <p class="hint">Keeps your saved spots, flights, hidden spots and place lists the same on your phone and computer. They are kept in a secret Gist on your GitHub account.
-    <a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=FPV%20Spot%20Finder" target="_blank" rel="noopener">Make a token</a> with only the “gist” box ticked (choose “No expiration”), then paste it here once on each device.</p>
-   <input type="password" id="ghTok" placeholder="Paste your GitHub token (gist only)" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="GitHub token for sync">
-   <div class="row" style="margin-top:8px"><button type="button" id="syncBtn">Sync now</button><button type="button" id="syncOff">Stop syncing here</button></div>
-   <p class="status" id="syncStatus"></p>
-   <h2 class="sub">Community map</h2>
-   <p class="hint">Spots shared by other FPV pilots. Turn on <b>Community spots</b> in the layers button on the map to see them. Everything you share is public: a position, a name, your notes and any photos you add, under your first name.</p>
-   <div id="commBox"></div>
-   <p class="status" id="commStatus"></p>
    <div id="commAdmin" hidden>
     <h2 class="sub">Reported spots</h2>
     <p class="hint">Spots that pilots reported, or that hid themselves after three reports. Only you see this.</p>
     <ul id="repList" class="list"></ul>
    </div>
-   <h2 class="sub">Offline map areas</h2>
-   <p class="hint">Saves the satellite photos of the area on screen, so the map still shows in a field with no signal. Zoom to the area you will fly first. OpenStreetMap does not allow bulk downloads, so its street map only works offline where you have already looked.</p>
-   <button type="button" id="offBtn">Save the area on screen</button>
-   <p class="status" id="offStatus"></p>
-   <ul id="offList" class="list"></ul>
-   <h2 class="sub">Hidden spots <span id="nHidden"></span></h2>
+   <details class="more fold"><summary><span>Hidden spots <span id="nHidden"></span></span></summary>
    <p class="hint">Spots you marked “Not a good spot”. They stay hidden on every scan.</p>
    <p class="hint" id="hiddenSum"></p>
    <ul id="hiddenList" class="list"></ul>
-   <h2 class="sub">Place lists</h2>
-   <p class="hint">Add urbex or bando maps you have, for example a Google My Maps list exported as KML, a GPX file of waypoints, GeoJSON, or a CSV with lat and lon columns. Places show on the map and join the suggestions when you scan.</p>
-   <label class="btn">Import KML / GPX / GeoJSON / CSV<input type="file" id="listFile" accept=".kml,.gpx,.geojson,.json,.csv,.txt" hidden></label>
-   <ul id="lists" class="list"></ul>
+   </details>
   </div>
   <div id="tab-trip" hidden>
    <p class="hint">Add 1 to 5 spots with “Add to trip” in their bubble. The app puts them in a good order and saves the best-scored spot for golden hour.</p>
@@ -327,6 +314,69 @@ dialog h2{margin:0;font:700 24px/1.1 "Barlow Condensed",sans-serif}
  <input type="file" id="minePhotos" accept="image/*" multiple hidden>
 </div>
 
+<dialog id="setDlg" class="sidedlg" aria-labelledby="setTitle">
+ <div class="dlghead"><h2 id="setTitle">Settings</h2><button type="button" class="icon" data-close aria-label="Close">✕</button></div>
+ <div class="opts">
+  <h3 class="grp wide">Safety</h3>
+   <label class="wide">Airport no-fly ring
+    <select id="airBuf"><option value="5000">5 km</option><option value="8000">8 km</option><option value="9000" selected>9 km (Thai rule)</option></select>
+    <small>Spots closer to an airport are no-fly. Tap ✈ on the map to ignore one.</small>
+   </label>
+   <h3 class="grp wide">Which spots to look for</h3>
+   <label class="wide">Smallest spot
+    <select id="minArea"><option value="2000">0.2 ha (about 45 × 45 m)</option><option value="5000" selected>0.5 ha (about 70 × 70 m)</option><option value="20000">2 ha (about 140 × 140 m)</option><option value="100000">10 ha (about 300 × 300 m)</option></select>
+    <small>Smaller places are left out.</small>
+   </label>
+   <label class="chk wide"><input type="checkbox" id="useWd" checked><span>Abandoned places from Wikidata<small>Adds abandoned buildings, ruins and ghost towns that are not on the map.</small></span></label>
+   <p class="hint wide">Bandos anywhere: turn on <b>Bandos (OpenStreetMap)</b> in the layers button at the top right of the map. Abandoned buildings, ruins and old factories then show wherever you move the map, and you can save, hide or photograph them.</p>
+   <label class="chk wide"><input type="checkbox" id="useLc" checked><span>Open land from satellite photos<small>Finds fields, empty lots and cleared land that are not on the map. A little slower.</small></span></label>
+   <h3 class="grp wide">Leave out</h3>
+   <label class="chk wide"><input type="checkbox" id="skipWater" checked><span>Lakes and reservoirs<small>Flying over water: a crash means a lost quad.</small></span></label>
+   <label class="chk wide"><input type="checkbox" id="skipPriv" checked><span>Private land<small>Golf courses, resorts, hotel and school grounds, fenced or private places. Bandos are kept.</small></span></label>
+   <label class="chk wide"><input type="checkbox" id="hideRestricted" checked><span>No-fly spots<small>Spots inside airport rings, military areas and other no-fly zones.</small></span></label>
+   <h3 class="grp wide">On the map</h3>
+   <label class="chk wide"><input type="checkbox" id="showHaz" checked><span>Show hazards<small>Airport rings, power lines, military areas, parks and private land.</small></span></label>
+   <h3 class="grp wide">Ignored no-fly zones</h3>
+   <ul id="ignList" class="ignlist wide"></ul>
+   <h3 class="grp wide">Official airspace (optional)</h3>
+   <label class="wide">OpenAIP key
+    <input type="text" id="oaipKey" placeholder="Paste your free openaip.net key" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <small>Marks official no-fly and restricted zones. Get a free key on <a href="https://www.openaip.net" target="_blank" rel="noopener">openaip.net</a>. Saved only on this device.</small>
+   </label>
+  <h3 class="grp wide">Your data</h3>
+ </div>
+ <details class="more fold"><summary><span>Sync between devices</span></summary>
+   <p class="hint">Keeps your saved spots, flights, hidden spots and place lists the same on your phone and computer. They are kept in a secret Gist on your GitHub account.
+    <a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=FPV%20Spot%20Finder" target="_blank" rel="noopener">Make a token</a> with only the “gist” box ticked (choose “No expiration”), then paste it here once on each device.</p>
+   <input type="password" id="ghTok" placeholder="Paste your GitHub token (gist only)" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="GitHub token for sync">
+   <div class="row" style="margin-top:8px"><button type="button" id="syncBtn">Sync now</button><button type="button" id="syncOff">Stop syncing here</button></div>
+   <p class="status" id="syncStatus"></p>
+ </details>
+ <details class="more fold"><summary><span>Offline map areas</span></summary>
+   <p class="hint">Saves the satellite photos of the area on screen, so the map still shows in a field with no signal. Zoom to the area you will fly first. OpenStreetMap does not allow bulk downloads, so its street map only works offline where you have already looked.</p>
+   <button type="button" id="offBtn">Save the area on screen</button>
+   <p class="status" id="offStatus"></p>
+   <ul id="offList" class="list"></ul>
+ </details>
+ <details class="more fold"><summary><span>Place lists (KML, GPX, CSV)</span></summary>
+   <p class="hint">Add urbex or bando maps you have, for example a Google My Maps list exported as KML, a GPX file of waypoints, GeoJSON, or a CSV with lat and lon columns. Places show on the map and join the suggestions when you scan.</p>
+   <label class="btn">Import KML / GPX / GeoJSON / CSV<input type="file" id="listFile" accept=".kml,.gpx,.geojson,.json,.csv,.txt" hidden></label>
+   <ul id="lists" class="list"></ul>
+ </details>
+ <details class="more fold"><summary><span>Back up my spots</span></summary>
+   <p class="hint">Save your spots, flights and notes as a file, or load them back.</p>
+   <div class="row">
+    <button type="button" id="exportBtn">Export JSON</button>
+    <label class="btn">Import JSON<input type="file" id="importFile" accept=".json,application/json" hidden></label>
+   </div>
+ </details>
+</dialog>
+<dialog id="acctDlg" aria-labelledby="acctTitle">
+ <div class="dlghead"><h2 id="acctTitle">Community map</h2><button type="button" class="icon" data-close aria-label="Close">✕</button></div>
+   <p class="hint">Spots shared by other FPV pilots. Turn on <b>Community spots</b> in the layers button on the map to see them. Everything you share is public: a position, a name, your notes and any photos you add, under your first name.</p>
+   <div id="commBox"></div>
+   <p class="status" id="commStatus"></p>
+</dialog>
 <dialog id="dlg">
  <form method="dialog" id="dlgForm">
   <h2 id="dlgTitle">Save spot</h2>
@@ -1400,11 +1450,12 @@ async function weather(lat,lon){
   const all=w.hourly.time.map((tm,i)=>({t:Date.parse(tm+'Z')-off*1000,h:tm.slice(11,13),g:w.hourly.wind_gusts_10m[i],p:w.hourly.precipitation_probability[i]??0}));
   const i0=Math.max(0,all.findIndex(h=>h.t+36e5>now)),hrs=all.slice(i0,i0+8);
   const mx=Math.max(50,...hrs.map(h=>h.g)),u80=(w.hourly.wind_speed_80m||[])[i0],u120=(w.hourly.wind_speed_120m||[])[i0];
-  box.innerHTML=`<div class="wx-top"><span class="wx-big">${Math.round(c.wind_speed_10m)} <small>km/h wind</small></span><span class="wx-big">${Math.round(g)} <small>gusts</small></span>
+  box.innerHTML=`<details class="wxd"${store.get('fpv.wxOpen',false)?' open':''}><summary><div class="wx-top"><span class="wx-big">${Math.round(c.wind_speed_10m)} <small>km/h wind</small></span><span class="wx-big">${Math.round(g)} <small>gusts</small></span>
    <span title="Wind from ${Math.round(c.wind_direction_10m)}°" style="display:inline-block;transform:rotate(${c.wind_direction_10m+180}deg);font-size:20px">↑</span>
-   <span class="verdict" style="background:${v[1]}">${v[0]}</span></div>
+   <span class="verdict" style="background:${v[1]}">${v[0]}</span></div></summary><div class="wxbody">
    <div class="hours" aria-label="Gusts, next 8 hours">${hrs.map(h=>`<div title="${h.g} km/h gusts, ${h.p}% rain"><i style="height:${Math.round(h.g/mx*40)+2}px;background:${h.g<25?'var(--good)':h.g<40?'var(--ok)':'var(--bad)'}"></i>${h.h}h</div>`).join('')}</div>
-   <div class="status">${Math.round(c.temperature_2m)}°C · gusts for the next 8 hours · Open-Meteo</div>${u120!=null?`<div class="status">Higher up now: ${Math.round(u80)} km/h at 80 m, <b class="${u120>=40?'down':''}">${Math.round(u120)} km/h at 120 m</b>${u120>=40?' · strong up high: keep long-range flights short':''}</div>`:''}${sunHTML(lat,lon,w.utc_offset_seconds)}${planHTML(w,lat,lon)}`;
+   <div class="status">${Math.round(c.temperature_2m)}°C · gusts for the next 8 hours · Open-Meteo</div>${u120!=null?`<div class="status">Higher up now: ${Math.round(u80)} km/h at 80 m, <b class="${u120>=40?'down':''}">${Math.round(u120)} km/h at 120 m</b>${u120>=40?' · strong up high: keep long-range flights short':''}</div>`:''}${sunHTML(lat,lon,w.utc_offset_seconds)}${planHTML(w,lat,lon)}</div></details>`;
+  box.querySelector('.wxd').ontoggle=e=>store.set('fpv.wxOpen',e.target.open);
   box.hidden=false;
  }catch(e){console.warn(e);box.innerHTML=sunHTML(lat,lon,null);box.hidden=false}
 }
@@ -1646,13 +1697,14 @@ async function fillTnote(el){const[lat,lon]=el.dataset.ll.split(',').map(Number)
  catch(e){console.warn(e)}
  if(!el.isConnected)return;
  el.innerHTML=out.length?out.join(''):'<span class="status">Could not load the wind higher up or the hills here.</span>';
+ const det=el.closest('details.sect');if(det&&el.querySelector('.warnline'))det.open=true;
  const lp=el.closest('.leaflet-popup');if(lp)fitPopup(lp)}
 
 /* ---------- where to fly: saved spots ranked by the forecast, quiet hours and golden hour ---------- */
 let whereAt=0;
 function focusMine(m){let done=false;const open=()=>{if(done)return;done=true;mineLayer.eachLayer(l=>{const c=l.getLatLng&&l.getLatLng();if(c&&Math.abs(c.lat-m.lat)<1e-7&&Math.abs(c.lng-m.lon)<1e-7)l.openPopup()})};
  map.once('moveend',()=>setTimeout(open,80));setTimeout(open,1200);map.setView([m.lat,m.lon],Math.max(map.getZoom(),15));
- if(innerWidth<=760)$('#map').scrollIntoView({behavior:'smooth'})}
+ toMap()}
 // the best window at one spot today or tomorrow
 function spotPlan(m,w,real){const off=w.utc_offset_seconds||0,now=Date.now(),sn=m.snap||{};
  const k=d=>Math.floor((+d+off*1000)/864e5),hrs=hoursOf(w,m.lat,m.lon,real).filter(h=>k(h.t)-k(now)<=1);
@@ -1760,7 +1812,7 @@ async function scan(lat,lon){
  store.set('fpv.last',{lat,lon});setProj(lat,lon);clearPin();setPicking(false);btn.disabled=true;$('#retryBtn').hidden=true;$('#airInfo').hidden=true;
  if(scanCircle)scanCircle.remove();
  scanCircle=L.circle([lat,lon],{radius:r,color:'#ff5a1f',weight:1.5,dashArray:'6 6',fill:false,interactive:false}).addTo(map);
- map.fitBounds(scanCircle.getBounds(),{padding:[10,10]});
+ map.fitBounds(scanCircle.getBounds(),{paddingTopLeft:[10,10],paddingBottomRight:[10,10+sheetCover()]});
  weather(lat,lon);showRules(lat,lon);
  const big=r>10000,t0=Date.now(),tick=setInterval(()=>status(`Searching OpenStreetMap${$('#useWd').checked?' and Wikidata':''}… ${Math.round((Date.now()-t0)/1000)} s (${big?'large areas can take 2–3 minutes':'public servers can take up to a minute'})`),500);
  // every source is tried up to 3 times: slower, but a busy server does not silently drop results
@@ -1973,21 +2025,24 @@ const popHead=(name,s,sub)=>`<div class="phead">${s?`<span class="badge" style="
  <div><h4>${esc(name)}</h4><div class="psub">${sub}</div></div></div>`;
 const popChips=(why,flags)=>why.length||flags.length?`<div class="chips">${why.map(w=>`<span class="chip yes">${esc(w)}</span>`).join('')}${flags.map(f=>`<span class="chip ${f[0]}">${esc(f[1])}</span>`).join('')}</div>`:'';
 const popSect=(title,html)=>html.trim()?`<details class="sect"><summary>${title}</summary>${html}</details>`:'';
-const popSun=(lat,lon)=>popSect('Sun times and directions',sunLine(lat,lon)+sunDirHTML(lat,lon));
+const popSun=(lat,lon,s)=>popSect('Wind and sun',tnoteHTML(lat,lon,s)+sunLine(lat,lon)+sunDirHTML(lat,lon));
+// the 4 buttons every spot bubble starts with; the rest wait behind "More"
+const popMain=(first,ll,name)=>{const[la,lo]=ll.split(',');return`<div class="acts a4">${first}<a class="btn" href="${dirURL(la,lo)}" target="_blank" rel="noopener">Directions</a><button type="button" data-act="share" data-ll="${ll}" data-name="${name}">Share</button><button type="button" data-act="more" aria-expanded="false" aria-label="More actions" title="More actions">More</button></div>`};
+const popMore=(btns,la,lo)=>`<div class="moreacts" hidden><div class="acts">${btns}</div>${links(la,lo,true)}</div>`;
 function popup(s){
  const ll=`${s.ll.lat.toFixed(5)},${s.ll.lon.toFixed(5)}`,nm=esc(s.name||s.label);
  return `<div class="pop">${popHead(s.name||s.label,s,`${s.name?esc(s.label)+' · ':''}${esc(styleNow().name)} ${accBadge(s)}${s.restricted?' <b class="down">no-fly</b>':''}`)}
  <div class="snap"><img src="${satImg(s.ll.lat,s.ll.lon,spotHalf(s),504,300)}" width="252" height="150" alt="Satellite view around this spot" crossorigin="anonymous"><i></i></div>
  ${missLine(s)}${popChips(s.why,s.flags)}
- ${s.desc?`<p>${esc(s.desc)}</p>`:''}${bestTimeHTML(s,s.ll.lat,s.ll.lon)}${tnoteHTML(s.ll.lat,s.ll.lon,s)}
- ${popSect('Getting there and people',getThere(s,s.ll.lat,s.ll.lon)+busyHTML(s))}${popSun(s.ll.lat,s.ll.lon)}
+ ${s.desc?`<p>${esc(s.desc)}</p>`:''}${bestTimeHTML(s,s.ll.lat,s.ll.lon)}
  ${s.restricted&&s.blk&&s.blk.length&&current.H&&!current.H.restored?`<div class="row">${s.blk.map(b=>ignBtn(b.kind,b.name,b.ll,'Ignore '+esc(b.name))).join('')}</div><div class="status">Only if it is closed or you have permission to fly there.</div>`:''}
  ${!s.checked&&current.H&&!current.H.restored?`<div class="row"><button type="button" data-act="checkOne" data-id="${esc(s.id)}">Check this spot now</button></div><div class="status">Terrain, buildings and access are not checked yet, so they count as half.</div>`:''}
- ${calcHTML(s)}${srcNote(s)?`<div class="status">${srcNote(s).slice(3)}${s.wd?` · <a href="https://www.wikidata.org/wiki/${esc(s.wd)}" target="_blank" rel="noopener">Wikidata page</a>`:''}</div>`:''}
- <div class="acts"><button type="button" class="primary" data-act="save" data-id="${esc(s.id)}">Save</button><button type="button" data-act="fly" data-id="${esc(s.id)}">Flew here</button><button type="button" data-act="share" data-ll="${ll}" data-name="${nm}">Share</button>
-  <button type="button" data-act="sat" data-ll="${ll}">Satellite</button><button type="button" data-act="wb" data-ll="${ll}">Then and now</button><button type="button" data-act="range" data-ll="${ll}">Video range</button>
-  <button type="button" data-act="trip" data-ll="${ll}" data-name="${nm}" data-score="${s.score}">Add to trip</button><button type="button" class="quiet" data-act="hide" data-id="${esc(s.id)}">Not a good spot</button>${s.ownId||s.kind==='bando'?'':`<button type="button" data-act="bando" data-ll="${s.ll.lat.toFixed(6)},${s.ll.lon.toFixed(6)}" data-name="${nm}">It's a bando</button>`}</div>
- ${links(s.ll.lat,s.ll.lon,true)}</div>`;
+ ${popMain(`<button type="button" class="primary" data-act="save" data-id="${esc(s.id)}">Save</button>`,ll,nm)}
+ ${popMore(`<button type="button" data-act="fly" data-id="${esc(s.id)}">Flew here</button><button type="button" data-act="trip" data-ll="${ll}" data-name="${nm}" data-score="${s.score}">Add to trip</button><button type="button" data-act="sat" data-ll="${ll}">Satellite</button>
+  <button type="button" data-act="wb" data-ll="${ll}">Then and now</button><button type="button" data-act="range" data-ll="${ll}">Video range</button>${s.ownId||s.kind==='bando'?'':`<button type="button" data-act="bando" data-ll="${s.ll.lat.toFixed(6)},${s.ll.lon.toFixed(6)}" data-name="${nm}">It's a bando</button>`}
+  <button type="button" class="quiet" data-act="hide" data-id="${esc(s.id)}">Not a good spot</button>`,s.ll.lat,s.ll.lon)}
+ ${popSun(s.ll.lat,s.ll.lon,s)}${popSect('Getting there and people',getThere(s,s.ll.lat,s.ll.lon)+busyHTML(s))}
+ ${calcHTML(s)}${srcNote(s)?`<div class="status">${srcNote(s).slice(3)}${s.wd?` · <a href="https://www.wikidata.org/wiki/${esc(s.wd)}" target="_blank" rel="noopener">Wikidata page</a>`:''}</div>`:''}</div>`;
 }
 function scoreHelpHTML(){const st=styleNow(),r=v=>Math.round(v*10)/10;
  const types=Object.entries(st.base).filter(([k])=>k!=='closed').sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${esc(KIND_LABEL[k]||k)} ${v}`).join(' · ');
@@ -2020,7 +2075,7 @@ function getThere(s,lat,lon){const p=s.park&&s.park.d<=2000?s.park:null,a=s.acc,
  return`<div class="there"><b>Getting there:</b> ${bits.join(' · ')}<div class="links">${p?`<a href="${dirURL(p.lat,p.lon)}" target="_blank" rel="noopener">Directions to parking</a>`:''}<a href="${dirURL(lat,lon)}" target="_blank" rel="noopener">Directions to the spot</a></div></div>`}
 function focusSpot(s){let done=false;const open=()=>{if(!done){done=true;s.marker.openPopup()}};
  map.once('moveend',()=>setTimeout(open,80));setTimeout(open,1200); // open the bubble once the map has stopped moving, so it is sized and placed right
- map.setView([s.ll.lat,s.ll.lon],Math.max(map.getZoom(),16));if(innerWidth<=760)$('#map').scrollIntoView({behavior:'smooth'})}
+ map.setView([s.ll.lat,s.ll.lon],Math.max(map.getZoom(),16));toMap()}
 
 /* ---------- my spots ---------- */
 let mine=store.get('fpv.mine',[]),editing=null,rating=0;
@@ -2038,13 +2093,13 @@ function minePopup(m){const sn=m.snap,ll=`${m.lat.toFixed(5)},${m.lon.toFixed(5)
  <div class="snap"><img src="${satImg(m.lat,m.lon,sn?spotHalf(sn):150,504,300)}" width="252" height="150" alt="Satellite view around this spot" crossorigin="anonymous"><i></i></div>
  ${m.notes?`<p>${esc(m.notes)}</p>`:''}${flightsHTML(m)}
  ${sn?`${missLine(sn)}${popChips([],sn.flags||[])}${bestTimeHTML(sn,m.lat,m.lon)}`:`<div class="row"><button type="button" data-act="scanAt" data-ll="${ll}">Scan around it</button></div><div class="status">A scan checks this place and scores it.</div>`}
- ${!m.type&&!(sn&&sn.kind==='bando')?`<div class="row"><button type="button" data-act="bando" data-ll="${m.lat.toFixed(6)},${m.lon.toFixed(6)}">It's a bando</button></div>`:''}
  ${minePics(m)}
- ${tnoteHTML(m.lat,m.lon,sn)}
- ${sn?popSect('Getting there and people',getThere(sn,m.lat,m.lon)+busyHTML(sn)):''}${popSun(m.lat,m.lon)}
- ${sn?`${calcHTML(sn,sn.style)}<div class="status">Checked ${esc(sn.date)}</div>`:''}
- <div class="acts"><button type="button" class="primary" data-act="flyMine" data-id="${esc(m.id)}">Flew here</button><button type="button" data-act="edit" data-id="${esc(m.id)}">Edit</button><button type="button" data-act="addPic" data-id="${esc(m.id)}">Add photo</button>${commOn()?`<button type="button" data-act="shareComm" data-id="${esc(m.id)}">${m.commId?'Shared ✓':'Share with pilots'}</button>`:''}<button type="button" data-act="share" data-ll="${ll}" data-name="${esc(m.name)}">Share</button>
-  <button type="button" data-act="wb" data-ll="${ll}">Then and now</button><button type="button" data-act="range" data-ll="${ll}">Video range</button><button type="button" data-act="trip" data-ll="${ll}" data-name="${esc(m.name)}" data-score="${sn?sn.score:''}">Add to trip</button></div>${links(m.lat,m.lon,true)}</div>`}
+ ${popMain(`<button type="button" class="primary" data-act="flyMine" data-id="${esc(m.id)}">Flew here</button>`,ll,esc(m.name))}
+ ${popMore(`${commOn()?`<button type="button" data-act="shareComm" data-id="${esc(m.id)}">${m.commId?'Shared ✓':'Share with pilots'}</button>`:''}<button type="button" data-act="edit" data-id="${esc(m.id)}">Edit</button><button type="button" data-act="addPic" data-id="${esc(m.id)}">Add photo</button>
+  <button type="button" data-act="trip" data-ll="${ll}" data-name="${esc(m.name)}" data-score="${sn?sn.score:''}">Add to trip</button><button type="button" data-act="wb" data-ll="${ll}">Then and now</button><button type="button" data-act="range" data-ll="${ll}">Video range</button>
+  ${!m.type&&!(sn&&sn.kind==='bando')?`<button type="button" data-act="bando" data-ll="${m.lat.toFixed(6)},${m.lon.toFixed(6)}">It's a bando</button>`:''}`,m.lat,m.lon)}
+ ${popSun(m.lat,m.lon,sn)}${sn?popSect('Getting there and people',getThere(sn,m.lat,m.lon)+busyHTML(sn)):''}
+ ${sn?`${calcHTML(sn,sn.style)}<div class="status">Checked ${esc(sn.date)}</div>`:''}</div>`}
 function openDlg(o){
  editing=o;rating=o.rating||0;$('#dlgTitle').textContent=o.id?'Edit spot':'Save spot';
  $('#fType').innerHTML='<option value="">Let the scan decide</option>'+Object.entries(OWN_TYPES).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('');
@@ -2090,7 +2145,7 @@ function dropPin(ll){setPicking(false);const r=+$('#radius').value;
 function clearPin(){if(pin){pin.remove();pinCircle.remove();pin=pinCircle=null}}
 function setPicking(on){picking=on;$('#map').classList.toggle('picking',on);$('#pickBtn').classList.toggle('on',on);$('#pickBtn').textContent=on?'Cancel':'Pick a point';
  if(on)status('Tap the map where you want to search.')}
-$('#pickBtn').onclick=()=>{setPicking(!picking);if(picking&&innerWidth<=760)$('#map').scrollIntoView({behavior:'smooth'})};
+$('#pickBtn').onclick=()=>{setPicking(!picking);if(picking)toMap()};
 map.on('click',e=>{if(picking)dropPin(e.latlng)});
 map.on('contextmenu',e=>dropPin(e.latlng));
 addEventListener('keydown',e=>{if(e.key==='Escape'&&picking)setPicking(false)});
@@ -2376,9 +2431,12 @@ function renderComm(){const box=$('#commBox');if(!box)return;
  if(!commOn()){box.innerHTML='<p class="hint">Not set up yet. See SETUP.md in the project to connect a free Supabase project, or paste its two values below.</p>'+connHTML();wireConn();return}
  box.innerHTML=(me?`<p><b>${esc(myProf&&myProf.name||myName())}</b> <span class="who">signed in${myProf&&myProf.is_admin?' · you look after this map':''}${myProf&&myProf.banned?' · you cannot post':''}</span></p>
    <div class="row"><button type="button" id="signOutBtn">Sign out</button></div>`
-  :`<p class="hint">Sign in to add a spot, a photo or a report. You can look at the map without signing in.</p>
+  :`<p class="hint">Sign in to add a spot, a photo or a report. You can look at the shared spots without signing in.</p>
    <div class="row"><button type="button" class="primary" id="signInBtn">Sign in with Google</button></div>`)+connHTML();
  const i=$('#signInBtn');if(i)i.onclick=signIn;const o=$('#signOutBtn');if(o)o.onclick=signOut;
+ const a=$('#acctBtn');a.hidden=false;a.classList.toggle('in',!!me);
+ a.innerHTML=me?`<span class="av">${esc(myName()[0].toUpperCase())}</span><span class="nm">${esc(myProf&&myProf.name||myName())}</span>`:'Sign in';
+ a.title=me?'Your account and the community map':'Sign in with Google to share spots with other pilots';
  $('#commAdmin').hidden=!(myProf&&myProf.is_admin);wireConn()}
 const connHTML=()=>`<details class="conn"><summary class="hint">Connection (only this browser)</summary>
  <input type="text" id="sbUrlIn" placeholder="https://xxxx.supabase.co" value="${esc(store.get('fpv.sbUrl',''))}" autocomplete="off" spellcheck="false" aria-label="Supabase project URL">
@@ -2430,8 +2488,7 @@ function commPopup(p){const ll=`${p.lat.toFixed(6)},${p.lon.toFixed(6)}`,who=(p.
 let sharing=null,shareRating=0;
 function openShare(o){
  if(!commOn())return;
- if(!me){$('#tab-mine').hidden=false;commMsg('Sign in with Google first, then press \u201cShare with pilots\u201d again.',true);
-  document.querySelector('[data-tab="mine"]').click();$('#commBox').scrollIntoView({behavior:'smooth'});return}
+ if(!me){commMsg('Sign in with Google first, then press \u201cShare with pilots\u201d again.',true);$('#acctDlg').showModal();return}
  if(myProf&&myProf.banned)return status('You cannot post on the community map.',true);
  sharing=o;shareRating=o.rating||0;
  $('#shareTitle').textContent=o.id?'Edit the shared spot':'Share this spot';
@@ -2627,9 +2684,38 @@ function openShared(){
  history.replaceState(null,'',location.pathname+location.search); // a reload goes back to the normal start
  return true}
 
+/* ---------- phones: the panel is a sheet over a full-screen map ---------- */
+// three heights: peek (search and scan only), half, full. Drag the bar or the title, or tap the bar.
+var sheetSt='half',sheetDrag=null;
+function mob(){return innerWidth<=760}
+function peekH(){const st=$('#status');return Math.round(Math.min(innerHeight*.45,st.offsetTop+Math.min(st.offsetHeight,42)+12))} // up to two lines of the status
+function sheetPx(st){return st==='peek'?peekH():st==='full'?innerHeight-56:Math.round(innerHeight*.5)}
+function sheetCover(){return mob()?$('#panel').offsetHeight:0}
+function sheetOff(h){$('#map').style.setProperty('--sheet-off',(mob()?h:0)+'px')}
+function sheet(st){const pn=$('#panel');if(st)sheetSt=st;
+ if(!mob()){pn.style.height='';sheetOff(0);return}
+ const h=sheetPx(sheetSt);pn.style.height=h+'px';pn.dataset.sheet=sheetSt;if(sheetSt==='peek')pn.scrollTop=0;sheetOff(h);setPopMax()}
+function toMap(){if(mob()&&sheetSt!=='peek')sheet('peek')}
+// the middle of the map you can see, above the sheet
+function viewCenter(){if(!mob())return map.getCenter();const sz=map.getSize();return map.containerPointToLatLng([sz.x/2,Math.max(40,(sz.y-sheetCover())/2)])}
+function sheetDown(e,tap){if(!mob()||e.button>0)return;sheetDrag={y:e.clientY,h:$('#panel').offsetHeight,moved:false,tap};$('#panel').classList.add('dragging');e.currentTarget.setPointerCapture(e.pointerId)}
+function sheetMove(e){if(!sheetDrag)return;const dy=sheetDrag.y-e.clientY;if(Math.abs(dy)>5)sheetDrag.moved=true;if(!sheetDrag.moved)return;
+ const h=Math.max(peekH()*.8,Math.min(innerHeight-56,sheetDrag.h+dy));$('#panel').style.height=h+'px';sheetOff(h)}
+function sheetUp(){if(!sheetDrag)return;const d=sheetDrag,h=$('#panel').offsetHeight;sheetDrag=null;$('#panel').classList.remove('dragging');
+ if(!d.moved){if(d.tap)sheet(sheetSt==='peek'?'half':sheetSt==='half'?'full':'peek');return}
+ const dir=h-d.h,order=['peek','half','full'];
+ // a short flick is enough to go one step; otherwise the nearest height wins
+ let to=order.reduce((x,y)=>Math.abs(sheetPx(y)-h)<Math.abs(sheetPx(x)-h)?y:x);
+ if(to===sheetSt&&Math.abs(dir)>40)to=order[Math.max(0,Math.min(2,order.indexOf(sheetSt)+(dir>0?1:-1)))];
+ sheet(to)}
+for(const[el,tap]of[[$('#grab'),true],[$('.top h1'),false]]){el.addEventListener('pointerdown',e=>sheetDown(e,tap));el.addEventListener('pointermove',sheetMove);el.addEventListener('pointerup',sheetUp);el.addEventListener('pointercancel',sheetUp)}
+$('#grab').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();sheet(sheetSt==='peek'?'half':sheetSt==='half'?'full':'peek')}});
+addEventListener('resize',()=>sheet()); // first sized at the end of start-up
+
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-act]');if(!b)return;
+ if(b.dataset.act==='more'){const box=b.closest('.pop').querySelector('.moreacts');if(box){box.hidden=!box.hidden;b.setAttribute('aria-expanded',String(!box.hidden));fitPopup(b.closest('.leaflet-popup'))}return}
  if(b.dataset.act==='sat'){const[la,lo]=b.dataset.ll.split(',').map(Number);Object.values(bases).forEach(l=>map.removeLayer(l));bases.Satellite.addTo(map);map.setView([la,lo],17)}
  if(b.dataset.act==='ign'){const[la,lo]=b.dataset.ll.split(',').map(Number);ignAdd(b.dataset.kind,b.dataset.name,la,lo);return}
  if(b.dataset.act==='unign'){ignDrop(b.dataset.id);return}
@@ -2665,7 +2751,7 @@ document.addEventListener('click',e=>{
    .then(()=>status('Put back on the community map.')).catch(x=>status('Could not put it back: '+(x.message||x),true))}
  if(b.dataset.act==='commRep'){if(!me)return status('Sign in first to report a spot.',true);
   reporting=+b.dataset.id;$('#rErr').hidden=true;$('#rNote').value='';$('#repDlg').showModal()}
- if(b.dataset.act==='commGo'){const[la,lo]=b.dataset.ll.split(',').map(Number);map.setView([la,lo],17);if(innerWidth<=760)$('#map').scrollIntoView({behavior:'smooth'})}
+ if(b.dataset.act==='commGo'){const[la,lo]=b.dataset.ll.split(',').map(Number);map.setView([la,lo],17);toMap()}
  if(b.dataset.act==='commPic'){const d=$('#photoDlg');$('#photoImg').src=b.dataset.url;$('#photoNote').hidden=true;d.showModal()}
  if(b.dataset.act==='hideB'){const[la,lo]=b.dataset.ll.split(',').map(Number);
   hiddenSpots.push({id:'h'+Date.now().toString(36),t:Date.now(),lat:+la.toFixed(6),lon:+lo.toFixed(6),r:120,name:b.dataset.name||'Bando',kind:'bando',label:'Abandoned building (bando)',src:'osm',date:new Date().toISOString().slice(0,10)});
@@ -2679,7 +2765,7 @@ document.addEventListener('click',e=>{
  if(b.dataset.act==='fly'){const s=current.spots.find(x=>x.id===b.dataset.id);if(s)openFly({s})}
  if(b.dataset.act==='flyMine'){const m=mine.find(x=>x.id===b.dataset.id);if(m)openFly({m})}
  if(b.dataset.act==='delFlight'){const m=mine.find(x=>x.id===b.dataset.id);if(m&&confirm('Delete this flight from the log?')){const gone=(m.flights||[]).find(f=>f.id===b.dataset.f);if(gone)dropPhotos(gone);m.flights=(m.flights||[]).filter(f=>f.id!==b.dataset.f);markDel(b.dataset.f);m.t=Date.now();renderMine();rescore();map.closePopup()}}
- if(b.dataset.act==='offShow'){const a=offAreas.find(x=>x.id===b.dataset.id);if(a){map.fitBounds([[a.b.s,a.b.w],[a.b.n,a.b.e]]);if(innerWidth<=760)$('#map').scrollIntoView({behavior:'smooth'})}}
+ if(b.dataset.act==='offShow'){const a=offAreas.find(x=>x.id===b.dataset.id);if(a){map.fitBounds([[a.b.s,a.b.w],[a.b.n,a.b.e]]);toMap()}}
  if(b.dataset.act==='offDrop')dropArea(b.dataset.id);
  if(b.dataset.act==='edit'){const m=mine.find(x=>x.id===b.dataset.id);if(m)openDlg(m)}
  if(b.dataset.act==='dropList'){lists=lists.filter(l=>l.id!==b.dataset.id);markDel(b.dataset.id);renderLists();status('List removed.')}
@@ -2695,6 +2781,7 @@ $('#whereBtn').onclick=whereToFly;
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
  document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
  for(const t of ['results','mine','trip'])$('#tab-'+t).hidden=b.dataset.tab!==t;
+ if(mob()&&sheetSt==='peek')sheet('half');
  if(b.dataset.tab==='mine'&&mine.length&&Date.now()-whereAt>30*6e4)whereToFly()});
 $('#tripBtn').onclick=planTrip;$('#photoClose').onclick=()=>$('#photoDlg').close();
 $('#style').value=store.get('fpv.style','all');renderHelp();
@@ -2715,23 +2802,30 @@ $('#airBuf').onchange=()=>{store.set('fpv.airBuf',$('#airBuf').value);
  if(current.H&&current.H.restored)return status('Scan again to apply the new airport distance.');
  if(!current.H)return;current.spots.forEach(s=>score(s,current.H));render();refine()};
 $('#retryBtn').onclick=()=>{$('#retryBtn').hidden=true;refine()};
+$('#acctBtn').onclick=()=>{if(commOn()&&!me)signIn();else $('#acctDlg').showModal()};
+$('#setBtn').onclick=()=>$('#setDlg').showModal();
+document.addEventListener('click',e=>{const c=e.target.closest('[data-close]');if(c)c.closest('dialog').close()});
+for(const d of ['#setDlg','#acctDlg'])$(d).addEventListener('click',e=>{if(e.target!==e.currentTarget)return;const r=e.currentTarget.getBoundingClientRect();
+ if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.currentTarget.close()}); // a tap outside closes it
 for(const id of ['skipWater','skipPriv']){const el=$('#'+id);el.checked=store.get('fpv.'+id,true);el.onchange=()=>{store.set('fpv.'+id,el.checked);render();refine()}}
 // opening the score breakdown makes the popup taller: move the map so it stays in view
 // popups never grow taller than the map: they scroll inside, and the map moves so the top shows
 // bubbles: as tall as the map allows (minus room for the pointer, the map credits and a margin), and kept fully inside it
-const popRoom=()=>{const m=$('#map').getBoundingClientRect();return Math.max(180,Math.round(Math.min(m.height,innerHeight)-(innerWidth<=760?100:80)))};
-const setPopMax=()=>{L.Popup.prototype.options.maxHeight=popRoom()}; // read by Leaflet before it pans the map to a new bubble
+const popRoom=()=>{const m=$('#map').getBoundingClientRect();return mob()?Math.max(180,Math.round(innerHeight-peekH()-70)):Math.max(180,Math.round(Math.min(m.height,innerHeight)-80))};
+const setPopMax=()=>{L.Popup.prototype.options.maxHeight=popRoom();L.Popup.prototype.options.autoPanPaddingBottomRight=L.point(8,mob()?peekH()+16:26)}; // read by Leaflet before it pans the map to a new bubble
 setPopMax();addEventListener('resize',setPopMax);
 // the map changes height (phone address bar hiding or showing, rotating): resize an open bubble too
 map.on('resize',()=>{setPopMax();const p=map._popup;if(p&&p.isOpen()){p.update();fitPopup(p.getElement())}});
-function fitPopup(pop){if(!pop)return;const m=$('#map').getBoundingClientRect(),body=pop.querySelector('.leaflet-popup-content');
+function fitPopup(pop){if(!pop||!pop.isConnected)return;
+ if(map._panAnim&&map._panAnim._inProgress){map.once('moveend',()=>fitPopup(pop));return} // Leaflet is still moving the map to the bubble: measure after, or both moves add up
+ const m=$('#map').getBoundingClientRect(),body=pop.querySelector('.leaflet-popup-content');
  body.style.maxHeight=popRoom()+'px';body.style.overflowY='auto';
- const r=pop.getBoundingClientRect(),up=r.top-(m.top+8),down=r.bottom-(m.bottom-26);
+ const r=pop.getBoundingClientRect(),up=r.top-(m.top+8),down=r.bottom-(mob()?innerHeight-peekH()-16:m.bottom-26);
  if(up<0)map.panBy([0,up],{animate:false});else if(down>0)map.panBy([0,Math.min(down,up)],{animate:false})}
 document.addEventListener('toggle',e=>{const pop=e.target.closest&&e.target.closest('.leaflet-popup');if(pop&&e.target.open)fitPopup(pop)},true);
-map.on('popupopen',e=>{$('#map').classList.add('popopen');setTimeout(()=>fitPopup(e.popup.getElement()),60);setTimeout(()=>fitPopup(e.popup.getElement()),500)});
+map.on('popupopen',e=>{$('#map').classList.add('popopen');toMap();{const el=e.popup.getElement();if(el)el.querySelectorAll('img').forEach(i=>i.addEventListener('load',()=>fitPopup(el),{once:true}))}setTimeout(()=>fitPopup(e.popup.getElement()),60);setTimeout(()=>fitPopup(e.popup.getElement()),500)});
 map.on('popupclose',()=>$('#map').classList.remove('popopen')); // opening another bubble closes this one first, then adds it back
-Object.assign(L.Popup.prototype.options,{autoPanPaddingTopLeft:L.point(8,8),autoPanPaddingBottomRight:L.point(8,26)});
+Object.assign(L.Popup.prototype.options,{autoPanPaddingTopLeft:L.point(8,8)});setPopMax();
 // sunrise and sunset lines from the spot whose popup is open
 const sunLayer=L.layerGroup().addTo(map);
 map.on('popupopen',e=>{sunLayer.clearLayers();const el=e.popup.getElement();if(!el||!el.querySelector('.sundir'))return;
@@ -2743,7 +2837,7 @@ map.on('popupclose',()=>sunLayer.clearLayers());
 map.on('popupopen',e=>{const el=e.popup.getElement();if(el)el.querySelectorAll('.tnote').forEach(fillTnote)});
 $('#hideRestricted').checked=store.get('fpv.hideRestricted',true);
 $('#hideRestricted').onchange=()=>{store.set('fpv.hideRestricted',$('#hideRestricted').checked);render()};$('#showHaz').onchange=render;
-$('#scanBtn').onclick=()=>{const c=map.getCenter();scan(c.lat,c.lng)};
+$('#scanBtn').onclick=()=>{const c=viewCenter();scan(c.lat,c.lng)};
 let myPos=null;
 $('#sortBy').value=store.get('fpv.sortBy','score');
 $('#sortBy').onchange=()=>{store.set('fpv.sortBy',$('#sortBy').value);
@@ -2766,7 +2860,7 @@ $('#searchForm').addEventListener('submit',async e=>{
  if(m)return scan(+m[1],+m[2]);
  if(/^https?:\/\//i.test(q)){const ll=linkLL(q);
   if(!ll)return status(/goo\.gl/i.test(q)?'Short Google links hide the position. Open it, then copy the coordinates or the long link from the address bar.':'No coordinates in that link. Paste the coordinates instead.',true);
-  $('#q').value='';map.setView(ll,16);dropPin(L.latLng(ll));if(innerWidth<=760)$('#map').scrollIntoView({behavior:'smooth'});
+  $('#q').value='';map.setView(ll,16);dropPin(L.latLng(ll));toMap();
   return status('Pin placed where the link points. Scan around it, or mark a bando there.')}
  status('Looking up “'+q+'”…');
  try{const r=await (await fetch('https://photon.komoot.io/api/?limit=1&q='+encodeURIComponent(q))).json();
@@ -2774,7 +2868,7 @@ $('#searchForm').addEventListener('submit',async e=>{
   const[lo,la]=f.geometry.coordinates;scan(la,lo)}catch{status('Place search failed. Try lat, lon instead.',true)}
 });
 applying=true;renderMine();renderLists();renderHidden();rescore();applying=false;renderTrip();
-renderOff();offlineMap();
+renderOff();offlineMap();sheet();renderComm();
 if(syncTok()){syncMsg('Sync is on.');setTimeout(syncNow,1500)}else syncMsg('Sync is off.');
 // works offline and can be added to the home screen (needs https or localhost)
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});

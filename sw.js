@@ -3,7 +3,7 @@
 // Map tiles and satellite snapshots you have looked at: kept so the map still shows with a weak signal.
 // Satellite photos of areas saved for offline live in their own cache and are never trimmed.
 // Live data (OpenStreetMap search, weather, airspace) is never cached here.
-const APP = 'fpv-app-v3', TILES = 'fpv-tiles-v1', OFFLINE = 'fpv-offline-v1', MAX_TILES = 1500;
+const APP = 'fpv-app-v4', TILES = 'fpv-tiles-v1', OFFLINE = 'fpv-offline-v1', MAX_TILES = 1500;
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'];

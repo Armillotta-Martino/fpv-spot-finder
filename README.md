@@ -68,3 +68,4 @@ Suggestions only. The airfield rings are rough distances, not official no-fly zo
 Live: https://armillotta-martino.github.io/fpv-spot-finder/
 
 Run locally with `python -m http.server 8765` and open http://localhost:8765.
+- Tidier screens: on phones the map fills the screen and the panel is a sheet you drag up and down (or tap its bar); "Sign in" and the settings gear sit at the top; settings, sync, offline areas, place lists and backups live in the Settings window; spot bubbles show four buttons (Save, Directions, Share, More) with the rest under More, and the wind, sun and score details folded
