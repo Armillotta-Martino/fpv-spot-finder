@@ -40,6 +40,7 @@ A map app that suggests places to fly FPV: open ground, abandoned buildings, qua
 - Sun direction: a small compass and lines on the map show where the sun rises and sets for each spot
 - Getting there: nearest parking with walking time, whether a public road reaches the spot, and directions links
 - Finds bandos by their names too: Thai ร้าง, Italian "Ex …" (Ex Fornace, Ex Cava), rudere, dismesso, abbandonato, and English abandoned / derelict
+- Finds cleared land the yearly land cover map still calls "trees": compares 5 to 8 clear Sentinel-2 passes from the last year, drops passes that are shifted or hazy, and goes with the majority (contains modified Copernicus Sentinel data, served by Microsoft Planetary Computer, no key)
 - Then and now: older satellite photos of a spot from Esri's World Imagery archive (back to about 2010), with the date each photo was taken, to see whether a building site is stalled or a bando is still there
 - Busy times: schools, temples, churches, mosques, markets, stadiums, beaches and parks near a spot, with the hours they are usually busy; each spot shows its best calm, quiet time in the next 3 days
 - Video range: from a pin or a spot, shades where hills block the line of sight to the quad (10 to 120 m high, 1.5 to 10 km); terrain only, from AWS Terrain Tiles

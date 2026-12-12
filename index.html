@@ -228,7 +228,7 @@ dialog h2{margin:0;font:700 24px/1.1 "Barlow Condensed",sans-serif}
     <small>Smaller places are left out.</small>
    </label>
    <label class="chk wide"><input type="checkbox" id="useWd" checked><span>Abandoned places from Wikidata<small>Adds abandoned buildings, ruins and ghost towns that are not on the map.</small></span></label>
-   <label class="chk wide"><input type="checkbox" id="useLc" checked><span>Open land from satellite photos<small>Finds fields and empty lots that are not on the map. A little slower.</small></span></label>
+   <label class="chk wide"><input type="checkbox" id="useLc" checked><span>Open land from satellite photos<small>Finds fields, empty lots and cleared land that are not on the map. A little slower.</small></span></label>
    <h3 class="grp wide">Leave out</h3>
    <label class="chk wide"><input type="checkbox" id="skipWater" checked><span>Lakes and reservoirs<small>Flying over water: a crash means a lost quad.</small></span></label>
    <label class="chk wide"><input type="checkbox" id="skipPriv" checked><span>Private land<small>Golf courses, resorts, hotel and school grounds, fenced or private places. Bandos are kept.</small></span></label>
@@ -305,7 +305,7 @@ dialog h2{margin:0;font:700 24px/1.1 "Barlow Condensed",sans-serif}
   </div>
   <footer class="fine">
    Suggestions only. Airfield rings are rough distances, not official zones. Before you fly, check your country's drone rules, the official no-fly map and the landowner's permission.
-   Data: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, <a href="https://www.wikidata.org" target="_blank" rel="noopener">Wikidata</a>, Esri Sentinel-2 Land Cover (Impact Observatory), Open-Meteo, Photon.
+   Data: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, <a href="https://www.wikidata.org" target="_blank" rel="noopener">Wikidata</a>, Esri Sentinel-2 Land Cover (Impact Observatory), Copernicus Sentinel-2 via Microsoft Planetary Computer, Open-Meteo, Photon.
   </footer>
  </aside>
  <main id="map"></main>
@@ -785,6 +785,7 @@ function score(s,H){
  if(t.leisure==='nature_reserve'||t.boundary==='protected_area')flags.push(['warn','Reserves often ban drones']);
  if(t.leisure==='park')flags.push(['warn','Check park rules']);
  if(s.kind==='site')flags.push(['warn','Could be an active site: no entry']);
+ if(s.cleared)flags.push(['warn','Cleared land: could be a building site or private, check first']);
  if(s.kind==='water')flags.push(['warn','Over water a crash means a lost quad; launch from the shore']);
  if(s.kind==='dam')flags.push(['warn','Dams may be guarded: check signs and ask']);
  if(s.kind==='bando'||s.kind==='works')flags.push(['warn','Check it is safe and not fenced off']);
@@ -1063,6 +1064,58 @@ const lcIdx=(L,p)=>{const x=Math.floor((p[0]+L.r)/L.cw),y=Math.floor((L.r-p[1])/
 const lcP=(L,x,y)=>[(x+.5)*L.cw-L.r,L.r-(y+.5)*L.ch];
 const OPEN=c=>c===5||c===8||c===11;
 
+/* ---------- recent Sentinel-2 passes (Copernicus data, served by Microsoft Planetary Computer, no key) ----------
+   the yearly land cover map is sometimes wrong or out of date: dirt lots and cleared land can still say "trees".
+   NDVI (how green a pixel is) from several clear passes corrects it. */
+const S2_API='https://planetarycomputer.microsoft.com/api';
+async function getT(u,ms,opt={}){const ac=new AbortController(),to=setTimeout(()=>ac.abort(),ms);
+ try{const x=await fetch(u,{...opt,signal:ac.signal});if(!x.ok)throw new Error('HTTP '+x.status);return opt.json?await x.json():await x.blob()}finally{clearTimeout(to)}}
+// 5 clear passes from the last 5 months (what is there now), and 3 spread over the 7 months before (is it ever green?)
+function pickPasses(items,box){
+ const inRing=(x,y,g)=>{let c=false;for(let i=0,j=g.length-1;i<g.length;j=i++)if((g[i][1]>y)!==(g[j][1]>y)&&x<(g[j][0]-g[i][0])*(y-g[i][1])/(g[j][1]-g[i][1])+g[i][0])c=!c;return c};
+ const its=items.map(f=>{const g=f.geometry.type==='MultiPolygon'?f.geometry.coordinates.map(q=>q[0]):[f.geometry.coordinates[0]];
+  const cover=[[box[0],box[1]],[box[2],box[1]],[box[2],box[3]],[box[0],box[3]]].filter(([x,y])=>g.some(r=>inRing(x,y,r))).length;
+  return{id:f.id,t:+new Date(f.properties.datetime),tile:f.properties['s2:mgrs_tile'],cloud:f.properties['eo:cloud_cover'],cover}});
+ const pick=a=>{const now=Date.now(),day=864e5,out=[],take=(from,to,n)=>a.filter(x=>now-x.t>=from*day&&now-x.t<to*day&&!out.includes(x)).sort((x,y)=>x.cloud-y.cloud).slice(0,n).forEach(x=>out.push(x));
+  take(0,150,5);take(150,220,1);take(220,290,1);take(290,366,1);return out};
+ const full=its.filter(x=>x.cover===4);if(pick(full).length>=4)return pick(full);
+ const by={};its.forEach(x=>(by[x.tile]=by[x.tile]||[]).push(x)); // the area crosses image tiles: take some of each
+ return Object.values(by).sort((a,b)=>b.length-a.length).slice(0,4).flatMap(pick)}
+async function recentPasses(lat,lon,r){
+ const dLat=r/110540,dLon=r/(111320*Math.cos(lat*Math.PI/180)),box=[lon-dLon,lat-dLat,lon+dLon,lat+dLat],px=Math.min(1200,Math.round(2*r/10)); // same grid as the land cover
+ const iso=t=>new Date(t).toISOString().slice(0,19)+'Z';
+ const found=await getT(S2_API+'/stac/v1/search',30000,{json:true,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({collections:['sentinel-2-l2a'],bbox:box,
+  datetime:iso(Date.now()-366*864e5)+'/'+iso(Date.now()),limit:300,query:{'eo:cloud_cover':{lt:60}},fields:{include:['id','geometry','properties.datetime','properties.eo:cloud_cover','properties.s2:mgrs_tile'],exclude:['links','assets']}})});
+ const looks=(await Promise.all(pickPasses(found.features,box).map(async q=>{try{
+  const u=`${S2_API}/data/v1/item/bbox/${box.map(v=>v.toFixed(6)).join(',')}/${px}x${px}.png?collection=sentinel-2-l2a&item=${encodeURIComponent(q.id)}&assets=B04&assets=B08&assets=SCL&asset_as_band=true&rescale=1000,6000&rescale=1000,6000&rescale=0,255&resampling=nearest`;
+  const bmp=await createImageBitmap(await getT(u,60000)),cv=document.createElement('canvas');cv.width=bmp.width;cv.height=bmp.height;
+  const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.drawImage(bmp,0,0);const d=ctx.getImageData(0,0,cv.width,cv.height).data,nd=new Int8Array(cv.width*cv.height).fill(-128);
+  for(let i=0;i<nd.length;i++){const R=d[i*4],N=d[i*4+1],c=d[i*4+2];if(d[i*4+3]<255||c<4||c>7||c===6||N+R<40)continue;nd[i]=Math.round((N-R)/(N+R)*100)} // clear land only: no cloud, shadow, snow or water
+  return{t:q.t,nd}}catch{return null}}))).filter(Boolean).sort((a,b)=>b.t-a.t);
+ const ok=aligned(looks);return ok.length>=3?ok:null;
+}
+// now and then a pass is shifted by 50-100 m, or full of haze: drop the ones that do not match the typical picture
+function aligned(looks){if(looks.length<4)return looks;
+ const n=looks[0].nd.length,st=Math.max(1,Math.floor(n/20000))|1,idx=[],typ=[];
+ for(let i=0;i<n;i+=st){const v=looks.map(k=>k.nd[i]).filter(x=>x!==-128).sort((a,b)=>a-b);if(v.length>=3){idx.push(i);typ.push(v[v.length>>1])}}
+ const corr=k=>{let c=0,a=0,b=0,aa=0,bb=0,ab=0;idx.forEach((i,j)=>{const x=k.nd[i],y=typ[j];if(x===-128)return;c++;a+=x;b+=y;aa+=x*x;bb+=y*y;ab+=x*y});
+  const d=Math.sqrt((c*aa-a*a)*(c*bb-b*b));return c>200&&d>0?(c*ab-a*b)/d:0};
+ looks.forEach(k=>k.fit=corr(k));const good=looks.filter(k=>k.fit>=.75);return good.length>=3?good:looks}
+// correct the land cover where recent passes show bare ground: trees that are gone, and in the tropics
+// "fields" that were never green in a year (elsewhere ploughed fields are bare for whole seasons)
+function freshen(L,looks,lat){const {cls,W,H}=L,hit=new Uint8Array(W*H),trop=Math.abs(lat)<23.5;let last=0;
+ for(let i=0;i<W*H;i++){const c=cls[i];if(c!==2&&c!==4&&!(trop&&(c===5||c===11)))continue;
+  const v=[];for(const k of looks)if(k.nd[i]!==undefined&&k.nd[i]!==-128)v.push(k.nd[i]);
+  if(v.length<3)continue;
+  if(c===2||c===4){const a=v.slice(0,5).sort((x,y)=>x-y);if(a[Math.ceil((a.length-1)/2)]<28)hit[i]=1} // most of the newest passes say bare
+  else if(v.length>=5&&v.sort((x,y)=>y-x)[1]<28)hit[i]=1}
+ // single pixels and thin lines (roads, river banks) are not places to fly: keep only solid patches
+ L.fresh=new Uint8Array(W*H);
+ for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x;if(!hit[i])continue;let n=0;for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)n+=hit[i+a*W+b];
+  if(n>=6){if(cls[i]===2||cls[i]===4)L.fresh[i]=1;L.fresh[i]|=2;last++}}
+ for(let i=0;i<W*H;i++)if(L.fresh[i])cls[i]=8;
+ L.seen=looks[0].t;return last}
+
 /* share of open ground / trees / buildings / water inside a spot (or within its radius) */
 function lcStats(L,s){
  let bb,test;
@@ -1087,15 +1140,15 @@ function lcSpots(L,spots,minArea,r){
  const {cls,W,H}=L,cell=L.cw*L.ch,grp=c=>c===8||c===11?1:c===5?2:0;
  const lab=new Int32Array(W*H),stack=new Int32Array(W*H),blobs=[];
  for(let i=0;i<W*H;i++){const g=grp(cls[i]);if(!g||lab[i])continue;
-  const id=blobs.length+1;let sp=0,n=0,sx=0,sy=0,bare=0,minx=W,miny=H,maxx=0,maxy=0;
+  const id=blobs.length+1;let sp=0,n=0,sx=0,sy=0,bare=0,gone=0,minx=W,miny=H,maxx=0,maxy=0;
   stack[sp++]=i;lab[i]=id;
-  while(sp){const j=stack[--sp],x=j%W,y=(j/W)|0;n++;sx+=x;sy+=y;if(cls[j]===8)bare++;
+  while(sp){const j=stack[--sp],x=j%W,y=(j/W)|0;n++;sx+=x;sy+=y;if(cls[j]===8)bare++;if(L.fresh&&L.fresh[j]&1)gone++;
    if(x<minx)minx=x;if(x>maxx)maxx=x;if(y<miny)miny=y;if(y>maxy)maxy=y;
    if(x>0&&!lab[j-1]&&grp(cls[j-1])===g){lab[j-1]=id;stack[sp++]=j-1}
    if(x<W-1&&!lab[j+1]&&grp(cls[j+1])===g){lab[j+1]=id;stack[sp++]=j+1}
    if(y>0&&!lab[j-W]&&grp(cls[j-W])===g){lab[j-W]=id;stack[sp++]=j-W}
    if(y<H-1&&!lab[j+W]&&grp(cls[j+W])===g){lab[j+W]=id;stack[sp++]=j+W}}
-  blobs.push({id,g,n,area:n*cell,cx:sx/n,cy:sy/n,bare:bare/n,bb:[minx,miny,maxx,maxy]});
+  blobs.push({id,g,n,area:n*cell,cx:sx/n,cy:sy/n,bare:bare/n,gone:gone/n,bb:[minx,miny,maxx,maxy]});
  }
  const OPENK=new Set(['open','meadow','farm','grass','park','lot','beach','reserve','quarry','water']);
  const big=blobs.filter(b=>b.area>=Math.max(minArea,10000)).sort((a,b)=>b.area-a.area).slice(0,300);
@@ -1110,8 +1163,8 @@ function lcSpots(L,spots,minArea,r){
   if(spots.some(s=>OPENK.has(s.kind)&&(s.poly?nearBB(p,s.bb,0)&&inPoly(p,s.poly):d2(p,s.p)<Math.max(100,Math.sqrt(s.area||0)/2))))continue;
   const ll={lat:P0.lat+p[1]/P0.ky,lon:P0.lon+p[0]/P0.kx};
   const kind=b.g===2?'farm':b.bare>.5?'lot':'open';
-  spots.push({id:'lc:'+b.id,src:'landcover',tags:{},kind,isPoint:false,name:'',ll,p,area:b.area,rings:[],poly:null,relief:null,bld:null,
-   label:b.g===2?'Fields (satellite)':b.bare>.5?'Bare ground (satellite)':'Open land (satellite)'});
+  spots.push({id:'lc:'+b.id,src:'landcover',tags:{},kind,isPoint:false,name:'',ll,p,area:b.area,rings:[],poly:null,relief:null,bld:null,cleared:b.gone>.3?L.seen:null,
+   label:b.g===2?'Fields (satellite)':b.gone>.3?'Cleared land (satellite)':b.bare>.5?'Bare ground (satellite)':'Open land (satellite)'});
   added++;
  }
  return added;
@@ -1658,6 +1711,7 @@ async function scan(lat,lon){
  // every source is tried up to 3 times: slower, but a busy server does not silently drop results
  const wdP=$('#useWd').checked?retry(()=>wikidata(lat,lon,r)).catch(()=>null):Promise.resolve([]);
  const lcP=$('#useLc').checked?retry(()=>landcover(lat,lon,r)).catch(()=>null):Promise.resolve(null);
+ const s2P=$('#useLc').checked?retry(()=>recentPasses(lat,lon,r)).catch(()=>null):Promise.resolve(null);
  const oaP=retry(()=>openaip(lat,lon,r,$('#oaipKey').value.trim()),e=>/key/.test(e.message)).catch(e=>({err:e.message}));
  try{
   const data=await overpass(buildQuery(lat,lon,r),big);clearInterval(tick);
@@ -1670,7 +1724,8 @@ async function scan(lat,lon){
   ownSpots(spots,r);
   H.missing=[];if(!wd)H.missing.push('Wikidata places');
   const lc=await lcP;
-  if(lc){lcSpots(lc,spots,minArea,r);for(const s of spots)s.lc=lcStats(lc,s)}
+  if(lc){const looks=await s2P;if(looks)freshen(lc,looks,lat);else H.missing.push('recent satellite passes');
+   lcSpots(lc,spots,minArea,r);for(const s of spots)s.lc=lcStats(lc,s)}
   else if($('#useLc').checked)H.missing.push('satellite land cover');
   spots.forEach(s=>score(s,H));
   current={spots,H,r};linkSaved();render();saveLast();
@@ -1685,7 +1740,7 @@ const status=(m,err)=>{const s=$('#status');s.textContent=m;s.classList.toggle('
 function saveLast(){const c=current;if(!c.H||c.H.restored)return;
  try{const top=new Set([...c.spots].sort((a,b)=>b.score-a.score).slice(0,80));
   const keep=c.spots.map(s=>({id:s.id,src:s.src,label:s.label,kind:s.kind,name:s.name,ll:{lat:+s.ll.lat.toFixed(6),lon:+s.ll.lon.toFixed(6)},
-   area:s.area,relief:s.relief,score:s.score,why:s.why,flags:s.flags,calc:s.calc,restricted:s.restricted,busy:s.busy,access:s.access,acc:s.acc,park:s.park,private:s.private,desc:s.desc,wd:s.wd,list:s.list,ownId:s.ownId,also:s.also,isPoint:s.isPoint,saved:s.saved,
+   area:s.area,relief:s.relief,score:s.score,why:s.why,flags:s.flags,calc:s.calc,restricted:s.restricted,busy:s.busy,access:s.access,acc:s.acc,park:s.park,private:s.private,desc:s.desc,wd:s.wd,list:s.list,ownId:s.ownId,cleared:s.cleared,also:s.also,isPoint:s.isPoint,saved:s.saved,
    rings:top.has(s)?s.rings.map(g=>g.map(p=>({lat:+p.lat.toFixed(5),lon:+p.lon.toFixed(5)}))):[]}));
   const L0={lat:P0.lat,lon:P0.lon,r:c.r,date:Date.now(),style:$('#style').value,spots:keep};
   // the map's hazards too (airfields, airspace, power lines...), so they still show after a reload; map points rounded to 10 cm
@@ -1900,7 +1955,7 @@ function scoreHelpHTML(){const st=styleNow(),r=v=>Math.round(v*10)/10;
  <li><b>Satellite shows trees or buildings</b> instead of open ground: −12</li></ul>
  <p class="status">No-fly spots (airports, military areas, royal palaces, prisons, official airspace) keep their score but are marked no-fly, and are hidden unless you untick “Hide no-fly spots”.</p>`}
 const renderHelp=()=>{$('#scoreHelp').innerHTML=scoreHelpHTML()};
-const srcNote=s=>s.src==='mine'?' · marked by you':s.src==='landcover'?' · found on satellite land cover, not on the map':s.src==='wikidata'?' · from Wikidata':s.src==='import'?' · from your list “'+esc(s.list)+'”':s.also==='wikidata'?' · also on Wikidata':s.also==='import'?' · also in your list':'';
+const srcNote=s=>s.src==='mine'?' · marked by you':s.cleared?` · the yearly land map says trees, but satellite passes up to ${new Date(s.cleared).toLocaleDateString(undefined,{month:'short',year:'numeric'})} show bare ground`:s.src==='landcover'?' · found on satellite land cover, not on the map':s.src==='wikidata'?' · from Wikidata':s.src==='import'?' · from your list “'+esc(s.list)+'”':s.also==='wikidata'?' · also on Wikidata':s.also==='import'?' · also in your list':'';
 // how to get there: nearest parking and whether a public road or track reaches the spot
 const dirURL=(la,lo)=>`https://www.google.com/maps/dir/?api=1&destination=${(+la).toFixed(6)},${(+lo).toFixed(6)}`;
 function getThere(s,lat,lon){const p=s.park&&s.park.d<=2000?s.park:null,a=s.acc,bits=[];
