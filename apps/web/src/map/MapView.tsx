@@ -31,7 +31,7 @@ export interface MapApi {
   zoom(): number;
   flyTo(lat: number, lon: number, zoom?: number): void;
   /** Move so a point sits in the middle of the part of the map the sheet or side card does not cover. */
-  reveal(lat: number, lon: number, pad: { bottom: number; left: number }, zoom?: number): void;
+  reveal(lat: number, lon: number, pad: { bottom: number; left: number; top?: number }, zoom?: number): void;
   fit(b: LngLatBoundsLike): void;
 }
 
@@ -89,7 +89,7 @@ export const MapView = forwardRef<MapApi, Props>(function MapView(props, ref) {
     reveal(lat, lon, pad, zoom) {
       const m = mapRef.current;
       if (!m) return;
-      m.easeTo({ center: [lon, lat], zoom: zoom ?? Math.max(m.getZoom(), 14), padding: { top: 70, right: 10, bottom: pad.bottom + 10, left: pad.left + 10 }, duration: 400 });
+      m.easeTo({ center: [lon, lat], zoom: zoom ?? Math.max(m.getZoom(), 14), padding: { top: pad.top ?? 70, right: 10, bottom: pad.bottom + 10, left: pad.left + 10 }, duration: 400 });
     },
     fit(b) {
       mapRef.current?.fitBounds(b, { padding: 40 });

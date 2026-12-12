@@ -11,3 +11,6 @@ create function storage.foldername(p text) returns text[] language sql immutable
 do $$ begin create role anon; exception when duplicate_object then null; end $$;
 do $$ begin create role authenticated; exception when duplicate_object then null; end $$;
 do $$ begin create role service_role bypassrls; exception when duplicate_object then null; end $$;
+-- as on Supabase: signed-in and anonymous callers may use auth.uid()
+grant usage on schema auth to anon, authenticated;
+grant execute on function auth.uid() to anon, authenticated;

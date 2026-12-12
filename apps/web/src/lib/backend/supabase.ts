@@ -132,7 +132,7 @@ export class SupabaseBackend implements Backend {
     return { id: r.id, spotKey: r.spot_key, userId: r.user_id, url: this.sb.storage.from(BUCKET).getPublicUrl(r.path).data.publicUrl, status: r.status, createdAt: r.created_at };
   }
   async photos(spotKey: string) {
-    const rows = ok(await this.sb.from('spot_photos').select('*').eq('spot_key', spotKey).order('created_at', { ascending: false }).limit(24)) as Row[];
+    const rows = ok(await this.sb.from('place_photos').select('*').eq('spot_key', spotKey).order('created_at', { ascending: false }).limit(24)) as Row[];
     return rows.map((r) => this.photo(r));
   }
   async addPhotos(spotKey: string, files: Blob[]) {
@@ -142,7 +142,7 @@ export class SupabaseBackend implements Backend {
       const path = `${uid}/${crypto.randomUUID()}.jpg`;
       const up = await this.sb.storage.from(BUCKET).upload(path, f, { contentType: 'image/jpeg', upsert: false });
       if (up.error) fail({ message: up.error.message });
-      const r = await this.sb.from('spot_photos').insert({ spot_key: spotKey, user_id: uid, path }).select('*').single();
+      const r = await this.sb.from('place_photos').insert({ spot_key: spotKey, user_id: uid, path }).select('*').single();
       if (r.error) {
         await this.sb.storage.from(BUCKET).remove([path]);
         fail(r.error);
@@ -152,10 +152,10 @@ export class SupabaseBackend implements Backend {
     return out;
   }
   async deletePhoto(id: number) {
-    const r = ok(await this.sb.from('spot_photos').select('path').eq('id', id).maybeSingle()) as Row | null;
+    const r = ok(await this.sb.from('place_photos').select('path').eq('id', id).maybeSingle()) as Row | null;
     if (!r) return;
     await this.sb.storage.from(BUCKET).remove([r.path]);
-    ok(await this.sb.from('spot_photos').delete().eq('id', id));
+    ok(await this.sb.from('place_photos').delete().eq('id', id));
   }
 
   async reviews(spotKey: string): Promise<Review[]> {
@@ -228,7 +228,7 @@ export class SupabaseBackend implements Backend {
   }
   async remove(target: ReportTarget, id: number) {
     if (target === 'photo') {
-      const r = (await this.sb.from('spot_photos').select('path').eq('id', id).maybeSingle()).data as Row | null;
+      const r = (await this.sb.from('place_photos').select('path').eq('id', id).maybeSingle()).data as Row | null;
       if (r) await this.sb.storage.from(BUCKET).remove([r.path]);
     }
     ok(await this.sb.rpc('mod_remove', { p_target: target, p_id: id }));

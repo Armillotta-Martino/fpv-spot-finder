@@ -63,6 +63,7 @@ export const t = {
   shareCopied: 'Link copied.',
   satellitePhoto: 'Satellite photo of the spot',
   whyScore: 'Why this score',
+  moreInfo: 'More',
   good: 'Good',
   watchOut: 'Watch out',
   whyNoFly: 'Why it is no-fly',

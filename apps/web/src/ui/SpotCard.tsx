@@ -8,7 +8,7 @@ import { t } from '../strings';
 import { useApp, type Pending } from './context';
 import { Icon } from './Icon';
 import { ReportForm, ReviewForm, PhotoPicker } from './forms';
-import { fmtWhen } from './time';
+import { fmtDay, fmtWhen } from './time';
 
 export interface CardData {
   ref: SpotRef;
@@ -57,8 +57,11 @@ export function SpotCard({ card, expanded, saved, flownOn, refreshKey, onPeek, o
   const key = card.ref.key;
 
   useLayoutEffect(() => {
+    // the collapsed sheet must reach just past the end of the short card, safe area included
     const el = peekEnd.current;
-    if (el) onPeek(el.offsetTop + 40);
+    const sheet = el?.closest('.sheet');
+    const body = el?.closest('.body') as HTMLElement | null;
+    if (el && sheet && body) onPeek(Math.ceil(el.getBoundingClientRect().top - sheet.getBoundingClientRect().top + body.scrollTop + parseFloat(getComputedStyle(body).paddingBottom) + 4));
   });
 
   useEffect(() => {
@@ -119,12 +122,13 @@ export function SpotCard({ card, expanded, saved, flownOn, refreshKey, onPeek, o
             {card.spot?.area ? ` · ${fmtArea(card.spot.area)}` : ''}
           </div>
           {restricted === true && <div className="flag no" data-testid="flag">✕ {t.noFly}</div>}
+          {restricted === true && noFly[0] && <div className="note" style={{ color: 'var(--bad-ink)', marginTop: 4 }}>{noFly[0]}</div>}
           {restricted === false && <div className="flag yes" data-testid="flag">✓ {t.okToFly}</div>}
           {restricted === null && <div className="flag unknown" data-testid="flag">{t.scan}…</div>}
         </div>
       </div>
       <img className="satimg" src={satImageUrl(card.ref.lat, card.ref.lon, half)} alt={t.satellitePhoto} loading="lazy" width={640} height={280} />
-      <div className="row" style={{ marginTop: 8, justifyContent: 'space-between' }}>
+      <div className="row" style={{ marginTop: 6, justifyContent: 'space-between', flexWrap: 'nowrap' }}>
         <span>
           {avg != null ? (
             <>
@@ -134,7 +138,11 @@ export function SpotCard({ card, expanded, saved, flownOn, refreshKey, onPeek, o
             <span className="note">{reviews ? t.noRating : t.loading}</span>
           )}
         </span>
-        {noFly[0] && <span className="note" style={{ color: 'var(--bad-ink)' }}>{noFly[0]}</span>}
+        {!expanded && (
+          <button type="button" className="btn ghost small" onClick={onExpand}>
+            {s ? t.whyScore : t.moreInfo} ›
+          </button>
+        )}
       </div>
       <div className="actions">
         <button type="button" className="btn" onClick={onToggleSave} aria-pressed={saved}>
@@ -148,12 +156,6 @@ export function SpotCard({ card, expanded, saved, flownOn, refreshKey, onPeek, o
         </button>
       </div>
       <div ref={peekEnd} />
-
-      {!expanded && (
-        <button type="button" className="btn ghost block" style={{ marginTop: 6 }} onClick={onExpand}>
-          {t.whyScore}
-        </button>
-      )}
 
       <div hidden={!expanded}>
         {(noFly.length > 0 || good.length > 0 || warn.length > 0) && (
@@ -271,7 +273,7 @@ export function SpotCard({ card, expanded, saved, flownOn, refreshKey, onPeek, o
             <a className="btn ghost" href={osmUrl} target="_blank" rel="noopener noreferrer">{t.report}: OpenStreetMap</a>
           ) : null}
         </div>
-        {flownOn && <p className="note">{t.flewHereDone(flownOn)}</p>}
+        {flownOn && <p className="note">{t.flewHereDone(fmtDay(flownOn))}</p>}
         {form === 'report' && card.place && <ReportForm target="place" id={card.place.id} onDone={() => setForm(null)} />}
         {form && typeof form === 'object' && <ReportForm target={form.report} id={form.id} onDone={() => setForm(null)} />}
         <p className="note" style={{ marginTop: 18 }}>{t.rulesNote}</p>

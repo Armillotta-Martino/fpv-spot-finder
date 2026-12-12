@@ -44,3 +44,48 @@ Choices the brief left to the builder ("your call"), and why. Newest at the bott
   for the best 10 visible unchecked spots after a scan and for any spot whose card is opened.
 - **Reason texts stay in the scoring package** (they are built with numbers inside them), in
   English, next to the rules; all other user-facing text is in `apps/web/src/strings.ts`.
+
+## Guest app
+
+- **"Sign in" opens the Profile sheet**, which for a guest shows the Google button on top and the
+  settings below. One screen for settings, as the brief asks, and guests can still change style,
+  airport distance and scan size.
+- **A scan covers the visible map, clipped to a square of the chosen scan size around the
+  centre, at most 6 tiles.** Zoomed far out it asks you to zoom in instead of firing dozens of
+  Overpass queries.
+- **No-fly scored spots are red dots without a number**; lakes and private places stay on the map
+  with their warnings in the card, so pilots see why they score low.
+- **Place search uses Photon** (komoot's free OpenStreetMap geocoder, no key). Coordinates and
+  Google Maps links are read in the browser without any request.
+- **Markers are DOM buttons clustered with supercluster**, not a WebGL symbol layer: each marker is
+  a real button (screen readers, keyboard, 44 px targets) and there are at most a few hundred.
+- **End-to-end tests use a mock backend** in the browser (`VITE_BACKEND=mock`) and recorded
+  Overpass answers, so they run offline, fast and the same every time. The mock's sign-in leaves
+  and reloads the page like the real Google sign-in, so "finish what you started" is tested.
+- **supabase-js is loaded only when first needed**, keeping it out of the first paint.
+- **The collapsed card holds name, score, fly status, satellite photo, rating and Save ·
+  Directions · Share**, sized to fit in 60% of a 667 px tall phone; the photo shrinks on short
+  screens. The map moves so the selected spot sits in the clear part above the card.
+
+## Accounts and community
+
+- **The old tables are widened, not replaced.** `place_photos` gets a `spot_key` (photos of any
+  spot) and `reports` gets `target`/`target_id` (reports on anything). Triggers fill the old
+  columns, so the old app keeps working while both are live.
+- **Two holes in the old rules are closed**: a pilot could set `is_admin`/`banned` on their own
+  profile, and could un-hide their own reported spot. Triggers now keep those columns for admins.
+- **Reports on OpenStreetMap spots link to OpenStreetMap** ("fix it at the source"); in-app
+  reports are for what pilots post: shared spots, photos, reviews, meetups and comments.
+- **Three reports hide anything** until a moderator puts it back or deletes it. Banning hides
+  everything the pilot posted.
+- **Rate limits, per pilot per day:** 30 shared spots, 60 photos (4 per spot), 50 reviews,
+  30 reports, 300 scan-cache tiles. Saved spots up to 2000, flights up to 5000.
+- **The shared scan cache**: anyone reads; signed-in pilots write; the server stamps who and when;
+  a tile can be replaced only when it is more than a day old; rows are capped at 600 kB.
+- **Saved spots, flights and settings are private**, even from the moderator.
+- **"Delete my account"** deletes the photo files from the browser first (the database cannot),
+  then one database call removes the sign-in and, by cascade, everything tied to it. Scan-cache
+  tiles stay (no personal data) without the writer's id.
+- **Pilots can still read each other's `is_admin`/`banned` flags**, because the old app reads its
+  own flags from the same table. Close this after the switch-over (a later migration can limit
+  reads of those two columns).

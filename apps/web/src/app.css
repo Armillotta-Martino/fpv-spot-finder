@@ -71,7 +71,7 @@ h3 { font-size: 19px; }
 .btn.primary { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--on-accent); }
 .btn.danger { color: var(--bad-ink); }
 .btn.ghost { background: transparent; border-color: transparent; }
-.btn.small { min-height: 40px; padding: 0 12px; font-size: 15px; }
+.btn.small { min-height: 44px; padding: 0 12px; font-size: 15px; }
 .btn.block { width: 100%; }
 .btn svg { flex: none; }
 .iconbtn {
@@ -185,7 +185,7 @@ h3 { font-size: 19px; }
 .flag.no { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad-ink); }
 .flag.yes { background: color-mix(in srgb, var(--good) 14%, transparent); color: var(--good-ink); }
 .flag.unknown { background: var(--soft); color: var(--muted); }
-.satimg { width: 100%; height: auto; aspect-ratio: 16 / 7; object-fit: cover; border-radius: 12px; margin-top: 10px; background: var(--soft); display: block; }
+.satimg { width: 100%; height: auto; max-height: 20vh; aspect-ratio: 16 / 7; object-fit: cover; border-radius: 12px; margin-top: 10px; background: var(--soft); display: block; }
 .actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
 .actions .btn { padding: 0 8px; }
 .stars { color: #e6a700; letter-spacing: 1px; }
@@ -223,7 +223,7 @@ h3 { font-size: 19px; }
 .tabs { display: flex; gap: 6px; margin: 10px 0; }
 
 /* ---------- toast and dialogs ---------- */
-.toast {
+.toast { pointer-events: none;
   position: absolute; left: 50%; transform: translateX(-50%); z-index: 60; background: var(--ink); color: var(--panel);
   padding: 10px 16px; border-radius: 12px; font-weight: 600; box-shadow: var(--shadow); max-width: calc(100% - 20px);
   bottom: calc(var(--bottom) + 20px);

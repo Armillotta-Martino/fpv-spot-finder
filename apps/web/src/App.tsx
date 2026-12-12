@@ -22,7 +22,7 @@ import { MySpots } from './ui/MySpots';
 import { ShareSpotForm } from './ui/ShareSpot';
 import { Moderation } from './ui/Moderation';
 import { MeetupForm, MeetupList, MeetupView } from './ui/Meetups';
-import { today } from './ui/time';
+import { fmtDay, today } from './ui/time';
 
 type SheetState =
   | { kind: 'spot'; key: string; auto?: Pending['action'] }
@@ -201,7 +201,7 @@ export function App() {
       await be.addFlight(p.spot, today());
       await refreshMine(user);
       open({ kind: 'spot', key: p.spot.key });
-      toast(t.flewHereDone(today()));
+      toast(t.flewHereDone(fmtDay(today())));
     } else if (p.action === 'share' && p.spot) open({ kind: 'share', spot: p.spot }, 'full');
     else if (p.action === 'meetup' && p.spot) open({ kind: 'newMeetup', spot: p.spot }, 'full');
     else if ((p.action === 'going' || p.action === 'comment') && p.extra?.meetup) {
@@ -365,10 +365,12 @@ export function App() {
   }, []);
   useEffect(() => {
     if (!card || snap === 'full' && !isDesktop()) return;
-    const sig = card.ref.key + snap;
+    // again when the sheet's height settles (the short card measures itself after the first paint)
+    const sig = card.ref.key + snap + Math.round(cover.current.bottom / 16);
     if (revealed.current === sig) return;
     revealed.current = sig;
-    const id = requestAnimationFrame(() => mapApi.current?.reveal(card.ref.lat, card.ref.lon, cover.current));
+    const top = (document.querySelector('header.top')?.getBoundingClientRect().bottom ?? 60) + 8;
+    const id = requestAnimationFrame(() => mapApi.current?.reveal(card.ref.lat, card.ref.lon, { ...cover.current, top: isDesktop() ? 70 : top }));
     const c = mapApi.current?.centre();
     if (c) writeUrl({ at: { lat: card.ref.lat, lon: card.ref.lon, zoom: Math.max(mapApi.current!.zoom(), 14) }, spot: card.ref.key, name: card.source === 'pin' ? card.title : undefined });
     return () => cancelAnimationFrame(id);
@@ -488,7 +490,7 @@ export function App() {
       try {
         await (await getBackend()).addFlight(spot, today());
         await refreshMine(user);
-        toast(t.flewHereDone(today()));
+        toast(t.flewHereDone(fmtDay(today())));
       } catch (e) {
         toast(errorText(e));
       }
