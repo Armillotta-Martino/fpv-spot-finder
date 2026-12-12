@@ -1,5 +1,5 @@
 -- Migration 0001: the v1 community schema, exactly as it runs on the live project today.
--- Safe to run again: it only adds what is missing. v2 changes live in 0002 onwards.
+-- Safe to run again: it only adds what is missing. Changes for the rebuild live in 0002 onwards.
 
 -- ---------------------------------------------------------------- people
 create table if not exists public.profiles (

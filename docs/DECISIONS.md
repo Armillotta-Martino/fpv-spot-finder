@@ -20,7 +20,7 @@ Choices the brief left to the builder ("your call"), and why. Newest at the bott
 - **`supabase/migrations/0001_v1_baseline.sql` is v1's `supabase/schema.sql`, unchanged.** It is
   already applied on the live project and is safe to run again. v1's own `supabase/schema.sql`
   and test files stay where they are (v1 is left alone); the migrations folder is the source of
-  truth for v2.
+  truth for the rebuild.
 - **Preview deploys come from Cloudflare Pages' own Git integration**, not from a GitHub Action:
   Cloudflare builds every pushed branch and gives it its own address, with no token to store in
   GitHub. A manual GitHub Pages workflow (`.github/workflows/pages.yml`) is the fallback.

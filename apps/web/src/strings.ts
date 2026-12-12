@@ -1,6 +1,6 @@
 // Every word the app shows, in one place, so other languages can come later.
 // Plain, short English a pilot understands on a field. Reasons inside a score come from
-// packages/scoring (they carry numbers); see docs/v2/SCORING.md.
+// packages/scoring (they carry numbers); see docs/SCORING.md.
 
 export const t = {
   appName: 'FPV Spot Finder',

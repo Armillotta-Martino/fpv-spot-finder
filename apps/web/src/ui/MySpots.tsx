@@ -20,7 +20,7 @@ export function MySpots({ saved, flights, onChanged, onOpen }: Props) {
   const [edit, setEdit] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const file = useRef<HTMLInputElement>(null);
-  const importedKey = `fpv2.imported.${app.user?.id}`;
+  const importedKey = `sf.imported.${app.user?.id}`;
   const [imported, setImported] = useState(() => store.get(importedKey, false));
 
   const run = async (fn: () => Promise<void>) => {

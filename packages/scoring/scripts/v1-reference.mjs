@@ -1,7 +1,7 @@
 // Runs v1's own parse() and score() (sliced out of the v1 index.html at the repository root) on
-// the recorded fixtures and saves the results. The v2 tests compare against these numbers.
+// the recorded fixtures and saves the results. The new tests compare against these numbers.
 //   node packages/scoring/scripts/v1-reference.mjs
-// v1 features that v2 leaves out are switched off here: learned taste, own-list bonus, ignored
+// v1 features that the rebuild leaves out are switched off here: learned taste, own-list bonus, ignored
 // airfields, satellite land cover, busy times, openAIP zones.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync, gzipSync } from 'node:zlib';

@@ -1,6 +1,6 @@
 # Architecture
 
-How FPV Spot Finder v2 is put together. For the decisions behind it see `DECISIONS.md`; for
+How the rebuilt FPV Spot Finder (version 1.0) is put together. For the decisions behind it see `DECISIONS.md`; for
 putting it live see `DEPLOY.md`; for how spots are scored see `SCORING.md`.
 
 ## Parts
@@ -11,7 +11,7 @@ packages/scoring/    pure TypeScript, no browser APIs: OpenStreetMap query, pars
                      candidate spots, scoring, no-fly checks
 supabase/            migrations, security rules (RLS) and their tests
 e2e/                 Playwright tests at iPhone, Android and desktop sizes
-docs/v2/             BRIEF, SCORING, ARCHITECTURE, DEPLOY, DECISIONS
+docs/                BRIEF, SCORING, ARCHITECTURE, DEPLOY, DECISIONS
 ```
 
 v1 (the single `index.html` at the repository root, with its icons, `sw.js` and `supabase/schema.sql`)

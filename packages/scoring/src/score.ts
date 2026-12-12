@@ -1,5 +1,5 @@
 // The score out of 100 and its reasons. Ported from v1's score() line by line; every number is
-// explained in docs/v2/SCORING.md. Left out on purpose (see SCORING.md, "Differences from v1"):
+// explained in docs/SCORING.md. Left out on purpose (see SCORING.md, "Differences from v1"):
 // satellite land cover, learned taste, the own-list bonus, ignored airfields, busy times and
 // the point-by-point table.
 import { KIND_LABEL, URBAN, type Kind } from './classify.ts';
@@ -75,7 +75,7 @@ export function scoreSpot(s: Spot, H: Hazards, settings: Settings = DEFAULT_SETT
     obsWhy = [ko[1]];
   }
   // open land with trees or a few structures is a playground: in freestyle it counts closer to a bando
-  // (v1 learned "trees" from satellite land cover, which comes later in v2, so this needs obs > 0.15 from the type)
+  // (v1 learned "trees" from satellite land cover, which comes later, so this needs obs > 0.15 from the type)
   let b0 = st.base[s.kind] ?? 10,
     play = 0;
   if (st.play && PLAY_KINDS.has(s.kind) && st.play > b0 && obs > 0.15) {

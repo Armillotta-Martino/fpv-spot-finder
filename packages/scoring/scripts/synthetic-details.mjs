@@ -1,5 +1,5 @@
 // Made-up detail-check results (terrain, buildings, fences, roads), assigned by spot order, so the
-// v1 reference and the v2 tests exercise every detail branch of the score in the same way.
+// v1 reference and the new tests exercise every detail branch of the score in the same way.
 // Which made-up result a spot gets depends only on its OpenStreetMap id.
 export function syntheticDetails(s) {
   let h = 0;

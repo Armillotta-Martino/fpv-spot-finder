@@ -35,8 +35,8 @@ type SheetState =
   | { kind: 'newMeetup'; spot: SpotRef }
   | { kind: 'moderation' };
 
-const PENDING = 'fpv2.pending';
-const VIEW = 'fpv2.view';
+const PENDING = 'sf.pending';
+const VIEW = 'sf.view';
 const toEngine = (s: PilotSettings) => ({ style: s.style, airportKeepOut: s.airportKm * 1000 });
 
 export function App() {
@@ -62,7 +62,7 @@ export function App() {
   const [pin, setPin] = useState<{ lat: number; lon: number; name?: string } | null>(null);
   const [toastMsg, setToastMsg] = useState('');
   const [hazInfo, setHazInfo] = useState<{ name: string; note: string } | null>(null);
-  const [welcome, setWelcome] = useState(() => !store.get('fpv2.welcomed', false) && !url.spot);
+  const [welcome, setWelcome] = useState(() => !store.get('sf.welcomed', false) && !url.spot);
   const [satellite, setSatellite] = useState(settings.map === 'satellite');
   const [query, setQuery] = useState('');
   const [searchMsg, setSearchMsg] = useState<{ text: string; error: boolean } | null>(null);
@@ -254,7 +254,7 @@ export function App() {
   const initial = useMemo(() => url.at || store.get<{ lat: number; lon: number; zoom: number } | null>(VIEW, null) || { lat: 20, lon: 10, zoom: 2 }, [url]);
   useEffect(() => {
     if (!mapReady || url.at || config.e2e) return;
-    const asked = store.get('fpv2.geoAsked', false);
+    const asked = store.get('sf.geoAsked', false);
     const go = () =>
       navigator.geolocation?.getCurrentPosition(
         (p) => mapApi.current?.flyTo(p.coords.latitude, p.coords.longitude, 13),
@@ -262,7 +262,7 @@ export function App() {
         { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 },
       );
     if (!asked) {
-      store.set('fpv2.geoAsked', true);
+      store.set('sf.geoAsked', true);
       go();
     } else
       navigator.permissions
@@ -429,7 +429,7 @@ export function App() {
       c = mapApi.current?.centre();
     if (!b || !c) return;
     setWelcome(false);
-    store.set('fpv2.welcomed', true);
+    store.set('sf.welcomed', true);
     void engine.scan(b, c, settings.scanKm);
   };
 
@@ -584,7 +584,7 @@ export function App() {
           <div className="welcome" role="note" data-testid="welcome">
             <h3>{t.welcomeTitle}</h3>
             <p>{t.welcomeBody}</p>
-            <button type="button" className="btn primary" onClick={() => (setWelcome(false), store.set('fpv2.welcomed', true))}>{t.welcomeOk}</button>
+            <button type="button" className="btn primary" onClick={() => (setWelcome(false), store.set('sf.welcomed', true))}>{t.welcomeOk}</button>
           </div>
         )}
         {hazInfo && !sheet && (

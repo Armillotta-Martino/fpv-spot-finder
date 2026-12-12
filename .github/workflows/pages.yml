@@ -1,6 +1,6 @@
-# Fallback host: publishes v2 to GitHub Pages. Run it by hand (Actions -> Deploy to GitHub Pages ->
-# Run workflow) only when you switch from v1 to v2 and are not using Cloudflare Pages.
-# See docs/v2/DEPLOY.md, "Fallback: GitHub Pages".
+# Fallback host: publishes the rebuilt app to GitHub Pages. Run it by hand (Actions -> Deploy to GitHub Pages ->
+# Run workflow) only when you switch from the old app to the rebuilt one and are not using Cloudflare Pages.
+# See docs/DEPLOY.md, "Fallback: GitHub Pages".
 name: Deploy to GitHub Pages
 
 on:

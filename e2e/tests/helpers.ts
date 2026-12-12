@@ -35,7 +35,7 @@ export async function offline(page: Page, opts: { overpassBusy?: boolean } = {})
 /** Opens the app at a place, already past the welcome note. */
 export async function openAt(page: Page, at = PHUKET, zoom = 14, extra = '') {
   await page.addInitScript(() => {
-    if (!localStorage.getItem('fpv2.welcomed')) localStorage.setItem('fpv2.welcomed', 'true');
+    if (!localStorage.getItem('sf.welcomed')) localStorage.setItem('sf.welcomed', 'true');
   });
   await page.goto(`/?at=${at.lat},${at.lon},${zoom}${extra}`);
   await expect(page.locator('body')).toHaveAttribute('data-map', 'ready');

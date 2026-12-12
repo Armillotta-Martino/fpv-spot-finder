@@ -7,7 +7,7 @@ function db(): Promise<IDBDatabase | null> {
   if (dbp) return dbp;
   dbp = new Promise((ok) => {
     try {
-      const rq = indexedDB.open('fpv2', 1);
+      const rq = indexedDB.open('spotfinder', 1);
       rq.onupgradeneeded = () => rq.result.createObjectStore('kv');
       rq.onsuccess = () => ok(rq.result);
       rq.onerror = () => ok(null);

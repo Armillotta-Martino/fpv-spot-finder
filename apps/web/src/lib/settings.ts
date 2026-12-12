@@ -14,7 +14,7 @@ export interface PilotSettings {
 export const DEFAULTS: PilotSettings = { style: 'all', airportKm: 9, scanKm: 4, map: 'street' };
 export const AIRPORT_KM = [5, 8, 9] as const;
 export const SCAN_KM = [2, 4, 7, 10] as const;
-const KEY = 'fpv2.settings';
+const KEY = 'sf.settings';
 
 export function cleanSettings(x: unknown): PilotSettings {
   const o = (x && typeof x === 'object' ? x : {}) as Partial<PilotSettings>;

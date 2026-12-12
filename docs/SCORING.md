@@ -240,23 +240,23 @@ Results are kept in the browser, not in the shared cache.
 
 ## 5. Differences from v1 (on purpose)
 
-v2's scoring code is a line-by-line port of v1's. The test `v1-equivalence.test.ts` runs v1's own
-code (sliced out of v1's `index.html`) and v2's code on the same real OpenStreetMap answers for a
+The new scoring code is a line-by-line port of the old app's (v1, the single `index.html`). The test `v1-equivalence.test.ts` runs v1's own
+code (sliced out of the old `index.html`) and the new code on the same real OpenStreetMap answers for a
 Phuket tile and a Marche tile, for all five styles, before and after the detail checks, and
 requires the same score, no-fly flag, warnings, reasons, access verdict and parking distance for
 every spot (1,622 spots × 10 runs). After the cache round-trip (coordinates rounded to 6 decimals,
 about 10 cm) scores may move by at most 1 point, on under 1 % of spots.
 
-What v2 changes or leaves out, and why:
+What the rebuild changes or leaves out, and why:
 
-| v1 | v2 | Why |
+| Old app (v1) | Rebuild | Why |
 |---|---|---|
 | Scan a circle (2–30 km) around a point | Scan the map tiles in view (at most the scan size from Profile around the map centre) | Fixed tiles are what makes the shared cache possible. |
 | Large scans (over 10 km) used rough boxes for housing and skipped small grass areas | Always the detailed version | Each tile query is small enough. |
 | Satellite land cover (Esri Sentinel-2) found open land and "trees in it / tree lines" | Not yet: **coming later** | The brief keeps it for after launch. Without it, open land gets no "things to fly around" points and no "satellite: open ground" bonus (+6), and the playground rule only lifts empty lots. The best possible points are unchanged, so open land scores a little lower than in a v1 scan that had land cover. |
 | Wikidata abandoned places | **Coming later** | Brief. |
 | Recent Sentinel-2 passes (cleared land) | **Coming later** | Brief. |
-| Learned taste from flight ratings (±10) | Left out | Flights in v2 have no rating; one score for everyone is easier to trust and explain. |
+| Learned taste from flight ratings (±10) | Left out | Flights now have no rating; one score for everyone is easier to trust and explain. |
 | +10 for spots on your own list or imported lists | Left out | Saved spots are shown as saved, not scored higher. Importing urbex lists is cut. |
 | "Ignore this airfield" | Left out | Not in the brief; a no-fly ring stays a no-fly ring. |
 | Busy times (temples, markets, schools by hour) | Left out | Cut by the brief. |

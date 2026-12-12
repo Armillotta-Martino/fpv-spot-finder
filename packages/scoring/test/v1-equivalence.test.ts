@@ -1,4 +1,4 @@
-// v2's scoring must give the same results as v1 on real OpenStreetMap data (Phuket and Marche),
+// The new scoring must give the same results as v1 on real OpenStreetMap data (Phuket and Marche),
 // for every flying style, before and after the detail checks.
 import { describe, expect, it } from 'vitest';
 import { applyDetails, parseOverpass, prepare, scoreArea, STYLE_IDS, type SpotDetails, type StyleId } from '../src/index.ts';

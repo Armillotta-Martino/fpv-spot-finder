@@ -35,7 +35,7 @@ const DAY = 24 * 3600e3;
 const MAX_SCAN_TILES = 6;
 const MAX_ACTIVE_TILES = 12;
 const DETAIL_BATCH = 10;
-const DETAILS_KEY = 'fpv2.details';
+const DETAILS_KEY = 'sf.details';
 
 interface LocalTile {
   at: number;

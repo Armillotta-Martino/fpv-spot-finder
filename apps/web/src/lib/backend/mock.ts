@@ -23,8 +23,8 @@ interface DB {
   comments: Comment[];
   settings: Record<string, unknown>;
 }
-const KEY = 'fpv2.mock.db';
-const USER_KEY = 'fpv2.mock.user';
+const KEY = 'sf.mock.db';
+const USER_KEY = 'sf.mock.user';
 
 const empty = (): DB => ({
   seq: 1, users: {}, places: [], photos: [], reviews: [], saved: [], flights: [], reports: [], meetups: [], going: [], comments: [], settings: {},
@@ -84,7 +84,7 @@ export class MockBackend implements Backend {
   async signIn(returnTo: string) {
     // the real sign-in leaves the page and comes back; do the same so the "finish what you
     // started" flow is tested
-    const id = localStorage.getItem('fpv2.mock.nextUser') || 'pilot-1';
+    const id = localStorage.getItem('sf.mock.nextUser') || 'pilot-1';
     this.change((db) => {
       if (!db.users[id]) db.users[id] = { id, name: id === 'pilot-1' ? 'Test' : id, isAdmin: id.startsWith('admin'), banned: false };
     });
