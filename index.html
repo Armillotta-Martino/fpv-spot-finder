@@ -116,6 +116,7 @@ button.on{border-color:var(--accent);color:var(--accent)}
 .lrow{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
 .lrow span{flex:1}.lrow button{min-height:36px;font-size:14px}
 .diamond{width:12px;height:12px;background:#7b3fe4;transform:rotate(45deg);border:2px solid #fff;box-shadow:0 1px 3px #0007}
+.bandoIc{width:13px;height:13px;border-radius:3px;background:#a4342a;border:2px solid #fff;box-shadow:0 1px 3px #0007}
 .empty{color:var(--muted);font-size:15px;padding:12px 0}
 .fine{font-size:13px;color:var(--muted);margin-top:auto;border-top:1px solid var(--line);padding-top:12px}
 .fine a{color:inherit}
@@ -228,6 +229,7 @@ dialog h2{margin:0;font:700 24px/1.1 "Barlow Condensed",sans-serif}
     <small>Smaller places are left out.</small>
    </label>
    <label class="chk wide"><input type="checkbox" id="useWd" checked><span>Abandoned places from Wikidata<small>Adds abandoned buildings, ruins and ghost towns that are not on the map.</small></span></label>
+   <p class="hint">Bandos anywhere: turn on <b>Bandos (OpenStreetMap)</b> in the layers button at the top right of the map. Abandoned buildings, ruins and old factories then show wherever you move the map, and you can save, hide or photograph them.</p>
    <label class="chk wide"><input type="checkbox" id="useLc" checked><span>Open land from satellite photos<small>Finds fields, empty lots and cleared land that are not on the map. A little slower.</small></span></label>
    <h3 class="grp wide">Leave out</h3>
    <label class="chk wide"><input type="checkbox" id="skipWater" checked><span>Lakes and reservoirs<small>Flying over water: a crash means a lost quad.</small></span></label>
@@ -309,6 +311,7 @@ dialog h2{margin:0;font:700 24px/1.1 "Barlow Condensed",sans-serif}
   </footer>
  </aside>
  <main id="map"></main>
+ <input type="file" id="minePhotos" accept="image/*" multiple hidden>
 </div>
 
 <dialog id="dlg">
@@ -321,6 +324,7 @@ dialog h2{margin:0;font:700 24px/1.1 "Barlow Condensed",sans-serif}
   </label>
   <div>Rating<div class="stars" id="fStars"></div></div>
   <label>Notes<textarea id="fNotes" maxlength="1000" placeholder="Wind, trees, parking, who to ask…"></textarea></label>
+  <label>Video link<input type="url" id="fVideo" maxlength="300" placeholder="https://youtube.com/…"><small>Optional: your flight video of this spot.</small></label>
   <p class="status" id="fCoords"></p>
   <div class="row">
    <button type="button" id="dlgDelete" hidden>Delete</button>
@@ -1984,31 +1988,32 @@ function minePopup(m){const sn=m.snap,ll=`${m.lat.toFixed(5)},${m.lon.toFixed(5)
  ${m.notes?`<p>${esc(m.notes)}</p>`:''}${flightsHTML(m)}
  ${sn?`${missLine(sn)}${popChips([],sn.flags||[])}${bestTimeHTML(sn,m.lat,m.lon)}`:`<div class="row"><button type="button" data-act="scanAt" data-ll="${ll}">Scan around it</button></div><div class="status">A scan checks this place and scores it.</div>`}
  ${!m.type&&!(sn&&sn.kind==='bando')?`<div class="row"><button type="button" data-act="bando" data-ll="${m.lat.toFixed(6)},${m.lon.toFixed(6)}">It's a bando</button></div>`:''}
+ ${minePics(m)}
  ${tnoteHTML(m.lat,m.lon,sn)}
  ${sn?popSect('Getting there and people',getThere(sn,m.lat,m.lon)+busyHTML(sn)):''}${popSun(m.lat,m.lon)}
  ${sn?`${calcHTML(sn,sn.style)}<div class="status">Checked ${esc(sn.date)}</div>`:''}
- <div class="acts"><button type="button" class="primary" data-act="flyMine" data-id="${esc(m.id)}">Flew here</button><button type="button" data-act="edit" data-id="${esc(m.id)}">Edit</button><button type="button" data-act="share" data-ll="${ll}" data-name="${esc(m.name)}">Share</button>
+ <div class="acts"><button type="button" class="primary" data-act="flyMine" data-id="${esc(m.id)}">Flew here</button><button type="button" data-act="edit" data-id="${esc(m.id)}">Edit</button><button type="button" data-act="addPic" data-id="${esc(m.id)}">Add photo</button><button type="button" data-act="share" data-ll="${ll}" data-name="${esc(m.name)}">Share</button>
   <button type="button" data-act="wb" data-ll="${ll}">Then and now</button><button type="button" data-act="range" data-ll="${ll}">Video range</button><button type="button" data-act="trip" data-ll="${ll}" data-name="${esc(m.name)}" data-score="${sn?sn.score:''}">Add to trip</button></div>${links(m.lat,m.lon,true)}</div>`}
 function openDlg(o){
  editing=o;rating=o.rating||0;$('#dlgTitle').textContent=o.id?'Edit spot':'Save spot';
  $('#fType').innerHTML='<option value="">Let the scan decide</option>'+Object.entries(OWN_TYPES).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('');
  $('#fType').value=OWN_TYPES[o.type]?o.type:'';
- $('#fName').value=o.name||'';$('#fNotes').value=o.notes||'';$('#fCoords').textContent=`${o.lat.toFixed(5)}, ${o.lon.toFixed(5)}`;
+ $('#fName').value=o.name||'';$('#fNotes').value=o.notes||'';$('#fVideo').value=o.video||'';$('#fCoords').textContent=`${o.lat.toFixed(5)}, ${o.lon.toFixed(5)}`;
  $('#dlgDelete').hidden=!o.id;drawStars();$('#dlg').showModal();
 }
 function drawStars(){$('#fStars').innerHTML=[1,2,3,4,5].map(n=>`<button type="button" data-star="${n}" class="${n<=rating?'on':''}" aria-label="${n} stars">★</button>`).join('')}
 $('#fStars').addEventListener('click',e=>{const b=e.target.closest('[data-star]');if(b){rating=+b.dataset.star;drawStars()}});
 $('#dlgForm').addEventListener('submit',e=>{
  const name=$('#fName').value.trim();if(!name){e.preventDefault();return}
- const rec={...editing,name,notes:$('#fNotes').value.trim(),rating,type:$('#fType').value,t:Date.now()};
+ const rec={...editing,name,notes:$('#fNotes').value.trim(),video:$('#fVideo').value.trim(),rating,type:$('#fType').value,t:Date.now()};
  if(!rec.type){delete rec.type;if(editing.type)delete rec.snap}
  if(rec.id)mine=mine.map(m=>m.id===rec.id?rec:m);else{rec.id='s'+Date.now().toString(36);rec.added=new Date().toLocaleDateString();mine.unshift(rec)}
- tasteMemo=null;renderMine();map.closePopup();
+ tasteMemo=null;renderMine();bandoDrawCached();map.closePopup();
  syncOwn(rec).then(s=>{if(s)status(`“${rec.name}” is in your list: ${s.score}/100 as ${OWN_TYPES[rec.type]} in ${styleNow().name}.`);
   else{rescore();if(rec.type)status(`“${rec.name}” is saved as ${OWN_TYPES[rec.type]}. Open it and press “Scan around it” to score it.`)}});
 });
 $('#dlgCancel').onclick=()=>$('#dlg').close();
-$('#dlgDelete').onclick=()=>{mine=mine.filter(m=>m.id!==editing.id);markDel(editing.id);renderMine();syncOwn(editing);rescore();map.closePopup();$('#dlg').close()};
+$('#dlgDelete').onclick=()=>{dropPhotos(editing);(editing.flights||[]).forEach(dropPhotos);mine=mine.filter(m=>m.id!==editing.id);markDel(editing.id);renderMine();bandoDrawCached();syncOwn(editing);rescore();map.closePopup();$('#dlg').close()};
 // pick a point: drop a pin, see the search circle, scan around it (or save it)
 let picking=false,pin=null,pinCircle=null;
 const PIN_ICON=L.divIcon({className:'',html:'<svg width="30" height="40" viewBox="0 0 30 40" aria-hidden="true"><path d="M15 38.5S2.5 23 2.5 14a12.5 12.5 0 0 1 25 0c0 9-12.5 24.5-12.5 24.5z" fill="#ff5a1f" stroke="#fff" stroke-width="2.5"/><circle cx="15" cy="14" r="5" fill="#fff"/></svg>',iconSize:[30,40],iconAnchor:[15,39],popupAnchor:[0,-34]});
@@ -2155,6 +2160,129 @@ $('#listFile').onchange=async e=>{
  }catch(err){status('Could not import: '+err.message,true)}
 };
 
+/* ---------- bandos on the map: abandoned places from OpenStreetMap, anywhere in the world ----------
+ Turned on with the layers button, top right of the map. As you move the map it asks OpenStreetMap
+ for abandoned buildings, ruins and disused sites in view, keeps them on this device for a month
+ (so they also show with no signal), and lets you save one as yours, hide it, or add photos. */
+const bandoLayer=L.layerGroup(),BCELL=.02,BCELLS=160,BAGE=30*864e5; // cells of about 2.2 km, kept a month
+const osmDB=(()=>{let p;return()=>p||(p=new Promise((ok,no)=>{const r=indexedDB.open('fpv-osm',1);
+ r.onupgradeneeded=()=>r.result.createObjectStore('cells');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}))})();
+async function cellIO(mode,fn){const db=await osmDB();return new Promise((ok,no)=>{const tx=db.transaction('cells',mode),rq=fn(tx.objectStore('cells'));
+ tx.oncomplete=()=>ok(rq&&rq.result);tx.onerror=()=>no(tx.error)})}
+const cellKey=(i,j)=>i+'_'+j;
+const cellGet=async k=>{try{return await cellIO('readonly',st=>st.get(k))}catch{return null}};
+const cellPut=async(k,v)=>{try{await cellIO('readwrite',st=>st.put(v,k))}catch{}};
+const bandoQ=b=>`[out:json][timeout:60];(
+ nwr["abandoned:building"](${b});nwr["disused:building"](${b});
+ nwr["building"]["abandoned"](${b});nwr["building"]["disused"](${b});
+ nwr["building"~"^(ruins|abandoned|collapsed)$"](${b});
+ nwr["historic"="ruins"](${b});nwr["ruins"="yes"](${b});nwr["building"]["ruins"](${b});
+ nwr["abandoned:tourism"](${b});nwr["disused:tourism"](${b});
+ nwr["abandoned:leisure"](${b});nwr["disused:leisure"](${b});
+ nwr["abandoned:amenity"](${b});
+ nwr["abandoned:man_made"](${b});nwr["disused:man_made"](${b});
+ nwr["abandoned:landuse"](${b});nwr["disused:landuse"](${b});
+);out tags bb;`;
+const BAD_RUIN=/^(wall|bridge|well|aqueduct|cistern|boundary_stone|mine)$/;
+const BAD_HIST=/archaeolog|tomb|city_gate|wayside|memorial|monument|milestone|battlefield/;
+const BAD_NAME=/archeolog|archaeolog|necropol|anfiteatr|amphitheat|villa romana|terme romane|tumulus|dolmen|\u00e1rea arqueol/i;
+// castles, churches and listed buildings are often watched or protected: say so in the bubble
+const PROT=t=>!!(t.heritage||t.heritage_name||/^(castle|fort|church|monastery|chapel|temple|cathedral)$/.test(t.ruins||'')||/^(castle|fort|church|monastery)$/.test(t.historic||'')||t.religion||t.denomination);
+// one OSM object -> a place for the layer, or null if it is not a bando
+function bandoOf(el){const t=el.tags||{};
+ if(t.highway||t.railway||t.waterway||t.power||t.barrier||t.natural||t.place||t.boundary||t.aeroway)return null;
+ if(BAD_HIST.test(t.historic||'')||BAD_RUIN.test(t.ruins||'')||t.site_type)return null;
+ const ty=typeOf(t);if(!ty||!/^(bando|ruins|works)$/.test(ty[2]))return null;
+ const b=el.bounds,lat=el.lat!=null?el.lat:b?(b.minlat+b.maxlat)/2:null,lon=el.lon!=null?el.lon:b?(b.minlon+b.maxlon)/2:null;
+ if(lat==null||lon==null)return null;
+ const w=b?(b.maxlon-b.minlon)*111320*Math.cos(lat*Math.PI/180):0,h=b?(b.maxlat-b.minlat)*110540:0;
+ const nm=String(t['name:en']||t.name||t.old_name||t['disused:name']||'').slice(0,80);
+ if(BAD_NAME.test(nm))return null;                    // dig sites, not places to fly
+ return{id:el.type[0]+el.id,lat:+lat.toFixed(6),lon:+lon.toFixed(6),a:Math.round(Math.max(0,w*h)),lb:ty[1],nm,pr:PROT(t)?1:0,lv:+(t['building:levels'])||0}}
+// buildings of the same place (under 90 m apart) become one marker
+function bandoGroups(places){const G=[];
+ for(const p of [...places].sort((a,b)=>b.a-a.a)){
+  const g=G.find(x=>Math.abs(x.lat-p.lat)<.0015&&map.distance([x.lat,x.lon],[p.lat,p.lon])<90);
+  if(g){g.n++;g.a+=p.a;if(!g.nm)g.nm=p.nm;g.pr=g.pr||p.pr;g.lv=Math.max(g.lv,p.lv)}else G.push({...p,n:1})}
+ return G}
+let bLast=[];
+function bandoDraw(places){bLast=places;bandoLayer.clearLayers();let n=0;
+ for(const g of bandoGroups(places)){
+  if(hiddenSpots.some(h=>mDist(h,g)<h.r))continue;      // you said it is not a bando
+  if(mine.some(m=>mDist(m,g)<40))continue;              // already yours: your star shows it
+  n++;L.marker([g.lat,g.lon],{icon:L.divIcon({className:'',html:'<div class="bandoIc"></div>',iconSize:[13,13]}),zIndexOffset:1200})
+   .bindPopup(()=>bandoPopup(g),{maxWidth:280}).addTo(bandoLayer)}
+ return n}
+function bandoPopup(g){const ll=`${g.lat.toFixed(6)},${g.lon.toFixed(6)}`,nm=g.nm||g.lb;
+ return`<div class="pop"><h4>${esc(nm)}</h4>
+ <div class="status">${esc([g.nm?g.lb:'',g.n>1?`${g.n} buildings`:'',g.a?`about ${fmtArea(g.a)} of buildings`:'',g.lv?`${g.lv} floors`:'','from OpenStreetMap'].filter(Boolean).join(' \u00b7 '))}</div>
+ <div class="snap"><img src="${satImg(g.lat,g.lon,Math.max(90,Math.min(320,Math.sqrt(g.a||0)*1.5)),504,300)}" width="252" height="150" alt="Satellite view of this place" crossorigin="anonymous"><i></i></div>
+ <div class="row"><button type="button" class="primary" data-act="bando" data-ll="${ll}" data-name="${esc(g.nm||'')}">Save it as my bando</button></div>
+ <div class="row"><button type="button" data-act="scanAt" data-ll="${ll}">Scan around it</button><button type="button" data-act="hideB" data-ll="${ll}" data-name="${esc(nm)}">Not a bando</button></div>
+ <div class="status">The map says this place is abandoned. It can be wrong, locked, guarded or lived in again: look before you fly.${g.pr?' This one looks like a listed or religious site: flying over it may not be allowed.':''}</div>
+ ${links(g.lat,g.lon,true)}</div>`}
+let bTimer=null,bRun=0,bHost=0,bQueue=Promise.resolve();
+// the map layer asks quickly and gives up fast: moving the map must stay snappy, unlike a scan.
+// it starts with the server that answered last time, so a server that is down is not tried first for long
+async function overpassFast(q){
+ const run=bQueue.then(async()=>{let err;
+  for(let k=0;k<OVERPASS.length;k++){const i=(bHost+k)%OVERPASS.length;
+   try{const r=await overpassOnce(OVERPASS[i],q,15000);bHost=i;return r}catch(e){err=e}}
+  throw err||new Error('no server')});
+ bQueue=run.catch(()=>{});return run}
+const bStatus=(m,err)=>{if(!$('#scanBtn').disabled)status(m,err)}; // a running scan keeps the status line
+const bandoDrawCached=()=>{if(map.hasLayer(bandoLayer))bandoDraw(bLast)};
+async function bandoLoad(){
+ if(!map.hasLayer(bandoLayer))return;
+ if(map.getZoom()<12){bandoLayer.clearLayers();return bStatus('Zoom in to see the bandos on the map.')}
+ const bb=map.getBounds(),run=++bRun,now=Date.now(),cells=[];
+ for(let i=Math.floor(bb.getWest()/BCELL);i<=Math.floor(bb.getEast()/BCELL);i++)
+  for(let j=Math.floor(bb.getSouth()/BCELL);j<=Math.floor(bb.getNorth()/BCELL);j++)cells.push([i,j]);
+ if(cells.length>BCELLS){bandoLayer.clearLayers();return bStatus('Zoom in a little to see the bandos on the map.')}
+ const have=[],miss=[];
+ for(const[i,j]of cells){const v=await cellGet(cellKey(i,j));
+  if(v&&now-v.t<BAGE)have.push(...v.p);else miss.push([i,j])}
+ if(run!==bRun)return;
+ const shown=bandoDraw(have);
+ if(!miss.length)return bStatus(bandoMsg(shown));
+ if(!navigator.onLine)return bStatus(shown?bandoMsg(shown)+' No signal: this is what you already had.':'No signal: no bandos saved for this area yet.');
+ if($('#scanBtn').disabled)return;                    // a scan is running: load them after it
+ // ask in blocks of about 9 km, one at a time: each answer is quicker and shows straight away
+ const blocks=new Map();
+ for(const[i,j]of miss){const k=Math.floor(i/4)+':'+Math.floor(j/4);if(!blocks.has(k))blocks.set(k,[]);blocks.get(k).push([i,j])}
+ const c=map.getCenter(),mid=ch=>Math.hypot((ch[0][0]+.5)*BCELL-c.lng,(ch[0][1]+.5)*BCELL-c.lat);
+ const todo=[...blocks.values()].sort((a,b)=>mid(a)-mid(b)).slice(0,4);
+ bStatus('Looking for bandos on OpenStreetMap\u2026 it can take a moment when their server is busy.');
+ let all=have.slice(),done=0,bad=0;
+ for(const ch of todo){
+  const s=Math.min(...ch.map(c=>c[1]))*BCELL,n=(Math.max(...ch.map(c=>c[1]))+1)*BCELL,
+        w=Math.min(...ch.map(c=>c[0]))*BCELL,e=(Math.max(...ch.map(c=>c[0]))+1)*BCELL;
+  try{
+   const data=await overpassFast(bandoQ(`${s},${w},${n},${e}`));
+   if(run!==bRun)return;
+   const by=new Map(ch.map(c=>[cellKey(c[0],c[1]),[]]));
+   for(const el of data.elements||[]){const p=bandoOf(el);if(!p)continue;
+    const k=cellKey(Math.floor(p.lon/BCELL),Math.floor(p.lat/BCELL));if(by.has(k))by.get(k).push(p)}
+   for(const[k,p]of by)await cellPut(k,{t:Date.now(),p});
+   if(run!==bRun)return;
+   all=all.concat(...by.values());done++;
+   bStatus(bandoMsg(bandoDraw(all))+(done<todo.length?' Still looking at the rest\u2026':''));
+  }catch(err){bad++;if(run!==bRun)return;if(bad>=2)break}   // their server is struggling: stop pestering it
+ }
+ if(bad&&!done)return bStatus((shown?bandoMsg(shown)+' ':'')+'The OpenStreetMap server is busy, so the rest of this view did not load. Move the map a little to try again.',!shown);
+ bStatus(bandoMsg(bandoDraw(all))+(bad?' Part of this view did not load: move the map to try again.':''));}
+const bandoMsg=n=>n?`${n} bando${n===1?'':'s'} on this part of the map, from OpenStreetMap. Tap one to save it, hide it or scan around it.`
+ :'No bandos mapped here. Nobody has marked one yet \u2014 if you know one, use \u201cPick a point\u201d and \u201cThere\u2019s a bando here\u201d.';
+// photos and the video link of one of your own spots
+function minePics(m){const ps=(m.photos||[]).filter(ph=>okThumb(ph.thumb));
+ return(ps.length?`<div class="fphotos">${ps.map(ph=>`<img src="${ph.thumb}" alt="Photo of this spot" data-act="photo" data-pid="${esc(ph.id)}" data-id="${esc(m.id)}">`).join('')}</div>`:'')
+  +(/^https?:\/\//i.test(m.video||'')?`<div class="row"><a class="btn" href="${esc(m.video)}" target="_blank" rel="noopener">Watch the video</a></div>`:'')}
+layerCtl.addOverlay(bandoLayer,'Bandos (OpenStreetMap)');
+map.on('overlayadd',e=>{if(e.layer===bandoLayer){store.set('fpv.bandoOn',true);bandoLoad()}});
+map.on('overlayremove',e=>{if(e.layer===bandoLayer){store.set('fpv.bandoOn',false);bandoLayer.clearLayers()}});
+map.on('moveend',()=>{if(map.hasLayer(bandoLayer)){clearTimeout(bTimer);bTimer=setTimeout(bandoLoad,700)}});
+if(store.get('fpv.bandoOn',false)){bandoLayer.addTo(map);setTimeout(bandoLoad,900)}
+
 /* ---------- sync between devices through a secret GitHub Gist ---------- */
 const GIST_FILE='fpv-spot-finder.json';
 let syncing=false,syncAgain=false,syncTimer=null,applying=false;
@@ -2292,7 +2420,13 @@ document.addEventListener('click',e=>{
  if(b.dataset.act==='rangeOff'){clearRange();status('Video range closed.')}
  if(b.dataset.act==='trip'){const[la,lo]=b.dataset.ll.split(',').map(Number);addTrip({name:b.dataset.name||'Spot',lat:la,lon:lo,score:b.dataset.score===''?null:+b.dataset.score})}
  if(b.dataset.act==='tripDrop'){trip.splice(+b.dataset.i,1);renderTrip();tripLayer.clearLayers();$('#tripOut').innerHTML=''}
- if(b.dataset.act==='photo'){const m=mine.find(x=>x.id===b.dataset.id),f=m&&(m.flights||[]).find(x=>x.id===b.dataset.f),ph=f&&(f.photos||[]).find(x=>x.id===b.dataset.pid);openPhoto(b.dataset.pid,ph&&ph.thumb)}
+ if(b.dataset.act==='photo'){const m=mine.find(x=>x.id===b.dataset.id),f=m&&(m.flights||[]).find(x=>x.id===b.dataset.f),ph=(f?f.photos||[]:m&&m.photos||[]).find(x=>x.id===b.dataset.pid);openPhoto(b.dataset.pid,ph&&ph.thumb)}
+ if(b.dataset.act==='addPic'){const m=mine.find(x=>x.id===b.dataset.id);if(m){const inp=$('#minePhotos');
+  inp.onchange=async()=>{const fs=[...inp.files];inp.value='';if(!fs.length)return;status('Adding photos\u2026');await addPhotos(m,m,fs);map.closePopup();status(`Photo added to \u201c${m.name}\u201d.`)};inp.click()}}
+ if(b.dataset.act==='hideB'){const[la,lo]=b.dataset.ll.split(',').map(Number);
+  hiddenSpots.push({id:'h'+Date.now().toString(36),t:Date.now(),lat:+la.toFixed(6),lon:+lo.toFixed(6),r:120,name:b.dataset.name||'Bando',kind:'bando',label:'Abandoned building (bando)',src:'osm',date:new Date().toISOString().slice(0,10)});
+  map.closePopup();renderHidden();if(current.H&&!current.H.restored){rescore();refine()}bandoDrawCached();
+  status('Hidden. It will not be shown or suggested again; bring it back under My spots.')}
  if(b.dataset.act==='pinClear'){clearPin();status('Pin removed.')}
  if(b.dataset.act==='scanAt'){const[la,lo]=b.dataset.ll.split(',').map(Number);map.closePopup();scan(la,lo)}
  if(b.dataset.act==='saveAt'){const[la,lo]=b.dataset.ll.split(',').map(Number);openDlg({lat:la,lon:lo,name:b.dataset.name,type:b.dataset.type})}
