@@ -1,5 +1,4 @@
-import { test, expect } from '@playwright/test';
-import { offline, openAt, scan, openBestSpot, signedInAs, switchTo, expandCard, testJpeg } from './helpers';
+import { test, expect, offline, openAt, scan, openBestSpot, signedInAs, switchTo, expandCard, testJpeg } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   await offline(page);

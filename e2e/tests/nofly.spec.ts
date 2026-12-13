@@ -1,6 +1,5 @@
 // A spot inside a no-fly zone is never shown as OK to fly: not on the map, not on its card.
-import { test, expect } from '@playwright/test';
-import { offline, openAt, scan } from './helpers';
+import { test, expect, offline, openAt, scan } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   await offline(page);

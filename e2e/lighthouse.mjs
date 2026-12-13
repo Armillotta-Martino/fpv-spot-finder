@@ -1,6 +1,7 @@
 // Lighthouse on a phone profile against the built site, like the brief asks (performance and
 // accessibility at least 90). Serves apps/web/dist itself, runs Lighthouse with Playwright's
-// Chromium, prints the scores and fails below 90.
+// Chromium, prints the scores and fails below 90. It never scans, and Overpass is blocked anyway:
+// the public Overpass servers ban addresses that send them automated traffic.
 //   npm run build -w apps/web  (VITE_BACKEND=mock keeps it off the live database)
 //   node e2e/lighthouse.mjs [path ...]
 import { createServer } from 'node:http';
@@ -46,7 +47,7 @@ try {
   for (const path of paths) {
     const out = resolve(import.meta.dirname, `lighthouse-${path.replace(/\W+/g, '_') || 'home'}.json`);
     const code = await new Promise((ok) => {
-      const p = spawn(`npx --yes lighthouse@12 http://localhost:4190${path} --port=9233 --only-categories=performance,accessibility,best-practices --form-factor=mobile --screenEmulation.mobile --output=json --output-path="${out}" --quiet`,
+      const p = spawn(`npx --yes lighthouse@12 http://localhost:4190${path} --port=9233 --only-categories=performance,accessibility,best-practices --form-factor=mobile --screenEmulation.mobile --blocked-url-patterns="*overpass*" --blocked-url-patterns="*/interpreter*" --output=json --output-path="${out}" --quiet`,
         { stdio: 'inherit', shell: true });
       p.on('exit', ok);
     });

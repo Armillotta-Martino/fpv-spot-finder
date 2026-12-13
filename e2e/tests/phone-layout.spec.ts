@@ -1,8 +1,8 @@
 // Phone layout: the bottom sheet's three heights, the spot card never covering its spot, iPhone
 // safe areas, and nothing cut off at the smallest phone we support (iPhone SE, 375 x 667).
 // Desktop shows the card as a side panel instead of a sheet, so these run on the phone projects.
-import { test, expect, type Page } from '@playwright/test';
-import { offline, openAt, scan, signedInAs, expandCard } from './helpers';
+import { type Page } from '@playwright/test';
+import { test, expect, offline, openAt, scan, signedInAs, expandCard } from './helpers';
 
 test.beforeEach(async ({ page }, info) => {
   test.skip(info.project.name.startsWith('desktop'), 'phones only: desktop has a side card, not a bottom sheet');

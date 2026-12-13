@@ -1,5 +1,4 @@
-import { test, expect } from '@playwright/test';
-import { offline, openAt, scan, openBestSpot, PHUKET } from './helpers';
+import { test, expect, offline, openAt, scan, openBestSpot, PHUKET } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   await offline(page);

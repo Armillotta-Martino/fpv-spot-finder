@@ -3,7 +3,34 @@
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { resolve } from 'node:path';
-import { expect, type Page } from '@playwright/test';
+import { test as base, expect, type Page } from '@playwright/test';
+
+const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/;
+
+/**
+ * Every test uses this `test`: any request to a server outside this computer is stopped, and
+ * the test fails if one was not answered by a mock in `offline()`. This keeps the tests from
+ * ever reaching the live Overpass servers (which ban busy addresses) or any other outside service.
+ * Routes set on the page (in `offline()`) win over this one, so only unmocked requests land here.
+ */
+export const test = base.extend<{ noOutsideRequests: void }>({
+  noOutsideRequests: [
+    async ({ context }, use) => {
+      const leaks: string[] = [];
+      await context.route(
+        (url) => /^https?:$/.test(url.protocol) && !LOCAL.test(url.hostname),
+        (route) => {
+          leaks.push(route.request().method() + ' ' + route.request().url().slice(0, 120));
+          return route.abort();
+        },
+      );
+      await use();
+      expect(leaks, 'requests to outside servers that no mock answered').toEqual([]);
+    },
+    { auto: true },
+  ],
+});
+export { expect };
 
 const fixtures = resolve(import.meta.dirname, '../../packages/scoring/fixtures');
 const phuket = gunzipSync(readFileSync(resolve(fixtures, 'phuket-chalong.overpass.json.gz'))).toString('utf8');
