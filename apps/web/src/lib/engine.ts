@@ -2,7 +2,7 @@
 // shared cache, or Overpass), and the scored spots and no-fly shapes that come out.
 // Kept outside React; the UI subscribes to it.
 import {
-  addAirspace, applyDetails, bldRadius, boxCentre, buildDetailQuery, buildTileQuery, elevationPoints, elevationUrl, hazardShapes, inBox,
+  addAirspace, applyDetails, bldRadius, boxCentre, buildDetailQuery, buildHazardQuery, buildTileQuery, elevationPoints, elevationUrl, hazardShapes, inBox,
   isTileData, mergeTiles, openaipTiles, openaipUrl, parseOverpass, prepare, readDetails, readElevation, readOpenaipTile,
   scoreArea, SCORING_VERSION, tileBox, tileKey, tilesForBox, type Area, type Box, type HazardCollection, type RawAir,
   type RawZone, type Scored, type Settings, type Spot, type SpotDetails, type Tile, type TileData,
@@ -67,6 +67,7 @@ export class Engine {
   private settings: Settings;
   private checking = new Set<string>();
   private abort: AbortController | null = null;
+  private centre = { lat: 0, lon: 0 };
   view: EngineView = {
     area: null, scored: new Map(), hazards: { type: 'FeatureCollection', features: [] },
     status: { busy: false, message: '', error: false }, tiles: [], version: 0,
@@ -142,7 +143,9 @@ export class Engine {
           const k = keyOf({ tx: r.tx, ty: r.ty });
           const lt = { at, data };
           this.tiles.set(k, lt);
-          void idbSet(k, lt);
+          // another pilot wrote this row: its spots are fine to show, but its airports and military
+          // areas are checked again from OpenStreetMap before it is kept in this browser
+          void this.recheck({ tx: r.tx, ty: r.ty }, lt);
           n++;
         } catch {
           /* a bad row: scan it again instead */
@@ -152,6 +155,20 @@ export class Engine {
       /* no shared cache (offline, or not set up): scanning still works */
     }
     return n;
+  }
+
+  /** Replace a shared tile's no-fly hazards with fresh ones from OpenStreetMap, then keep it. */
+  private async recheck(tile: Tile, lt: LocalTile) {
+    try {
+      const live = parseOverpass(await overpass(buildHazardQuery(tileBox(tile))));
+      const checked: LocalTile = { at: lt.at, data: { ...lt.data, air: live.air, runways: live.runways, mil: live.mil } };
+      const k = keyOf(tile);
+      if (this.tiles.get(k) === lt) this.tiles.set(k, checked);
+      void idbSet(k, checked);
+      this.rebuild(this.centre);
+    } catch {
+      /* Overpass busy or offline: the tile stays in memory only and is checked again next time */
+    }
   }
 
   /** Scan what is on screen (at most the scan size around the centre). */
@@ -216,7 +233,7 @@ export class Engine {
       const be = await this.backend();
       if (!be) return;
       const payload = await pack(data);
-      if (payload.length > 600_000) return; // the database refuses bigger rows anyway
+      if (payload.length > 400_000) return; // the database refuses bigger rows anyway
       await be.writeTile(SCORING_VERSION, tile.tx, tile.ty, payload);
     } catch {
       /* the cache is a bonus: never fail a scan over it */
@@ -244,6 +261,7 @@ export class Engine {
 
   /** Recompute the area from the active tiles around this centre. */
   private rebuild(centre: { lat: number; lon: number }) {
+    this.centre = centre;
     // keep the tiles nearest the centre
     const entries = [...this.tiles.entries()];
     if (entries.length > MAX_ACTIVE_TILES) {

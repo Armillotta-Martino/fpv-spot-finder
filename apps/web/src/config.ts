@@ -11,7 +11,7 @@ export const config = {
   openaipKey: (env.VITE_OPENAIP_KEY as string) || '',
   /** Set by the end-to-end tests: no outside map tiles, no service worker. */
   e2e: env.VITE_E2E === '1',
-  streetStyle: 'https://tiles.openfreemap.org/styles/liberty',
+  streetStyle: (env.VITE_STREET_STYLE as string) || 'https://tiles.openfreemap.org/styles/positron',
   satelliteTiles: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
   photon: 'https://photon.komoot.io/api/',
   /** Shared scan cache rows older than this are scanned again. */

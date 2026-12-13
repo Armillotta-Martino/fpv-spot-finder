@@ -109,6 +109,9 @@ export const MapView = forwardRef<MapApi, Props>(function MapView(props, ref) {
       dragRotate: false,
       pitchWithRotate: false,
       maxPitch: 0,
+      // labels appear at once instead of fading in: the fade redraws the whole map for 300 ms,
+      // which is slow on cheap phones
+      fadeDuration: 0,
     });
     map.touchZoomRotate.disableRotation();
     map.addControl(new AttributionControl({ compact: true, customAttribution: '' }), 'bottom-right');

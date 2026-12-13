@@ -67,7 +67,7 @@ begin;
  select public.t_expect(public.t_try($q$delete from storage.objects$q$), 'blocked', 'guest cannot delete a photo file');
  select public.t_expect(public.t_try($q$insert into public.reports(place_id,user_id,reason) select id,'11111111-1111-1111-1111-111111111111','spam' from public.places limit 1$q$), 'blocked', 'guest cannot report');
  select public.t_expect(public.t_try($q$update public.profiles set name='Guest'$q$), 'blocked', 'guest cannot change a profile');
- select public.t_expect(public.t_try($q$select * from public.reports$q$), 'denied', 'guest cannot read reports');
+ select public.t_expect(public.t_try($q$select * from public.reports$q$), 'blocked', 'guest cannot read reports');
  -- the migration says: "nobody can read anyone's admin or ban flag but themselves"
  select public.t_expect(public.t_try($q$select is_admin, banned from public.profiles where banned or is_admin$q$), 'blocked', 'guest cannot see who is banned or a moderator');
 commit;

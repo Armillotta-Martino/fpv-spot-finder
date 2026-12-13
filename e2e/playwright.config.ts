@@ -16,7 +16,7 @@ export default defineConfig({
     serviceWorkers: 'block',
   },
   projects: [
-    { name: 'iphone-webkit', use: { ...devices['iPhone 13'] } },
+    { name: 'iphone-webkit', use: { ...devices['iPhone SE (3rd gen)'] } },
     { name: 'android-chromium', use: { ...devices['Pixel 7'] } },
     { name: 'desktop-chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } },
   ],

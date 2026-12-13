@@ -57,7 +57,9 @@ export function SpotCard({ card, expanded, saved, flownOn, refreshKey, onPeek, o
   const key = card.ref.key;
 
   useLayoutEffect(() => {
-    // the collapsed sheet must reach just past the end of the short card, safe area included
+    // the collapsed sheet must reach just past the end of the short card, safe area included.
+    // Measured only while collapsed: the expanded card lays the top out differently.
+    if (expanded) return;
     const el = peekEnd.current;
     const sheet = el?.closest('.sheet');
     const body = el?.closest('.body') as HTMLElement | null;

@@ -211,7 +211,7 @@ h3 { font-size: 19px; }
 .field { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; font-weight: 600; font-size: 15px; }
 .field small { font-weight: 400; color: var(--muted); }
 .field input, .field select, .field textarea {
-  min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); font-size: 16px; font-weight: 400;
+  min-width: 0; width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); font-size: 16px; font-weight: 400;
 }
 .field textarea { min-height: 80px; resize: vertical; }
 .starpick { display: flex; gap: 2px; }

@@ -12,9 +12,17 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="FPV Spots" />
+    <style>
+      /* shown until the app's code has loaded (React replaces it) */
+      .boot { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; background: #eef0f2; color: #15181b; font: 17px/1.45 system-ui, sans-serif; text-align: center; }
+      .boot h1 { font-size: 30px; margin: 0 0 8px; }
+      .boot p { margin: 0 auto; max-width: 340px; }
+      .boot small { display: block; margin-top: 16px; color: #56606a; }
+      @media (prefers-color-scheme: dark) { .boot { background: #0f1114; color: #eef1f4; } .boot small { color: #a3adb7; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="boot"><div><h1>FPV Spot Finder</h1><p>See the best legal places to fly FPV near you: scored for your flying style, with no-fly zones in red. Free, worldwide, no ads.</p><small>Loading the map…</small></div></div></div>
     <noscript>
       <h1>FPV Spot Finder</h1>
       <p>See the best legal places to fly FPV near you. This map needs JavaScript turned on.</p>

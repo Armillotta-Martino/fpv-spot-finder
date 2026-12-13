@@ -114,6 +114,29 @@ out geom qt;
 out tags center qt;`;
 }
 
+/** Only what makes a place no-fly from OpenStreetMap: airports (30 km around), runways and
+ *  military areas (500 m around). Used to re-check a tile that came from the shared cache, which
+ *  another pilot wrote and so cannot be trusted for safety. */
+export function buildHazardQuery(tile: Box): string {
+  const w = bb(growBox(tile, 30000)),
+    m = bb(growBox(tile, 500));
+  return `[out:json][timeout:60];
+(
+ node["aeroway"~"^(aerodrome|airstrip)$"](${w});
+ way["aeroway"~"^(aerodrome|airstrip)$"](${w});
+ way["aeroway"="runway"](${w});
+ way["landuse"="military"](${m});
+ way["military"](${m});
+);
+out tags geom qt;
+(
+ relation["aeroway"~"^(aerodrome|airstrip)$"](${w});
+ relation["landuse"="military"](${m});
+ relation["military"](${m});
+);
+out geom qt;`;
+}
+
 export interface DetailTarget {
   ll: LatLon;
   area: number;

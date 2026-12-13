@@ -192,7 +192,7 @@ begin;
   begin insert into public.scan_tiles(v,tx,ty,payload) values (1,2784,978,'<script>');
     raise exception 'FAIL junk payload';
   exception when check_violation then raise notice 'PASS tile payloads must be packed data'; end;
-  begin insert into public.scan_tiles(v,tx,ty,payload) values (1,2785,978,'js:' || repeat('x', 600001));
+  begin insert into public.scan_tiles(v,tx,ty,payload) values (1,2785,978,'js:' || repeat('x', 400001));
     raise exception 'FAIL huge tile';
   exception when check_violation then raise notice 'PASS tiles are size limited'; end;
  end $$;
@@ -219,12 +219,22 @@ begin;
   raise notice 'PASS an old tile can be replaced';
  end $$;
  do $$ declare i int; begin
-  for i in 1..299 loop insert into public.scan_tiles(v,tx,ty,payload) values (1,i,1,'js:{}'); end loop;
-  begin insert into public.scan_tiles(v,tx,ty,payload) values (1,300,1,'js:{}');
+  for i in 1..99 loop insert into public.scan_tiles(v,tx,ty,payload) values (1,i,1,'js:{}'); end loop;
+  begin insert into public.scan_tiles(v,tx,ty,payload) values (1,100,1,'js:{}');
     raise exception 'FAIL no tile limit';
-  exception when insufficient_privilege then raise notice 'PASS at most 300 tiles a day per pilot'; end;
+  exception when insufficient_privilege then raise notice 'PASS at most 100 tiles a day per pilot'; end;
  end $$;
 commit;
+begin;
+ set local role authenticated; set local request.jwt.claim.sub='22222222-2222-2222-2222-222222222222';
+ do $$ declare i int; begin
+  -- 50 rows of 400,000 characters reach the 20 MB a day
+  for i in 1..50 loop insert into public.scan_tiles(v,tx,ty,payload) values (1,i,2,'js:' || repeat('x', 399997)); end loop;
+  begin insert into public.scan_tiles(v,tx,ty,payload) values (1,51,2,'js:{}');
+    raise exception 'FAIL no byte limit';
+  exception when insufficient_privilege then raise notice 'PASS at most 20 MB of tiles a day per pilot'; end;
+ end $$;
+rollback;
 begin;
  set local role authenticated; set local request.jwt.claim.sub='44444444-4444-4444-4444-444444444444';
  do $$ begin
@@ -236,7 +246,7 @@ commit;
 begin;
  set local role anon; set local request.jwt.claim.sub='';
  do $$ begin
-  if (select count(*) from public.scan_tiles) < 300 then raise exception 'FAIL guests cannot read tiles'; end if;
+  if (select count(*) from public.scan_tiles) < 100 then raise exception 'FAIL guests cannot read tiles'; end if;
   raise notice 'PASS guests read the scan cache';
  end $$;
 commit;
@@ -346,3 +356,15 @@ begin;
   exception when insufficient_privilege then raise notice 'PASS a guest cannot call my_profile()'; end;
  end $$;
 commit;
+
+-- ------------------------------------------------------------------ a new profile cannot start as moderator
+begin;
+ insert into auth.users(id,email,raw_user_meta_data) values ('77777777-7777-7777-7777-777777777777','s@x','{}');
+ delete from public.profiles where id='77777777-7777-7777-7777-777777777777';
+ set local role authenticated; set local request.jwt.claim.sub='77777777-7777-7777-7777-777777777777';
+ do $$ begin
+  insert into public.profiles(id, name, is_admin, banned) values (auth.uid(), 'Sly', true, false);
+  if (select is_admin from public.my_profile()) then raise exception 'FAIL new profile started as moderator'; end if;
+  raise notice 'PASS a new profile cannot start as moderator';
+ end $$;
+rollback;

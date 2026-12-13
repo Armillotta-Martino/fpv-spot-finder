@@ -1,5 +1,6 @@
 // The real backend: Supabase (Postgres with row-level security, Google sign-in, photo storage).
 // Security lives in the database (supabase/migrations); this file only talks to it.
+import { config } from '../../config';
 import { createClient, type SupabaseClient, type User as AuthUser } from '@supabase/supabase-js';
 import {
   BackendError, type Attendee, type Backend, type Box, type CacheRow, type Comment, type Flight, type Meetup, type NewMeetup,
@@ -80,9 +81,14 @@ export class SupabaseBackend implements Backend {
   async deleteAccount() {
     const uid = await this.uid();
     // files first (the database cannot delete files from storage), then everything else in one go
+    // stop if a step fails: deleting the account first would leave its photos public with no owner
     const list = await this.sb.storage.from(BUCKET).list(uid, { limit: 1000 });
+    if (list.error) fail(list.error);
     const paths = (list.data || []).map((f) => `${uid}/${f.name}`);
-    if (paths.length) await this.sb.storage.from(BUCKET).remove(paths);
+    if (paths.length) {
+      const rm = await this.sb.storage.from(BUCKET).remove(paths);
+      if (rm.error) fail(rm.error);
+    }
     ok(await this.sb.rpc('delete_my_account'));
     await this.signOut();
   }
@@ -100,7 +106,9 @@ export class SupabaseBackend implements Backend {
     if (!tiles.length) return [];
     const txs = [...new Set(tiles.map((t) => t.tx))],
       tys = [...new Set(tiles.map((t) => t.ty))];
-    const rows = ok(await this.sb.from('scan_tiles').select('tx,ty,payload,written_at').eq('v', version).in('tx', txs).in('ty', tys)) as Row[];
+    // only rows young enough to use: old ones would be downloaded just to be thrown away
+    const since = new Date(Date.now() - config.cacheDays * 86400e3).toISOString();
+    const rows = ok(await this.sb.from('scan_tiles').select('tx,ty,payload,written_at').eq('v', version).in('tx', txs).in('ty', tys).gt('written_at', since)) as Row[];
     const want = new Set(tiles.map((t) => `${t.tx}:${t.ty}`));
     return rows.filter((r) => want.has(`${r.tx}:${r.ty}`)).map((r) => ({ tx: r.tx, ty: r.ty, payload: r.payload, writtenAt: r.written_at }));
   }
@@ -175,7 +183,7 @@ export class SupabaseBackend implements Backend {
   }
 
   async saved(): Promise<SavedSpot[]> {
-    const rows = ok(await this.sb.from('saved_spots').select('*').order('created_at', { ascending: false })) as Row[];
+    const rows = ok(await this.sb.from('saved_spots').select('*').order('created_at', { ascending: false }).range(0, 1999)) as Row[];
     return rows.map((r) => ({ id: r.id, spotKey: r.spot_key, lat: r.lat, lon: r.lon, name: r.name, kind: r.kind, note: r.note || '', createdAt: r.created_at }));
   }
   async save(s: SpotRef, note = '') {
@@ -191,7 +199,7 @@ export class SupabaseBackend implements Backend {
     ok(await this.sb.from('saved_spots').update({ note: note || null }).eq('user_id', uid).eq('spot_key', spotKey));
   }
   async flights(): Promise<Flight[]> {
-    const rows = ok(await this.sb.from('flights').select('*').order('flown_on', { ascending: false }).order('created_at', { ascending: false })) as Row[];
+    const rows = ok(await this.sb.from('flights').select('*').order('flown_on', { ascending: false }).order('created_at', { ascending: false }).range(0, 4999)) as Row[];
     return rows.map((r) => ({ id: r.id, spotKey: r.spot_key, lat: r.lat, lon: r.lon, name: r.name, flownOn: r.flown_on, createdAt: r.created_at }));
   }
   async addFlight(s: SpotRef, flownOn: string) {

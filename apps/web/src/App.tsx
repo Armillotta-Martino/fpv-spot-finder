@@ -54,6 +54,8 @@ export function App() {
   const mapApi = useRef<MapApi>(null);
   const [mapReady, setMapReady] = useState(false);
   const [sheet, setSheet] = useState<SheetState | null>(null);
+  const sheetNow = useRef<SheetState | null>(null);
+  sheetNow.current = sheet;
   const [snap, setSnap] = useState<Snap>('peek');
   const [peek, setPeek] = useState(340);
   const cover = useRef({ bottom: 0, left: 0 });
@@ -275,14 +277,16 @@ export function App() {
         .catch(() => {});
   }, [mapReady, url.at]);
 
-  // a shared link opens its spot (or meetup)
+  // a shared link opens its spot (or meetup), unless something is already open: the map loads
+  // after the rest, and by then the pilot may have opened another panel
   useEffect(() => {
     if (!mapReady) return;
+    if (url.spot?.startsWith('pin:')) {
+      const [lat, lon] = url.spot.slice(4).split(',').map(Number);
+      setPin({ lat, lon, name: url.name });
+    }
+    if (sheetNow.current) return;
     if (url.spot) {
-      if (url.spot.startsWith('pin:')) {
-        const [lat, lon] = url.spot.slice(4).split(',').map(Number);
-        setPin({ lat, lon, name: url.name });
-      }
       open({ kind: 'spot', key: url.spot });
     } else if (url.meetup) open({ kind: 'meetup', id: url.meetup }, 'full');
     // eslint-disable-next-line react-hooks/exhaustive-deps

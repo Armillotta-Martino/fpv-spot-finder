@@ -25,5 +25,19 @@ export async function unpack(s: string): Promise<unknown> {
   if (s.startsWith('js:')) return JSON.parse(s.slice(3));
   if (!s.startsWith('gz:') || !hasGzip) throw new Error('unknown format');
   const stream = new Blob([fromB64(s.slice(3))]).stream().pipeThrough(new DecompressionStream('gzip'));
-  return JSON.parse(await new Response(stream).text());
+  // a bad row could unpack to hundreds of MB and crash the tab: stop at 20 MB
+  const reader = stream.getReader();
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > 20e6) {
+      void reader.cancel();
+      throw new Error('too big');
+    }
+    parts.push(value);
+  }
+  return JSON.parse(await new Blob(parts as BlobPart[]).text());
 }

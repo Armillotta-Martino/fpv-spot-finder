@@ -15,8 +15,11 @@
 create or replace function public.guard_profile() returns trigger
 language plpgsql set search_path = public as $$
 begin
-  if current_user in ('anon', 'authenticated') and not public.is_admin()
-     and (new.is_admin is distinct from old.is_admin or new.banned is distinct from old.banned or new.id <> old.id) then
+  if current_user not in ('anon', 'authenticated') or public.is_admin() then return new; end if;
+  if tg_op = 'INSERT' then
+    new.is_admin := false;
+    new.banned := false;
+  elsif new.is_admin is distinct from old.is_admin or new.banned is distinct from old.banned or new.id <> old.id then
     raise exception 'only an admin can change this' using errcode = '42501';
   end if;
   return new;
@@ -31,7 +34,7 @@ revoke execute on function public.my_profile() from public, anon;
 grant execute on function public.my_profile() to authenticated;
 
 drop trigger if exists profiles_guard on public.profiles;
-create trigger profiles_guard before update on public.profiles
+create trigger profiles_guard before insert or update on public.profiles
   for each row execute function public.guard_profile();
 
 create or replace function public.guard_moderation() returns trigger
@@ -43,6 +46,7 @@ begin
   if tg_op = 'INSERT' then
     new.status := 'ok';
     new.reports := 0;
+    new.created_at := now();             -- the daily limits count this: never trust the browser's
   elsif new.status is distinct from old.status or new.reports is distinct from old.reports
      or new.user_id is distinct from old.user_id then
     raise exception 'only an admin can change this' using errcode = '42501';
@@ -146,7 +150,7 @@ create table if not exists public.scan_tiles (
   v          smallint not null check (v between 1 and 100),
   tx         integer  not null check (tx between 0 and 3600),
   ty         integer  not null check (ty between 0 and 1800),
-  payload    text     not null check (char_length(payload) <= 600000 and payload ~ '^(gz|js):'),
+  payload    text     not null check (char_length(payload) <= 400000 and payload ~ '^(gz|js):'),
   written_by uuid references public.profiles(id) on delete set null,
   written_at timestamptz not null default now(),
   primary key (v, tx, ty)
@@ -174,6 +178,7 @@ update public.reports set target = 'place', target_id = place_id where target is
 create or replace function public.report_target() returns trigger
 language plpgsql as $$
 begin
+  if current_user in ('anon', 'authenticated') then new.created_at := now(); end if;
   if new.target is null and new.place_id is not null then
     new.target := 'place';
     new.target_id := new.place_id;
@@ -209,6 +214,10 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------- access
+-- Supabase gives anon and authenticated every right on new tables by default; take them all back
+-- first, so only the rights below apply (column lists included).
+revoke all on public.reviews, public.scan_tiles, public.saved_spots, public.flights, public.profile_settings
+  from anon, authenticated;
 grant select on public.reviews, public.scan_tiles to anon, authenticated;
 grant insert, delete on public.reviews to authenticated;
 -- the key columns too, so the app can upsert; the policy keeps user_id your own
@@ -269,22 +278,38 @@ create policy photos_insert on public.place_photos for insert to authenticated w
   and (select count(*) from public.place_photos f
         where f.user_id = auth.uid() and f.created_at > now() - interval '1 day') < 60
   and (select count(*) from public.place_photos f
-        where f.user_id = auth.uid() and f.spot_key = place_photos.spot_key) < 4);
+        where f.user_id = auth.uid() and f.spot_key = place_photos.spot_key) < 4
+  and path like auth.uid()::text || '/%');
 
--- the scan cache: anyone reads; a signed-in, not banned pilot writes at most 300 tiles a day and
--- replaces only a tile older than a day (so nobody can keep overwriting fresh data)
+-- photo files: at most 600 kB (the app shrinks photos to about 300 kB), 60 uploads a day, and only
+-- your own folder can be listed (public links to shown photos still work: the bucket is public)
+update storage.buckets set file_size_limit = 614400 where id = 'place-photos';
+drop policy if exists photo_files_read  on storage.objects;
+drop policy if exists photo_files_write on storage.objects;
+create policy photo_files_read on storage.objects for select using (
+  bucket_id = 'place-photos' and ((storage.foldername(name))[1] = auth.uid()::text or public.is_admin()));
+create policy photo_files_write on storage.objects for insert to authenticated with check (
+  bucket_id = 'place-photos' and (storage.foldername(name))[1] = auth.uid()::text and not public.is_banned()
+  and (select count(*) from storage.objects o where o.bucket_id = 'place-photos'
+        and (storage.foldername(o.name))[1] = auth.uid()::text and o.created_at > now() - interval '1 day') < 60);
+
+-- the scan cache: anyone reads; a signed-in, not banned pilot writes at most 100 tiles and 20 MB a
+-- day and replaces only a tile older than a day (so nobody can keep overwriting fresh data).
+-- 100 tiles cover far more than a day's flying; the byte cap keeps the free 500 MB database safe.
 drop policy if exists tiles_read   on public.scan_tiles;
 drop policy if exists tiles_insert on public.scan_tiles;
 drop policy if exists tiles_update on public.scan_tiles;
 create policy tiles_read on public.scan_tiles for select using (true);
+create or replace function public.my_tiles_today() returns table (n bigint, bytes bigint)
+language sql stable security definer set search_path = public as $$
+  select count(*), coalesce(sum(char_length(payload)), 0) from public.scan_tiles
+   where written_by = auth.uid() and written_at > now() - interval '1 day' $$;
 create policy tiles_insert on public.scan_tiles for insert to authenticated with check (
   not public.is_banned()
-  and (select count(*) from public.scan_tiles s
-        where s.written_by = auth.uid() and s.written_at > now() - interval '1 day') < 300);
+  and (select n < 100 and bytes < 20000000 from public.my_tiles_today()));
 create policy tiles_update on public.scan_tiles for update to authenticated
   using (written_at < now() - interval '1 day' and not public.is_banned())
-  with check ((select count(*) from public.scan_tiles s
-        where s.written_by = auth.uid() and s.written_at > now() - interval '1 day') < 300);
+  with check ((select n < 100 and bytes < 20000000 from public.my_tiles_today()));
 
 -- reports: your own name only, once per thing, at most 30 a day, not when banned.
 -- Pilots cannot read reports, so the count runs with the owner's rights.
@@ -354,7 +379,9 @@ language plpgsql security definer set search_path = public as $$
 begin
   perform public.need_admin();
   if public.mod_table(p_target) is null then raise exception 'unknown target'; end if;
-  execute format('update public.%I set status = ''ok'', reports = 0 where id = $1', public.mod_table(p_target)) using p_id;
+  -- only a hidden item comes back; a cancelled meetup stays cancelled
+  execute format('update public.%I set status = case when status = ''hidden'' then ''ok'' else status end, reports = 0 where id = $1',
+                 public.mod_table(p_target)) using p_id;
   delete from public.reports where target = p_target and target_id = p_id;
 end $$;
 

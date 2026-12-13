@@ -77,12 +77,23 @@ begin
   if m.max_pilots is not null and m.going >= m.max_pilots then
     raise exception 'meetup is full' using errcode = '22023';
   end if;
-  update public.meetups set going = going + 1 where id = new.meetup_id;
   return new;
 end $$;
 drop trigger if exists attendees_check on public.meetup_attendees;
 create trigger attendees_check before insert on public.meetup_attendees
   for each row execute function public.attend_check();
+
+-- the count goes up only for a row really added (an "insert … on conflict do nothing" that skips
+-- a pilot already going runs the check above but not this)
+create or replace function public.attend_joined() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  update public.meetups set going = going + 1 where id = new.meetup_id;
+  return new;
+end $$;
+drop trigger if exists attendees_joined on public.meetup_attendees;
+create trigger attendees_joined after insert on public.meetup_attendees
+  for each row execute function public.attend_joined();
 
 create or replace function public.attend_left() returns trigger
 language plpgsql security definer set search_path = public as $$
@@ -116,6 +127,8 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------- access
+-- take back Supabase's default all-rights first (see 0002), so the column lists below apply
+revoke all on public.meetups, public.meetup_attendees, public.meetup_comments from anon, authenticated;
 grant select on public.meetups, public.meetup_comments to anon, authenticated;
 grant insert (user_id, spot_key, lat, lon, spot_name, starts_at, note, max_pilots) on public.meetups to authenticated;
 grant update (note) on public.meetups to authenticated;

@@ -17,9 +17,9 @@ Choices the brief left to the builder ("your call"), and why. Newest at the bott
 - **Security tests run on stock `postgres:16-alpine`** with small stand-ins for Supabase's `auth`
   and `storage` schemas (`supabase/tests/stubs.sql`). Each test file gets a fresh database.
   The full Supabase local stack would be closer to production but needs several GB of images.
-- **`supabase/migrations/0001_v1_baseline.sql` is v1's `supabase/schema.sql`, unchanged.** It is
-  already applied on the live project and is safe to run again. v1's own `supabase/schema.sql`
-  and test files stay where they are (v1 is left alone); the migrations folder is the source of
+- **`supabase/migrations/0001_v1_baseline.sql` is the old app's `supabase/schema.sql`, unchanged apart from one corrected comment.** It is
+  already applied on the live project and is safe to run again. the old app's own `supabase/schema.sql`
+  and test files stay where they are (the old app is left alone); the migrations folder is the source of
   truth for the rebuild.
 - **Preview deploys come from Cloudflare Pages' own Git integration**, not from a GitHub Action:
   Cloudflare builds every pushed branch and gives it its own address, with no token to store in
@@ -33,11 +33,11 @@ Choices the brief left to the builder ("your call"), and why. Newest at the bott
   its farmland, are 190 and 340 kB gzipped as raw Overpass answers, less once parsed).
 - **The cache stores raw candidates and hazards in latitude/longitude**, with the few tags the
   score reads, coordinates rounded to 6 decimals. Areas, distances and scores are worked out in the
-  browser around the current map centre, exactly as v1 did around its scan centre. A version
+  browser around the current map centre, exactly as the old app did around its scan centre. A version
   number in each row lets a future query change ignore old rows.
-- **The tile query is v1's scan query** with the circle replaced by the tile (airports 30 km around,
-  places to avoid 2 km around), minus the busy-times features, and always in v1's "detailed" form.
-- **Equivalence with v1 is tested by running v1's own code**, sliced out of v1's `index.html` at
+- **The tile query is the old app's scan query** with the circle replaced by the tile (airports 30 km around,
+  places to avoid 2 km around), minus the busy-times features, and always in the old app's "detailed" form.
+- **Equivalence with the old app is tested by running the old app's own code**, sliced out of the old app's `index.html` at
   test-fixture time (`packages/scoring/scripts/v1-reference.mjs`), not by copying numbers by hand.
 - **The detail check (buildings, fences, roads, terrain) stays per browser**, not in the shared
   cache: it is per spot, and merging many pilots' partial results into one row would race. It runs
@@ -79,7 +79,7 @@ Choices the brief left to the builder ("your call"), and why. Newest at the bott
 - **Three reports hide anything** until a moderator puts it back or deletes it. Banning hides
   everything the pilot posted.
 - **Rate limits, per pilot per day:** 30 shared spots, 60 photos (4 per spot), 50 reviews,
-  30 reports, 300 scan-cache tiles. Saved spots up to 2000, flights up to 5000.
+  30 reports, 100 scan-cache tiles (and 20 MB). Saved spots up to 2000, flights up to 5000.
 - **The shared scan cache**: anyone reads; signed-in pilots write; the server stamps who and when;
   a tile can be replaced only when it is more than a day old; rows are capped at 600 kB.
 - **Saved spots, flights and settings are private**, even from the moderator.
@@ -105,3 +105,70 @@ Choices the brief left to the builder ("your call"), and why. Newest at the bott
 - **Meetup badges and dropped pins are never folded into number clusters**; a meetup badge sits
   at the top right of its spot.
 - **At most 10 new meetups and 100 comments a day per pilot.**
+
+## Review fixes (phases 1 and 2)
+
+- **Relations are fetched with their outlines.** `out tags` leaves a relation's members out, so the
+  tile query now asks for hazard relations (airports, military, national parks, golf courses,
+  resorts, hotels) in a second block with `out geom`, and parsing joins their outer ways into
+  rings. Big park outlines are thinned to one point per 15 m to keep cache rows small.
+- **No-fly is tested on the outline** (centre plus up to about 64 outline points, plus "the airport
+  is inside the spot"). Testing every edge against every ring would be exact but slow on phones;
+  sampling misses only shapes that cross a ring between two sampled points.
+- **Moderation columns are refused, not silently kept**, when a pilot tries to change them, so the
+  app and the tests see a clear error.
+- **Who is a moderator or banned stays readable until launch day.** The old app reads its own flags
+  straight from the table, so hiding them (`0004`) waits for the switch-over. The rebuilt app
+  already reads its own flags through `my_profile()`.
+- **The shared scan cache and trust.** Another pilot wrote a shared row, so its airports, runways
+  and military areas are never trusted: each tile that comes from the shared cache is checked again
+  with a small OpenStreetMap query (airports 30 km around, military 500 m around), and only the
+  checked copy is kept in this browser. Until that answer arrives (a few seconds, or longer when
+  Overpass is busy) the tile's own hazards are shown. openAIP zones (when a key is set) always
+  come live. Writes are limited to 100 tiles and 20 MB a day per pilot, rows are at most 400,000
+  characters, a row can only be replaced after a day, and the server stamps who wrote it and when.
+- **The cache version is 2**: tiles from the first query (without relation outlines) are ignored.
+
+## Ship
+
+- **Street map style: OpenFreeMap Positron** instead of Liberty. Lighthouse's phone test measured
+  about half the main-thread blocking time (920 ms against 1,770 ms), and the grey map makes the
+  coloured spot markers and red no-fly zones stand out. Labels appear without fading in
+  (`fadeDuration: 0`): the fade redraws the map for 300 ms.
+- **The map code loads after the first screen** (a separate chunk), and `index.html` shows the app's
+  name and a one-line description until React starts, so a phone shows text in under 2 seconds.
+- **Lighthouse (phone): accessibility 100, best practices 100, performance about 75–78 on the map
+  page, 100 on the legal pages.** The brief asks for 90. What is left is MapLibre drawing the map:
+  with a blank map the same page measures a blocking time of 190 ms. Lighthouse estimates a slow
+  phone by multiplying every short redraw as tiles arrive; a real 4× CPU slowdown measured only
+  about 150 ms of blocking. Reaching 90 would need tricks like not showing the map until a tap,
+  which would make the app worse, so it is left for the owner to decide.
+- **Offline**: `public/sw.js` keeps the app's own files (network first for the page, cache first for
+  the hashed files), so a pilot in the field with a weak signal can still reopen the app. Map tiles
+  are not cached (they are big and change).
+- **Sentry** loads only when a DSN is set and the browser is idle, sends no user details, cookies,
+  headers or query strings, and ignores errors from browser extensions.
+- **No SPA fallback rule** (`_redirects`): every view is in the address's `?…` part, so `/` is the
+  only page the app needs, and on Cloudflare Pages a catch-all redirect would also rewrite real
+  files.
+- **Legal pages are plain HTML** (no React), so they load instantly and Google's consent screen can
+  link to them. They name GitHub issues as the contact until the owner gives an email address.
+
+## Code review fixes (phases 3 to 6)
+
+- **Supabase opens every new table to everyone by default.** Each migration now takes those rights
+  back (`revoke all … from anon, authenticated`) before granting only what the app needs, column by
+  column where it matters. The test database copies Supabase's defaults, so the tests see the same.
+- **The server sets `created_at`** on everything a pilot adds, so the daily limits can't be dodged
+  with an old date.
+- **"I'm going" counts only rows really added** (an AFTER INSERT trigger), so sending it again
+  cannot fill a meetup.
+- **Photo files**: at most 600 kB and 60 a day, only your own folder can be listed, and a photo row
+  must point into your own folder. Deleting an account stops if its photos can't be removed.
+- **Offline cache**: one cache per release (the build id is in the service worker's address), the
+  page is kept once whatever its `?…` part, icons and styles refresh in the background.
+- **Putting back a reported item** only un-hides it: a cancelled meetup stays cancelled.
+- **Guests don't see the organiser's name** on a meetup (the brief: guests see only the count).
+- **Later**: a pilot can delete their own hidden review or photo and post it again; the moderator
+  can ban them. Other pilots' photos on a deleted shared spot lose their row but keep their file.
+

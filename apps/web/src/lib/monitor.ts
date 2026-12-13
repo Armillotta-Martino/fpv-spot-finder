@@ -27,5 +27,5 @@ export function startMonitoring() {
 
 export function startOffline() {
   if (!('serviceWorker' in navigator) || !import.meta.env.PROD || config.e2e) return;
-  navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {});
+  navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js?v=${__BUILD_ID__}`).catch(() => {});
 }

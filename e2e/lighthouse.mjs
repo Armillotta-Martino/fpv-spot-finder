@@ -7,6 +7,7 @@ import { createServer } from 'node:http';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { extname, join, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
+import { gzipSync } from 'node:zlib';
 import { chromium } from '@playwright/test';
 
 const root = resolve(import.meta.dirname, '../apps/web/dist');
@@ -20,9 +21,16 @@ const server = createServer(async (req, res) => {
     file = join(root, 'index.html');
   }
   try {
-    const body = await readFile(file);
+    let body = await readFile(file);
     const immutable = p.startsWith('/assets/');
-    res.writeHead(200, { 'content-type': types[extname(file)] || 'application/octet-stream', 'cache-control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache' });
+    const type = types[extname(file)] || 'application/octet-stream';
+    const headers = { 'content-type': type, 'cache-control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache' };
+    // compress text like Cloudflare Pages does
+    if (/text|javascript|json|manifest/.test(type) && /gzip/.test(req.headers['accept-encoding'] || '')) {
+      body = gzipSync(body);
+      headers['content-encoding'] = 'gzip';
+    }
+    res.writeHead(200, headers);
     res.end(body);
   } catch {
     res.writeHead(404).end();

@@ -103,7 +103,7 @@ export function MeetupView({ id, refreshKey = 0, onSpot, onChanged }: { id: numb
     <div data-testid="meetup-view">
       <h2>{m.spotName}</h2>
       <div className="sub">{fmtWhen(m.startsAt)}</div>
-      <div className="sub">{t.organiser(m.organiser)}</div>
+      {user && <div className="sub">{t.organiser(m.organiser)}</div>}
       {cancelled && <div className="flag no">{t.cancelled}</div>}
       {m.note && <p>{m.note}</p>}
       <div className="row" style={{ marginTop: 8 }}>
@@ -221,11 +221,11 @@ export function MeetupForm({ spot, onDone, onCancel }: { spot: SpotRef; onDone(m
       <h2>{t.createMeetup}</h2>
       <p className="sub">{spot.name}</p>
       <div className="row" style={{ flexWrap: 'nowrap' }}>
-        <label className="field" style={{ flex: 1 }}>
+        <label className="field" style={{ flex: 1, minWidth: 0 }}>
           {t.date}
           <input type="date" value={date} min={today()} max={inDays(90)} onChange={(e) => setDate(e.target.value)} required />
         </label>
-        <label className="field" style={{ flex: 1 }}>
+        <label className="field" style={{ flex: 1, minWidth: 0 }}>
           {t.time}
           <input type="time" value={time} onChange={(e) => setTime(e.target.value)} required />
         </label>
