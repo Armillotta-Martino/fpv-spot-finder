@@ -17,8 +17,8 @@ score.
 
 | Source | What it gives | Key? | When |
 |---|---|---|---|
-| **OpenStreetMap** through the **Overpass API** (`overpass-api.de`, with two mirrors) | Candidate spots and hazards for a map tile | none | On a scan, unless the shared cache already has the tile |
-| **Overpass**, a second small query | Buildings, fences, gates and roads around up to 10 spots | none | The "detail check" for the best spots, and for any spot you open |
+| **OpenStreetMap** through the **Overpass API**: the site's own helper `/api/osm` (a hosted Overpass service with the owner's key), with two free volunteer servers as a fallback | Candidate spots and hazards for a map tile | in Cloudflare only | On a scan, unless the shared cache already has the tile |
+| **Overpass**, a second small query (same route) | Buildings, fences, gates and roads around up to 10 spots | in Cloudflare only | The "detail check" for the best spots, and for any spot you open |
 | **Open-Meteo elevation** | Ground height at 5 points per spot | none | Same detail check |
 | **openAIP** vector tiles | Official airspace (prohibited, restricted, danger, control zones) and airfields | the owner's free key | Only when a key is set at build time |
 

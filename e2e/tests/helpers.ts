@@ -38,7 +38,22 @@ const phuket = gunzipSync(readFileSync(resolve(fixtures, 'phuket-chalong.overpas
 /** Centre of the recorded Phuket tile (lat 7.8–7.9, lon 98.3–98.4). */
 export const PHUKET = { lat: 7.85, lon: 98.35 };
 
-export async function offline(page: Page, opts: { overpassBusy?: boolean } = {}) {
+/** What the site's own OpenStreetMap helper (/api/osm) was asked, per page. */
+export const helperAsks = new WeakMap<Page, { kind: string }[]>();
+
+export async function offline(page: Page, opts: { overpassBusy?: boolean; helper?: 'ok' | 'no-key' } = {}) {
+  const asks: { kind: string }[] = [];
+  helperAsks.set(page, asks);
+  await page.route(
+    (url) => url.pathname === '/api/osm',
+    async (route) => {
+      const ask = JSON.parse(route.request().postData() || '{}');
+      asks.push(ask);
+      if (opts.helper === 'no-key') return route.fulfill({ status: 501, contentType: 'application/json', body: '{"error":"not configured"}' });
+      if (opts.overpassBusy) return route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"busy"}' });
+      await route.fulfill({ contentType: 'application/json', body: ask.kind === 'detail' ? '{"elements":[]}' : phuket });
+    },
+  );
   await page.route(/overpass|interpreter/, async (route) => {
     if (opts.overpassBusy) return route.fulfill({ status: 504, body: 'busy' });
     const body = decodeURIComponent((route.request().postData() || '').replace(/^data=/, '').replace(/\+/g, ' '));

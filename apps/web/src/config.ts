@@ -14,6 +14,8 @@ export const config = {
   streetStyle: (env.VITE_STREET_STYLE as string) || 'https://tiles.openfreemap.org/styles/positron',
   satelliteTiles: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
   photon: 'https://photon.komoot.io/api/',
+  /** The site's own OpenStreetMap helper (functions/api/osm.ts). Empty turns it off. */
+  osmHelper: ((env.VITE_OSM_HELPER as string | undefined) ?? '/api/osm') as string,
   /** Shared scan cache rows older than this are scanned again. */
   cacheDays: 30,
 };

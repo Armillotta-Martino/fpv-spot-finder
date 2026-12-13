@@ -172,3 +172,34 @@ Choices the brief left to the builder ("your call"), and why. Newest at the bott
 - **Later**: a pilot can delete their own hidden review or photo and post it again; the moderator
   can ban them. Other pilots' photos on a deleted shared spot lose their row but keep their file.
 
+## Map data supply (13 December 2026)
+
+- **Why:** overpass-api.de answered "Your queries are permanently banned" for the owner's home
+  address, and its rules now discourage websites and apps that only show OpenStreetMap data. The
+  two volunteer mirrors were down at the same time, so no scan worked, in this app or the old one.
+- **Choice:** a Cloudflare Pages Function, `/api/osm`, that holds a key for a hosted Overpass
+  service (overpass.ch free plan: 10,000 requests a month; an optional second provider such as
+  MapLark). It ships with the website, costs nothing, and keeps the key out of the browser.
+  A separate Worker or our own Overpass server were the alternatives: the Worker needs its own
+  deploy, and an Overpass server needs a machine with a few hundred GB of disk, which is not free.
+- **This overrides BRIEF 5.3's** "the browser queries Overpass itself": with a key, the browser
+  can't. The browser still queries the volunteer servers itself when the helper is missing or busy.
+- **Abuse:** the helper builds the query itself from a tile number or up to 10 spot positions, so
+  the key can't run any other query, and it only answers this site's own pages (same Origin), so
+  other websites can't use it from their visitors' browsers. But a script can fake the Origin:
+  detail checks are never cached and accept any position, and there are millions of tiles, so one
+  script could use up the 10,000-a-month free allowance in a few hours. Then scans fall back to the
+  volunteer servers until the month resets; the key itself is never exposed and nothing is
+  charged. The tile cache (3 days, per Cloudflare data centre) and the shared scan cache keep
+  normal use low. A cap per address (Cloudflare rate-limiting rules need a custom domain) is
+  **later**.
+- **Safety fix found in review:** an Overpass answer that ends in a timeout remark is now never
+  kept, even when it has elements. Overpass sends each part as it finishes, so a timed-out tile
+  could miss the airports and military areas asked for last, and a no-fly place could have shown
+  as OK (and been shared with other pilots for 30 days).
+- **Off-switch:** the app stops asking the helper for the visit when it is missing or its key is
+  missing or refused (404/405/501, or an answer that is not JSON), and for 10 minutes after it was
+  busy twice in a row (for example when the month's requests are used up).
+- **overpass-api.de is no longer used**, not even as a fallback, out of respect for its rules.
+- **Tests never use the network:** browser tests fail on any request that leaves the machine,
+  unit tests refuse `fetch`, and Lighthouse blocks Overpass.

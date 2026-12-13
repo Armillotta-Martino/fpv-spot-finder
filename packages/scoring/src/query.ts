@@ -3,8 +3,10 @@
 import { growBox, type Box } from './tiles.ts';
 import type { LatLon } from './geo.ts';
 
+/** Free volunteer servers, the fallback when the site's own helper (/api/osm) is not there or is
+ *  busy. overpass-api.de is left out on purpose: its rules now ask websites and apps not to use it,
+ *  and it bans busy addresses. */
 export const OVERPASS_SERVERS = [
-  'https://overpass-api.de/api/interpreter',
   'https://overpass.private.coffee/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
 ];

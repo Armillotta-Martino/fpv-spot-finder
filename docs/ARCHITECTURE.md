@@ -10,7 +10,10 @@ apps/web/            the website: Vite + React + TypeScript + MapLibre GL
 packages/scoring/    pure TypeScript, no browser APIs: OpenStreetMap query, parsing,
                      candidate spots, scoring, no-fly checks
 supabase/            migrations, security rules (RLS) and their tests
+functions/api/osm.ts Cloudflare Pages Function: the app's own OpenStreetMap helper (holds the
+                     hosted Overpass key, see DEPLOY section 1b)
 e2e/                 Playwright tests at iPhone SE, Android and desktop sizes, and a Lighthouse runner
+test/functions/      unit tests for the Pages Function
 docs/                BRIEF, SCORING, ARCHITECTURE, DEPLOY, DECISIONS
 ```
 
@@ -28,8 +31,12 @@ The old app (the single `index.html` at the repository root, with its icons, `sw
   (about 300 kB compressed) after the first screen shows. Markers are clustered with supercluster;
   meetups and the dropped pin are never clustered.
 - `src/lib/engine.ts` runs scans: map tiles in view → this browser's cache (IndexedDB) → the shared
-  cache (Supabase `scan_tiles`) → Overpass, one tile at a time (`src/lib/overpass.ts` waits and
-  retries, and tries the next server when one is busy). Then it scores everything with
+  cache (Supabase `scan_tiles`) → OpenStreetMap, one tile at a time. `src/lib/overpass.ts` asks
+  the site's own helper `/api/osm` first, sending only the question (a tile number, or up to 10
+  spots), never a query; the helper builds the query and asks a hosted Overpass service with the
+  key. If the helper is missing or has no key it says so (404/501) and the app goes straight to
+  the free volunteer servers for the rest of the visit; if it is busy, the app waits, retries once,
+  then tries the volunteers. Then it scores everything with
   `packages/scoring` and runs the detail check for the best spots.
 - `src/lib/backend/` is the only code that talks to Supabase. `index.ts` picks `supabase.ts` (the
   real one) or `mock.ts` (an in-browser stand-in kept in `localStorage`, used by the e2e tests and
@@ -75,11 +82,12 @@ missing `@rolldown/binding-…` module, delete `node_modules` **and** `package-l
 | Service | Used for | Key |
 |---|---|---|
 | Supabase (free plan) | sign-in with Google, database, photo storage | publishable key, public |
-| Overpass API (3 public servers) | OpenStreetMap data for scans and detail checks | none |
+| Hosted Overpass (overpass.ch free plan; optional second one) | OpenStreetMap data for scans and detail checks, through `/api/osm` | `OVERPASS_URL` secret in Cloudflare only |
+| Overpass volunteer servers (private.coffee, kumi.systems) | fallback when the helper is missing or busy | none |
 | OpenFreeMap | street map tiles (Positron style) | none |
 | Esri World Imagery | satellite tiles and the card's satellite photo | none |
 | Open-Meteo | ground heights (terrain) | none |
 | Photon (Komoot) | place search | none |
 | openAIP (optional) | official airspace zones | `VITE_OPENAIP_KEY`, public |
 | Sentry (optional) | crash reports | `VITE_SENTRY_DSN`, public |
-| Cloudflare Pages | hosting | none in the repo |
+| Cloudflare Pages (and Pages Functions) | hosting, and the `/api/osm` helper | none in the repo |

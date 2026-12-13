@@ -13,7 +13,7 @@ built from the `rebuild` branch.
 
 | When | Sections |
 |---|---|
-| Now, once | 1 Put it online, 2 Database, 3 Sign-in addresses, 4 Google, 5 Make yourself the moderator |
+| Now, once | 1 Put it online, 1b Map data key, 2 Database, 3 Sign-in addresses, 4 Google, 5 Make yourself the moderator |
 | When you want error reports | 6 Sentry |
 | If you want your own address | 7 Custom domain |
 | On launch day | 8 Switch over |
@@ -61,6 +61,59 @@ The usual cause is a wrong output directory (it must be `apps/web/dist`).
 There is no "single-page app" setting to change: the app has one page plus the `/privacy/` and
 `/terms/` pages, and every view is in the address's `?…` part, so no fallback rule is needed.
 `apps/web/public/_headers` sets caching and a few safety headers.
+
+## 1b. Map data key (needed for scanning)
+
+**Why:** a scan asks OpenStreetMap what is in the area (fields, parks, airports, military areas)
+through a service called Overpass. The free public Overpass servers are run by volunteers: the
+main one (overpass-api.de) now asks websites and apps not to use it and bans busy addresses, and
+the others are often down. So the app has its own helper, `functions/api/osm.ts`, which Cloudflare
+runs at `/api/osm` together with the website. The helper asks a hosted Overpass service with
+**your own key**. The key stays in Cloudflare; it is never in the code, the website or a chat.
+
+Until the key is set, the helper answers "not configured" and the app falls back to the volunteer
+servers, which may or may not work that day.
+
+**A. Get a free key at overpass.ch** (free plan: 10,000 requests a month, 30 a minute, no credit
+card; its terms allow free, non-profit projects, which this app is as long as it has no ads or
+paid plans)
+
+1. Open <https://overpass.ch>, create a free account and confirm your e-mail address.
+2. Open the **API keys** page (dashboard → API keys) and create a key.
+   - Pick the kind of key that includes **Overpass** (not "Maps only", which leaves Overpass out).
+   - Leave **Allowed referers** empty and do **not** tick "Reject requests without a referer":
+     the key is used by the helper on Cloudflare's servers, not in a browser.
+3. Copy the key. Don't paste it in a chat or a file in the repository.
+
+**B. Give it to the helper in Cloudflare**
+
+1. <https://dash.cloudflare.com> → **Workers & Pages** → **fpv-spot-finder** → **Settings** →
+   **Variables and Secrets** → **Add**.
+2. **Type**: `Secret`. **Variable name**: `OVERPASS_URL`. **Value**:
+   `https://api.overpass.ch/v1/YOUR_KEY/interpreter` (put your key in place of `YOUR_KEY`).
+   Make sure it is set for **Production**. Click **Save**.
+3. Secrets apply from the next build: **Deployments** → the latest one → **⋯** → **Retry
+   deployment** (or wait for the next push).
+4. Check that the key is set: open `https://fpv-spot-finder-2jb.pages.dev/api/osm` in a browser.
+   It must say `"ready":true` (it never shows the key itself).
+5. Check that the key works: in the app, move to an area you have not scanned before and tap
+   **Scan this area**. Then open overpass.ch's dashboard: it should show a few requests used.
+   (Spots alone don't prove it: the volunteer servers may have answered instead.) If the
+   dashboard shows nothing, the address in `OVERPASS_URL` is probably wrong: compare it with the
+   example above, fix it, and retry the deployment.
+
+**Optional second provider:** if the first is busy or its monthly requests run out, the helper
+tries `OVERPASS_URL_2`. For example a free MapLark key (<https://maplark.com>, about 10,000
+requests a month, no credit card): `https://api.maplark.com/api/interpreter?key=YOUR_KEY`.
+
+**How the requests are kept low:** the helper keeps each tile's answer in Cloudflare's cache for
+3 days (per Cloudflare data centre, so pilots in the same region share it), the app shares finished scans with every pilot through the database (30 days), and each
+phone keeps its own scans. The helper only answers this site's own pages, and only the three
+questions the app asks (a tile, a tile's no-fly re-check, details around up to 10 spots), so the
+key cannot be used for anything else. Cloudflare runs the helper for free up to 100,000 requests a
+day. To see how many requests are left, look at overpass.ch's dashboard. If the month's requests
+run out, scans fall back to the volunteer servers until the month resets; a paid plan or a second
+provider (`OVERPASS_URL_2`) avoids that.
 
 ## 2. Supabase: update the database
 
@@ -185,3 +238,6 @@ for GitHub Pages. It replaces the old app at the same address, so only use it on
 3. **Actions** → **Deploy to GitHub Pages** → **Run workflow** → pick the `rebuild` branch → **Run**.
 4. Use `https://armillotta-martino.github.io/fpv-spot-finder/**` in Supabase's Redirect URLs and
    `https://armillotta-martino.github.io` in Google's Authorised JavaScript origins.
+
+GitHub Pages can't run the `/api/osm` helper (section 1b), so there scans use only the free
+volunteer Overpass servers, which are often down.

@@ -53,7 +53,7 @@ browser talks to it, like any website does.</p>
 <li><strong>Supabase</strong> stores the database and photos, and runs the sign-in.</li>
 <li><strong>Google</strong> signs you in, if you choose to.</li>
 <li><strong>Cloudflare</strong> serves the website.</li>
-<li><strong>OpenStreetMap's Overpass servers</strong> receive the map area you scan.</li>
+<li><strong>OpenStreetMap data</strong>: the map area you scan goes to this site's own server on Cloudflare, which asks a hosted Overpass service (overpass.ch) for it; that service does not see your internet address. If that server is not available, your browser asks free volunteer Overpass servers directly, which do see it.</li>
 <li><strong>OpenFreeMap</strong> and <strong>Esri</strong> send the street map and satellite images.</li>
 <li><strong>Photon</strong> (by komoot) receives the place names you search for.</li>
 <li><strong>Open-Meteo</strong> receives spot positions to look up ground height.</li>

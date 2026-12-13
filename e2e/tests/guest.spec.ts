@@ -1,4 +1,4 @@
-import { test, expect, offline, openAt, scan, openBestSpot, PHUKET } from './helpers';
+import { test, expect, offline, openAt, scan, openBestSpot, PHUKET, helperAsks } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   await offline(page);
@@ -61,6 +61,30 @@ test('a busy Overpass server gives a clear message', async ({ page }) => {
   await openAt(page);
   await page.getByRole('button', { name: 'Scan this area' }).click();
   await expect(page.getByTestId('status')).toContainText(/busy/i, { timeout: 30_000 });
+});
+
+test('scans go through the site’s own helper, which gets only the tile, never a query', async ({ page }) => {
+  const outside: string[] = [];
+  page.on('request', (r) => /overpass|interpreter/.test(r.url()) && outside.push(r.url()));
+  await openAt(page);
+  await scan(page);
+  const asks = helperAsks.get(page) || [];
+  expect(asks[0]).toEqual({ kind: 'tile', tx: expect.any(Number), ty: expect.any(Number) });
+  await expect.poll(() => asks.some((a) => a.kind === 'detail')).toBe(true); // the detail check after the scan
+  expect(outside).toEqual([]);
+});
+
+test('without a key in the helper, scans fall back to the public servers', async ({ page }) => {
+  await page.unrouteAll();
+  await offline(page, { helper: 'no-key' });
+  const outside: string[] = [];
+  page.on('request', (r) => /overpass|interpreter/.test(r.url()) && outside.push(r.url()));
+  await openAt(page);
+  await scan(page);
+  // the tile and then the detail check both went to the public servers...
+  await expect.poll(() => outside.length).toBeGreaterThanOrEqual(2);
+  // ...and the helper was asked only once: after "no key" the app stops asking it
+  expect((helperAsks.get(page) || []).length).toBe(1);
 });
 
 test('the sign-in button opens the profile with Google sign-in and settings', async ({ page }) => {

@@ -2,7 +2,7 @@
 // shared cache, or Overpass), and the scored spots and no-fly shapes that come out.
 // Kept outside React; the UI subscribes to it.
 import {
-  addAirspace, applyDetails, bldRadius, boxCentre, buildDetailQuery, buildHazardQuery, buildTileQuery, elevationPoints, elevationUrl, hazardShapes, inBox,
+  addAirspace, applyDetails, bldRadius, boxCentre, elevationPoints, elevationUrl, hazardShapes, inBox,
   isTileData, mergeTiles, openaipTiles, openaipUrl, parseOverpass, prepare, readDetails, readElevation, readOpenaipTile,
   scoreArea, SCORING_VERSION, tileBox, tileKey, tilesForBox, type Area, type Box, type HazardCollection, type RawAir,
   type RawZone, type Scored, type Settings, type Spot, type SpotDetails, type Tile, type TileData,
@@ -160,7 +160,7 @@ export class Engine {
   /** Replace a shared tile's no-fly hazards with fresh ones from OpenStreetMap, then keep it. */
   private async recheck(tile: Tile, lt: LocalTile) {
     try {
-      const live = parseOverpass(await overpass(buildHazardQuery(tileBox(tile))));
+      const live = parseOverpass(await overpass({ kind: 'hazard', tile }));
       const checked: LocalTile = { at: lt.at, data: { ...lt.data, air: live.air, runways: live.runways, mil: live.mil } };
       const k = keyOf(tile);
       if (this.tiles.get(k) === lt) this.tiles.set(k, checked);
@@ -204,7 +204,7 @@ export class Engine {
       if (ac.signal.aborted) return;
       this.status(t.scanTiles(i + 1, need.length), true);
       try {
-        const json = await overpass(buildTileQuery(tileBox(need[i])), ac.signal);
+        const json = await overpass({ kind: 'tile', tile: need[i] }, ac.signal);
         const data = parseOverpass(json);
         const lt = { at: Date.now(), data };
         const k = keyOf(need[i]);
@@ -342,7 +342,7 @@ export class Engine {
     try {
       const targets = list.map((s) => ({ ll: s.ll, area: s.area }));
       const [osm, elev] = await Promise.allSettled([
-        overpass(buildDetailQuery(targets), signal),
+        overpass({ kind: 'detail', targets }, signal),
         fetch(elevationUrl(elevationPoints(targets)), { signal }).then((r) => (r.ok ? r.json() : Promise.reject(new Error('elevation')))),
       ]);
       if (osm.status === 'rejected') throw osm.reason;

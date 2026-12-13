@@ -16,7 +16,7 @@
     "build": "npm run build -w apps/web",
     "preview": "npm run preview -w apps/web",
     "lint": "eslint .",
-    "typecheck": "tsc -p packages/scoring && tsc -p apps/web && tsc -p e2e",
+    "typecheck": "tsc -p packages/scoring && tsc -p apps/web && tsc -p e2e && tsc -p tsconfig.functions.json",
     "test": "vitest run",
     "test:rls": "node supabase/tests/run.mjs",
     "e2e": "npm run test -w e2e",
