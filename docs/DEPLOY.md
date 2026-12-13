@@ -6,7 +6,7 @@ holds a secret: the Supabase URL and publishable key are public by design (they 
 `service_role` key or the database password in the repository, in Cloudflare, or in a chat.
 
 The old app stays on GitHub Pages (`armillotta-martino.github.io/fpv-spot-finder`) until you
-switch over (section 8). Until then the rebuilt app lives at `https://fpv-spot-finder.pages.dev`,
+switch over (section 8). Until then the rebuilt app lives at `https://fpv-spot-finder-2jb.pages.dev`,
 built from the `rebuild` branch.
 
 **When to do what**
@@ -34,8 +34,9 @@ Cloudflare builds and publishes it by itself, in about two minutes.
    `Armillotta-Martino/fpv-spot-finder`, click **Install & Authorize**. Back in Cloudflare, select
    `fpv-spot-finder` and click **Begin setup**.
 4. Fill in the build settings exactly like this:
-   - **Project name**: `fpv-spot-finder` (this gives the address `https://fpv-spot-finder.pages.dev`;
-     if Cloudflare says the name is taken, pick another and use it everywhere below)
+   - **Project name**: `fpv-spot-finder`. Someone else already owns `fpv-spot-finder.pages.dev`, so
+     Cloudflare added letters: this project's address is `https://fpv-spot-finder-2jb.pages.dev`
+     (done on 13 December 2026). If you ever make a new project, use its own address everywhere below.
    - **Production branch**: `rebuild`
    - **Framework preset**: `None`
    - **Build command**: `npm run build`
@@ -88,8 +89,8 @@ Google sign-in only returns to addresses Supabase knows.
 
 1. Supabase dashboard → your project → **Authentication** → **URL Configuration**.
 2. Under **Redirect URLs** press **Add URL** and add each of these (one per line):
-   - `https://fpv-spot-finder.pages.dev/**`
-   - `https://*.fpv-spot-finder.pages.dev/**` (the preview address of every branch)
+   - `https://fpv-spot-finder-2jb.pages.dev/**`
+   - `https://*.fpv-spot-finder-2jb.pages.dev/**` (the preview address of every branch)
    - `http://localhost:5173/**` (only if you run the app on your own computer)
    - if you buy one (section 7): `https://fpvspotfinder.com/**`
 3. Leave **Site URL** as it is (the old app's address) until you switch over, then change it
@@ -103,13 +104,13 @@ Google sign-in only returns to addresses Supabase knows.
 2. Left menu → **APIs & Services** → **Credentials** → under "OAuth 2.0 Client IDs" click the web
    client Supabase uses.
 3. Under **Authorised JavaScript origins** click **Add URI** and add
-   `https://fpv-spot-finder.pages.dev` (and `https://fpvspotfinder.com` if you buy it). Leave
+   `https://fpv-spot-finder-2jb.pages.dev` (and `https://fpvspotfinder.com` if you buy it). Leave
    **Authorised redirect URIs** as they are: the Supabase address there stays the same.
    Press **Save**.
 4. Left menu → **OAuth consent screen** (or **Google Auth Platform** → **Branding**):
-   - **Application home page**: `https://fpv-spot-finder.pages.dev/`
-   - **Application privacy policy link**: `https://fpv-spot-finder.pages.dev/privacy/`
-   - **Application terms of service link**: `https://fpv-spot-finder.pages.dev/terms/`
+   - **Application home page**: `https://fpv-spot-finder-2jb.pages.dev/`
+   - **Application privacy policy link**: `https://fpv-spot-finder-2jb.pages.dev/privacy/`
+   - **Application terms of service link**: `https://fpv-spot-finder-2jb.pages.dev/terms/`
    - **Authorised domains**: add `pages.dev` (and `fpvspotfinder.com` if you buy it)
    Press **Save**. (Use your own domain instead of `pages.dev` once you have one.)
 5. Read the two pages first (`apps/web/privacy/index.html`, `apps/web/terms/index.html`). They name
@@ -156,7 +157,7 @@ with no markup.
 ## 8. Switch over (launch day)
 
 1. Supabase → **Authentication** → **URL Configuration** → **Site URL**: set it to the new address
-   (`https://fpvspotfinder.com` or `https://fpv-spot-finder.pages.dev`). Keep the old GitHub Pages
+   (`https://fpvspotfinder.com` or `https://fpv-spot-finder-2jb.pages.dev`). Keep the old GitHub Pages
    address in **Redirect URLs** for a while.
 2. Supabase → **SQL Editor** → run `supabase/migrations/0004_after_switchover.sql`. After this,
    nobody can see who is a moderator or banned, and the old app's moderator panel stops working.
@@ -165,8 +166,8 @@ with no markup.
 
    ```html
    <!doctype html><meta charset="utf-8"><title>FPV Spot Finder has moved</title>
-   <meta http-equiv="refresh" content="0; url=https://fpv-spot-finder.pages.dev/">
-   <p>FPV Spot Finder has moved to <a href="https://fpv-spot-finder.pages.dev/">fpv-spot-finder.pages.dev</a>.</p>
+   <meta http-equiv="refresh" content="0; url=https://fpv-spot-finder-2jb.pages.dev/">
+   <p>FPV Spot Finder has moved to <a href="https://fpv-spot-finder-2jb.pages.dev/">fpv-spot-finder-2jb.pages.dev</a>.</p>
    ```
 
    (Ask Claude to do this when you are ready.)
