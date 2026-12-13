@@ -9,7 +9,7 @@
 --    owner, from the Supabase dashboard) may change those two columns now.
 -- 2. A pilot could un-hide their own reported spot or reset its report count. Moderation columns
 --    (status, reports) and the owner column can only be set by an admin now; for everyone else
---    new rows start as 'ok' with 0 reports and updates keep the old values.
+--    new rows start as 'ok' with 0 reports and changing them is refused.
 -- These two triggers run with the caller's rights on purpose: current_user is then the pilot's role
 -- ('authenticated'), while moderation functions below run as the owner and pass.
 create or replace function public.guard_profile() returns trigger
@@ -21,6 +21,15 @@ begin
   end if;
   return new;
 end $$;
+-- A pilot's own flags. The rebuilt app reads them here, so 0004 can hide the flag columns from
+-- everyone once the old app (which reads them from the table) is switched off.
+create or replace function public.my_profile()
+returns table (id uuid, name text, is_admin boolean, banned boolean)
+language sql stable security definer set search_path = public as $$
+  select p.id, p.name, p.is_admin, p.banned from public.profiles p where p.id = auth.uid() $$;
+revoke execute on function public.my_profile() from public, anon;
+grant execute on function public.my_profile() to authenticated;
+
 drop trigger if exists profiles_guard on public.profiles;
 create trigger profiles_guard before update on public.profiles
   for each row execute function public.guard_profile();
@@ -34,10 +43,9 @@ begin
   if tg_op = 'INSERT' then
     new.status := 'ok';
     new.reports := 0;
-  else
-    new.status := old.status;
-    new.reports := old.reports;
-    new.user_id := old.user_id;
+  elsif new.status is distinct from old.status or new.reports is distinct from old.reports
+     or new.user_id is distinct from old.user_id then
+    raise exception 'only an admin can change this' using errcode = '42501';
   end if;
   return new;
 end $$;

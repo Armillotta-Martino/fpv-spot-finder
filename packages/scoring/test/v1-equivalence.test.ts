@@ -1,18 +1,35 @@
-// The new scoring must give the same results as v1 on real OpenStreetMap data (Phuket and Marche),
-// for every flying style, before and after the detail checks.
+// The new scoring must give the same results as the old app on real OpenStreetMap data (Phuket and
+// Marche), for every flying style, before and after the detail checks, once the two deliberate
+// differences are undone (SCORING.md, "Differences from the old app"):
+//  - the old app tested no-fly rules at a spot's centre only; the new one tests its outline too
+//  - the old app counted every protected area as a park (-15); the new one only national parks and
+//    IUCN class 1a/1b/2, so other reserves become spots of their own
+import type { Area, OsmElement } from '../src/index.ts';
+
+const asOldApp = <T extends { elements: OsmElement[] }>(fx: T): T => ({
+  ...fx,
+  elements: fx.elements.map((el) =>
+    el.tags?.boundary === 'protected_area' && !/^(1a|1b|2)$/.test(el.tags.protect_class || '')
+      ? { ...el, tags: { ...el.tags, boundary: 'national_park' } }
+      : el),
+});
+const centreOnly = (area: Area) => {
+  for (const s of area.spots) s.poly = null;
+  return area;
+};
 import { describe, expect, it } from 'vitest';
 import { applyDetails, parseOverpass, prepare, scoreArea, STYLE_IDS, type SpotDetails, type StyleId } from '../src/index.ts';
 import { syntheticDetails } from '../scripts/synthetic-details.mjs';
 import { FIXTURE_NAMES, loadFixture, loadV1 } from './helpers.ts';
 
 describe.each(FIXTURE_NAMES)('%s matches v1', (name) => {
-  const fx = loadFixture(name);
+  const fx = asOldApp(loadFixture(name));
   const v1 = loadV1(name);
 
   for (const style of STYLE_IDS)
     for (const details of [false, true]) {
       it(`${style}${details ? ' with detail checks' : ''}`, () => {
-        const area = prepare(parseOverpass(fx, { round: false }), v1.centre);
+        const area = centreOnly(prepare(parseOverpass(fx, { round: false }), v1.centre));
         if (details) {
           const d: Record<string, SpotDetails> = {};
           for (const s of area.spots) d[s.id] = syntheticDetails(s) as SpotDetails;
@@ -31,7 +48,7 @@ describe.each(FIXTURE_NAMES)('%s matches v1', (name) => {
 
   it('stays within one point of v1 after the cache round-trip (rounded coordinates)', () => {
     const cached = JSON.parse(JSON.stringify(parseOverpass(fx)));
-    const area = prepare(cached, v1.centre);
+    const area = centreOnly(prepare(cached, v1.centre));
     const got = scoreArea(area, { style: 'all', airportKeepOut: 9000 });
     const ref = v1.styles.all;
     expect(got.length).toBe(Object.keys(ref).length);

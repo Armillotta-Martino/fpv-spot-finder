@@ -121,7 +121,8 @@ drop policy if exists photos_delete    on public.place_photos;
 drop policy if exists reports_insert   on public.reports;
 drop policy if exists reports_read     on public.reports;
 
--- names are public (they show under a spot); nobody can read anyone's admin or ban flag but themselves
+-- names are public (they show under a spot). Note: this lets anyone read every admin and ban flag
+-- too; 0004 closes that after the switch-over.
 create policy profiles_read   on public.profiles for select using (true);
 create policy profiles_insert on public.profiles for insert to authenticated with check (id = auth.uid());
 create policy profiles_update on public.profiles for update to authenticated

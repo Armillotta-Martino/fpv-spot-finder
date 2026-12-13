@@ -13,4 +13,4 @@ export * from './openaip.ts';
 export * from './links.ts';
 
 /** Bump when the tile query or the tile data format changes: old cache rows are then ignored. */
-export const SCORING_VERSION = 1;
+export const SCORING_VERSION = 2;

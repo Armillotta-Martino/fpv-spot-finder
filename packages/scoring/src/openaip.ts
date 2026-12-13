@@ -207,7 +207,8 @@ export function readOpenaipTile(buf: ArrayBuffer | Uint8Array, x: number, y: num
       let z = zones.get(id);
       if (!z) {
         let [level, label, pen] = k;
-        if (p.by_notam || p.on_request || p.on_demand) {
+        // a zone active only at times warns instead; a prohibited area stays no-fly whatever its schedule
+        if ((p.by_notam || p.on_request || p.on_demand) && label !== 'Prohibited area') {
           level = 'warn';
           pen = Math.max(pen, 15);
           label += ' (active at times: check NOTAMs)';

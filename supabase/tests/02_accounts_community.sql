@@ -55,8 +55,11 @@ do $$ declare pid bigint := (select id from public.places where name='Sneaky sta
 end $$;
 begin;
  set local role authenticated; set local request.jwt.claim.sub='11111111-1111-1111-1111-111111111111';
- update public.places set status='ok', reports=0, name='Sneaky renamed' where name='Sneaky start';
  do $$ begin
+  begin update public.places set status='ok', reports=0 where name='Sneaky start';
+    raise exception 'FAIL owner un-hid their reported spot';
+  exception when insufficient_privilege then null; end;
+  update public.places set name='Sneaky renamed' where name='Sneaky start';
   if (select status||reports from public.places where name='Sneaky renamed') <> 'hidden3' then
     raise exception 'FAIL owner un-hid their reported spot'; end if;
   raise notice 'PASS the owner can edit but not un-hide a reported spot';
@@ -298,10 +301,12 @@ begin;
   raise notice 'PASS delete removes it';
   perform public.mod_ban('22222222-2222-2222-2222-222222222222');
   if exists (select 1 from public.place_photos where user_id='22222222-2222-2222-2222-222222222222' and status='ok') then raise exception 'FAIL ban left content'; end if;
-  if not (select banned from public.profiles where id='22222222-2222-2222-2222-222222222222') then raise exception 'FAIL not banned'; end if;
-  raise notice 'PASS ban stops the pilot and hides what they posted';
  end $$;
 commit;
+do $$ begin
+  if not (select banned from public.profiles where id='22222222-2222-2222-2222-222222222222') then raise exception 'FAIL not banned'; end if;
+  raise notice 'PASS ban stops the pilot and hides what they posted';
+end $$;
 
 -- ------------------------------------------------------------------ delete my account
 begin;
@@ -322,5 +327,22 @@ begin;
  do $$ begin
   begin perform public.delete_my_account(); raise exception 'FAIL guest called delete';
   exception when insufficient_privilege then raise notice 'PASS guests cannot call delete'; end;
+ end $$;
+commit;
+
+-- ------------------------------------------------------------------ own flags through my_profile()
+begin;
+ set local role authenticated; set local request.jwt.claim.sub='55555555-5555-5555-5555-555555555555';
+ do $$ begin
+  if (select count(*) from public.my_profile()) <> 1 or not (select is_admin from public.my_profile()) then
+    raise exception 'FAIL my_profile'; end if;
+  raise notice 'PASS a pilot reads their own flags through my_profile()';
+ end $$;
+commit;
+begin;
+ set local role anon;
+ do $$ begin
+  begin perform public.my_profile(); raise exception 'FAIL guest called my_profile';
+  exception when insufficient_privilege then raise notice 'PASS a guest cannot call my_profile()'; end;
  end $$;
 commit;

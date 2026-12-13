@@ -11,14 +11,17 @@ export const OVERPASS_SERVERS = [
 
 const bb = (b: Box) => [b.s, b.w, b.n, b.e].map((v) => v.toFixed(5)).join(',');
 
-/** The tile query. Same features as v1's scan query, but for a square tile instead of a circle:
- *  candidates and line hazards inside the tile, airports up to 30 km around it, and places to
- *  avoid up to 2 km around it. */
+/** The tile query. Same features as the old app's scan query, but for a square tile instead of a
+ *  circle: candidates inside the tile, line hazards up to 500 m around it (so distance rules work at
+ *  the tile edge), airports up to 30 km around it, and places to avoid up to 2 km around it.
+ *  Hazards mapped as relations (most airports, military bases, national parks, resorts) are asked
+ *  for separately with their member outlines, which `out tags` leaves out. */
 export function buildTileQuery(tile: Box): string {
   const b = bb(tile),
     w = bb(growBox(tile, 30000)),
     e = bb(growBox(tile, 2000)),
-    p = bb(growBox(tile, 3000));
+    p = bb(growBox(tile, 3000)),
+    m = bb(growBox(tile, 500));
   return `[out:json][timeout:120];
 (
  way["leisure"~"^(park|nature_reserve|common)$"](${b});
@@ -64,30 +67,37 @@ export function buildTileQuery(tile: Box): string {
  way["natural"="water"][!"water"](${b});
  relation["natural"="water"]["water"!~"^(river|canal|stream|ditch|drain|wastewater)$"](${b});
  way["landuse"~"^(reservoir|basin)$"](${b});
- way["power"="line"](${b});
- way["highway"~"^(motorway|trunk|primary)$"](${b});
- way["landuse"="military"](${b});
- way["military"](${b});
- way["landuse"="residential"](${b});
- way["railway"="rail"](${b});
+ way["power"="line"](${m});
+ way["highway"~"^(motorway|trunk|primary)$"](${m});
+ way["landuse"="military"](${m});
+ way["military"](${m});
+ way["landuse"="residential"](${m});
+ way["railway"="rail"](${m});
  way["boundary"="national_park"](${b});
- relation["boundary"="national_park"](${b});
- relation["boundary"="protected_area"]["protect_class"~"^(1a|1b|2)$"](${b});
  way["boundary"="protected_area"]["protect_class"~"^(1a|1b|2)$"](${b});
- way["leisure"~"^(golf_course|resort)$"](${b});
- relation["leisure"~"^(golf_course|resort)$"](${b});
- node["leisure"="golf_course"](${b});
- way["golf"~"^(hole|fairway|green|tee|rough|driving_range)$"](${b});
- way["tourism"~"^(resort|hotel|camp_site|theme_park)$"](${b});
- relation["tourism"~"^(resort|hotel|theme_park)$"](${b});
- way["landuse"="cemetery"](${b});
- way["amenity"~"^(grave_yard|school|university|college|kindergarten|hospital)$"](${b});
- way["access"~"^(private|no)$"]["landuse"](${b});
- way["access"~"^(private|no)$"]["leisure"](${b});
- nwr["aeroway"~"^(aerodrome|airstrip)$"](${w});
+ way["leisure"~"^(golf_course|resort)$"](${m});
+ node["leisure"="golf_course"](${m});
+ way["golf"~"^(hole|fairway|green|tee|rough|driving_range)$"](${m});
+ way["tourism"~"^(resort|hotel|camp_site|theme_park)$"](${m});
+ way["landuse"="cemetery"](${m});
+ way["amenity"~"^(grave_yard|school|university|college|kindergarten|hospital)$"](${m});
+ way["access"~"^(private|no)$"]["landuse"](${m});
+ way["access"~"^(private|no)$"]["leisure"](${m});
+ node["aeroway"~"^(aerodrome|airstrip)$"](${w});
+ way["aeroway"~"^(aerodrome|airstrip)$"](${w});
  way["aeroway"="runway"](${w});
 );
 out tags geom qt;
+(
+ relation["aeroway"~"^(aerodrome|airstrip)$"](${w});
+ relation["landuse"="military"](${m});
+ relation["military"](${m});
+ relation["boundary"="national_park"](${b});
+ relation["boundary"="protected_area"]["protect_class"~"^(1a|1b|2)$"](${b});
+ relation["leisure"~"^(golf_course|resort)$"](${m});
+ relation["tourism"~"^(resort|hotel|theme_park)$"](${m});
+);
+out geom qt;
 (
  nwr["aeroway"~"^(helipad|heliport)$"](${e});
  nwr["amenity"~"^(school|kindergarten|hospital|prison|police|townhall|courthouse|embassy)$"](${e});

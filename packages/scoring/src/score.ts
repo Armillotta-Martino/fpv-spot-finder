@@ -62,6 +62,15 @@ export function airDist(a: Airport, p: XY) {
 export const inZone = (p: XY, z: Zone) =>
   nearBB(p, z.bb, 0) && z.rings.filter((s) => nearBB(p, s.bb, 0) && inPoly(p, s.pts)).length % 2 === 1;
 
+/** The centre and the outline corners of a spot (an outline with many points is sampled to about 64). */
+function outlinePts(s: Spot): XY[] {
+  if (!s.poly || s.poly.length < 3) return [s.p];
+  const step = Math.max(1, Math.floor(s.poly.length / 64));
+  const out: XY[] = [s.p];
+  for (let i = 0; i < s.poly.length; i += step) out.push(s.poly[i]);
+  return out;
+}
+
 const dedupe = (f: Flag[]) => [...new Map(f.map((x) => [x[1], x])).values()];
 
 export function scoreSpot(s: Spot, H: Hazards, settings: Settings = DEFAULT_SETTINGS, area?: Area): Scored {
@@ -107,10 +116,17 @@ export function scoreSpot(s: Spot, H: Hazards, settings: Settings = DEFAULT_SETT
   // airports: no-fly inside the ring (only the nearest one is listed); helipads: warning, no-fly only very close
   let air: { a: Airport; d: number } | null = null,
     heli: { a: Airport; d: number } | null = null;
+  // no-fly rules test the spot's whole outline, not just its centre: a field whose far corner is
+  // inside an airport ring is not "OK to fly"
+  const opts = outlinePts(s);
+  const reach = opts.reduce((m, q) => Math.max(m, d2(s.p, q)), 0);
   for (const a of H.air) {
     const R = airRadius(a, settings.airportKeepOut);
-    if (d2(s.p, a.c) >= R + a.ext) continue;
-    const d = airDist(a, s.p);
+    if (d2(s.p, a.c) >= R + a.ext + reach) continue;
+    let d = Infinity;
+    for (const q of opts) d = Math.min(d, airDist(a, q));
+    // the airport itself sits inside the spot (a big field next to a small airstrip)
+    if (s.poly && inPoly(a.c, s.poly)) d = 0;
     if (d >= R) continue;
     if (a.cls === 'heli') {
       if (!heli || d < heli.d) heli = { a, d };
@@ -130,12 +146,12 @@ export function scoreSpot(s: Spot, H: Hazards, settings: Settings = DEFAULT_SETT
     }
   }
   for (const m of H.mil)
-    if (nearBB(s.p, m.bb, 300) && (inPoly(s.p, m.pts) || lineDist(s.p, m.pts) < 300)) {
+    if (nearBB(s.p, m.bb, 300 + reach) && opts.some((q) => inPoly(q, m.pts) || lineDist(q, m.pts) < 300)) {
       restricted = true;
       flags.push(['no', 'Military area']);
     }
   for (const z of H.zones || [])
-    if (inZone(s.p, z)) {
+    if (nearBB(s.p, z.bb, reach) && (opts.some((q) => inZone(q, z)) || (s.poly && z.rings.some((r) => r.pts.length && inPoly(r.pts[0], s.poly!))))) {
       const t = `${z.label}: ${z.name} (${z.lim})`;
       if (z.level === 'no') {
         restricted = true;

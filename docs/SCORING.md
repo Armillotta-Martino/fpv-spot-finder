@@ -1,6 +1,6 @@
 # How spots are scored
 
-This file explains, from start to finish, why a spot gets its score. You don't need to have seen v1.
+This file explains, from start to finish, why a spot gets its score. You don't need to have seen the old app.
 The code is `packages/scoring/src`; every number below is in it, and the tests in
 `packages/scoring/test` check them.
 
@@ -147,10 +147,10 @@ For all-round that is 32 + 25 + 15 + 16 + 6 = 94, so 100 needs 80 points.
 
 | Bonus | Points | Rule |
 |---|---|---|
-| **Size** | 0 to 25 × size weight | 10 × log10(area in m² ÷ 1000): 1 ha gives 10, 10 ha gives 20, about 300 ha or more gives the full 25. Point-like places with no outline get 0. |
+| **Size** | 0 to 25 × size weight | 10 × log10(area in m² ÷ 1000): 1 ha gives 10, 10 ha gives 20, about 32 ha or more gives the full 25. Point-like places with no outline get 0. |
 | **Terrain** | 0 to 15 × terrain weight | Height change across the spot (highest minus lowest of 5 ground heights: the centre and four points around it, half the spot's width away, between 60 and 400 m) ÷ 4: 60 m or more gives the full 15. **Not checked yet: half (7.5 × weight).** |
 | **Things to fly around** | up to the style's points | Bandos, ruins, industrial sites: all of it. Building sites 90 %, old railways and dams 80 %, quarries 70 %, empty lots and cliffs 50 %. Open land: nothing (see "coming later"). |
-| **Playground** | raises the base | Open land (heath, meadow, farmland, grass, empty lots) that has things to fly around counts closer to a bando in freestyle, all-round and tiny whoop. Today only empty lots qualify (50 % from their type): 28 becomes 33.3 in freestyle, 20 becomes 25.3 in tiny whoop (all-round already gives lots its playground value of 24). |
+| **Playground** | raises the base | Open land (heath, meadow, farmland, grass, empty lots) that has things to fly around counts closer to a bando in freestyle, all-round and tiny whoop. Today only empty lots qualify (50 % from their type): 28 becomes 33.2 in freestyle, 20 becomes 25.2 in tiny whoop (the bonus is rounded to 0.1 and lands just under .3) (all-round already gives lots its playground value of 24). |
 | **Away from buildings** | +8 × emptiness | Detail check: under 0.3 buildings per hectare around the spot. +3 × emptiness under 1.5 per hectare. |
 | **Away from housing (not checked yet)** | +4 × emptiness | Before the detail check: not in a residential area, none within 200 m, fewer than 4 residential streets within 300 m. Counted as half of the full 8. |
 | **Parking** | +3 | A car park within 400 m. |
@@ -164,10 +164,10 @@ For all-round that is 32 + 25 + 15 + 16 + 6 = 94, so 100 needs 80 points.
 |---|---|---|
 | **Helipad** | −10 | Within 800 m (and further than 150 m, which is no-fly). |
 | **Places to avoid** | see section 3 | Full penalty within half the warning distance, half the penalty further out. Only the nearest of each kind counts. |
-| **Park or protected area** | −15 | Inside a national park or a strictly protected area: drones need a permit. |
+| **Park or protected area** | −15 | Inside a national park or a strictly protected area (IUCN class 1a, 1b or 2): drones need a permit. Other reserves (class 4, 5, 97…) are spots of their own and get the "reserves often ban drones" warning instead. |
 | **Railway** | −6 | A railway line within 60 m. |
 | **Built-up area (not checked yet)** | −14 × crowding | Inside a residential area, or 10 or more residential streets within 300 m. −6 × crowding for houses within 200 m or 4 to 9 streets. Not used for bandos, ruins, works and building sites (they are in towns by nature). |
-| **Buildings around (checked)** | −6 or −16 × crowding | 1.5 to 5 buildings per hectare: −6; more: −16. For bandos, ruins, works and building sites only over 12 per hectare, −8. |
+| **Buildings around (checked)** | −6 or −16 × crowding | 1.5 to 5 buildings per hectare: −6; more: −16. For bandos, ruins, works and building sites only over 12 per hectare, −8 × crowding. |
 | **Buildings inside** | −8 | More than 3 buildings inside the spot's outline. |
 | **Power lines** | −10 | Within 100 m. |
 | **Busy road** | −8 | A motorway, trunk or primary road within 120 m. |
@@ -175,7 +175,7 @@ For all-round that is 32 + 25 + 15 + 16 + 6 = 94, so 100 needs 80 points.
 | **Fenced** | −12 | Detail check: a fence or wall around it (an enclosing fence under 4 km², or fence along half its edge). −4 for bandos and similar. |
 | **Private access** | −10 | Detail check: a private or locked gate near it, or only private roads reach it. −4 for bandos and similar. |
 | **Partly fenced** | −4 | Detail check: fence along 20 % to 50 % of its edge. |
-| **openAIP warning zone** | −20 or −8 | Inside a control zone (CTR: ask air traffic control) −20, other special-use airspace −8, zones active only at times −15. |
+| **openAIP warning zone** | −20, −15 or −8 | Inside a control zone (CTR: ask air traffic control) −20, other special-use airspace −8. A restricted or danger area or traffic zone that is active only at times (by NOTAM, on request or on demand) warns with −15 instead of being no-fly. |
 
 ### 2.5 Warnings with no points
 
@@ -192,24 +192,29 @@ not fenced off), and places named like temples, churches, mosques, shrines, pago
 A spot is **No-fly** when any of these is true. Its score is still worked out, but the map shows it
 red and the card says why.
 
+The rules are tested on the **whole spot**: its centre and the points of its outline (up to about 64
+of them). A field whose far corner reaches into an airport ring is no-fly, even when its centre is
+outside. An airport that sits inside a big spot also makes it no-fly. Points and pins have no
+outline, so only their position counts.
+
 | Reason | Distance |
 |---|---|
-| **Airport** | Within the keep-out distance from Profile (**9 km by default, the Thai rule**; 5 or 8 km can be chosen), measured from the airport's **boundary and runways**, not its centre. Inside the boundary is 0 m. |
+| **Airport** | Within the keep-out distance from Profile (**9 km by default, the Thai rule**; 5 or 8 km can be chosen), measured from the airport's **boundary and runways**, not its centre. Inside the boundary is 0 m. Boundaries drawn as several pieces (an OpenStreetMap relation, like Phuket International) are joined into one outline. A runway counts with the airport around it, or the nearest one within 5 km; a runway with no airport counts as a small airfield. An airfield with no outline and no runway is measured from its point. |
 | **Small airfield** | The keep-out distance, but at most **3 km**. |
 | **Airstrip** | At most **1.5 km**. |
 | **Helipad** | Within **150 m** (a warning out to 800 m). |
-| **Military area** | Inside, or within **300 m** of its edge. |
+| **Military area** | Inside, or within **300 m** of its edge (the map draws the 300 m ring). Areas up to 500 m outside the tile are fetched, so the ring works at tile edges. |
 | **Royal palace** | Within **1 km** (warning to 2 km, −20). |
 | **Prison** | Within **500 m** (warning to 800 m, −15). |
 | **Embassy** | Within **150 m** (warning to 300 m, −15). |
 | **Government building** (offices, town hall, courthouse) | Within **100 m** (warning to 300 m, −10). |
 | **Power station or substation** | Within **100 m** (warning to 250 m, −10). |
-| **openAIP**: prohibited, restricted or danger area, aerodrome traffic zone | Inside, when the zone reaches below about 150 m (500 ft). |
+| **openAIP**: prohibited, restricted or danger area, aerodrome traffic zone | Inside, when the zone reaches below about 150 m (500 ft). Prohibited areas are always no-fly; the others only warn when they are active at times (see 2.4). |
 
 Warning only (never no-fly): **hospital** (300 m, −15), **school or kindergarten** (300 m, −15),
 **police station** (200 m, −6), **stadium** (300 m, −8: crowds on event days), **port** (300 m, −6).
 
-These distances are rough rules of thumb from v1, **not official zones**. Local law always wins;
+These distances are rough rules of thumb from the old app, **not official zones**. Local law always wins;
 the card says so.
 
 On the map, airports get a red outline at the keep-out distance from their runways and boundary,
@@ -238,22 +243,29 @@ Results are kept in the browser, not in the shared cache.
 
 ---
 
-## 5. Differences from v1 (on purpose)
+## 5. Differences from the old app (on purpose)
 
-The new scoring code is a line-by-line port of the old app's (v1, the single `index.html`). The test `v1-equivalence.test.ts` runs v1's own
+The new scoring code is a line-by-line port of the old app's (the single `index.html`). The test `v1-equivalence.test.ts` runs the old app's own
 code (sliced out of the old `index.html`) and the new code on the same real OpenStreetMap answers for a
 Phuket tile and a Marche tile, for all five styles, before and after the detail checks, and
 requires the same score, no-fly flag, warnings, reasons, access verdict and parking distance for
-every spot (1,622 spots × 10 runs). After the cache round-trip (coordinates rounded to 6 decimals,
+every spot (1,622 spots × 10 runs), once the deliberate rule changes below are undone in the test
+(no-fly tested at the centre only, every protected area counted as a park). After the cache round-trip (coordinates rounded to 6 decimals,
 about 10 cm) scores may move by at most 1 point, on under 1 % of spots.
 
 What the rebuild changes or leaves out, and why:
 
-| Old app (v1) | Rebuild | Why |
+| Old app | Rebuild | Why |
 |---|---|---|
+| No-fly tested at the spot's centre only | Tested on the centre and outline | A field reaching into an airport ring was shown as OK to fly (37 spots in the Marche test tile). |
+| Airports, military bases, national parks and resorts mapped as relations came back without their outline | Their outlines are fetched and joined | Phuket International is a relation: distances were measured from its runway, so places 8–9 km from its fence showed as OK with a 9 km keep-out. |
+| Military areas and line hazards only inside the scan area | Fetched up to 500 m around each tile | The 300 m military ring and the rail, power, road, housing and golf distances stopped at the tile edge. |
+| Every protected area cost −15 | Only national parks and IUCN class 1a, 1b, 2 | Matches what the rule says; other reserves are spots with a warning. |
+| A prohibited openAIP area active "by NOTAM" only warned | Always no-fly | Safer: a prohibited area is never fine to fly in. |
+| Minimum spot size was a setting (0.2, 0.5, 2 or 10 ha) | Fixed at 0.5 ha (the old default) | Every pilot's tiles are scanned the same way, so the shared cache works for everyone. |
 | Scan a circle (2–30 km) around a point | Scan the map tiles in view (at most the scan size from Profile around the map centre) | Fixed tiles are what makes the shared cache possible. |
 | Large scans (over 10 km) used rough boxes for housing and skipped small grass areas | Always the detailed version | Each tile query is small enough. |
-| Satellite land cover (Esri Sentinel-2) found open land and "trees in it / tree lines" | Not yet: **coming later** | The brief keeps it for after launch. Without it, open land gets no "things to fly around" points and no "satellite: open ground" bonus (+6), and the playground rule only lifts empty lots. The best possible points are unchanged, so open land scores a little lower than in a v1 scan that had land cover. |
+| Satellite land cover (Esri Sentinel-2) found open land and "trees in it / tree lines" | Not yet: **coming later** | The brief keeps it for after launch. Without it, open land gets no "things to fly around" points and no "satellite: open ground" bonus (+6), and the playground rule only lifts empty lots. The best possible points are unchanged, so open land scores a little lower than in an old-app scan that had land cover. |
 | Wikidata abandoned places | **Coming later** | Brief. |
 | Recent Sentinel-2 passes (cleared land) | **Coming later** | Brief. |
 | Learned taste from flight ratings (±10) | Left out | Flights now have no rating; one score for everyone is easier to trust and explain. |

@@ -1,6 +1,9 @@
 // Records real Overpass answers for the test tiles, so scoring tests run offline.
-//   node packages/scoring/scripts/record-fixtures.ts
+//   node packages/scoring/scripts/record-fixtures.ts [name ...]
 // Re-run only when the tile query changes; then re-run the v1 reference script too.
+// phuket-chalong and marche-jesi are the old-app comparison tiles: they were recorded with the
+// first tile query, before relation outlines were fetched. hkt-airport (recorded with the current
+// query) checks airports and military areas mapped as relations.
 import { writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { join } from 'node:path';
@@ -10,10 +13,12 @@ import { tileBox, tileOf } from '../src/tiles.ts';
 export const FIXTURES = [
   { name: 'phuket-chalong', lat: 7.85, lon: 98.33 },
   { name: 'marche-jesi', lat: 43.52, lon: 13.24 },
+  { name: 'hkt-airport', lat: 8.1, lon: 98.3 },
 ];
+const only = process.argv.slice(2);
 
 const out = join(import.meta.dirname, '..', 'fixtures');
-for (const f of FIXTURES) {
+for (const f of FIXTURES.filter((x) => !only.length || only.includes(x.name))) {
   const tile = tileOf(f.lat, f.lon);
   const q = buildTileQuery(tileBox(tile));
   console.log(f.name, tile, tileBox(tile));

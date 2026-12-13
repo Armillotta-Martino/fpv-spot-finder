@@ -5,7 +5,7 @@
 import { AVOID, avoidIndex, closedVenue, privOf, typeOf, TYPES, type Tags } from './classify.ts';
 import { polyArea, Proj, type XY } from './geo.ts';
 
-export const TILE_DATA_VERSION = 1;
+export const TILE_DATA_VERSION = 2;
 
 /** A line or ring as a flat list: [lat, lon, lat, lon, ...]. */
 export type Flat = number[];
@@ -113,6 +113,13 @@ export function parseOverpass(data: { elements: OsmElement[] }, opts: ParseOptio
         ? el.members.filter((m) => m.geometry && m.role !== 'inner').map((m) => flat(m.geometry!))
         : [];
   const closedFlat = (f: Flat) => f.length > 6 && f[0] === f[f.length - 2] && f[1] === f[f.length - 1];
+  // outlines of a way or relation: a relation's outer pieces are joined end to end into rings, so a
+  // boundary drawn as several ways (most airports and military bases) still has an inside
+  const rings = (el: OsmElement, thin = 0): Flat[] => {
+    const L = lines(el).filter((f) => f.length >= 4);
+    const out = el.type === 'relation' ? joinPieces(L) : L;
+    return thin ? out.map((f) => thinFlat(f, thin)) : out;
+  };
   const geoOk = (geo: (OsmGeom | null)[] | undefined): geo is OsmGeom[] => !!geo && geo.every(Boolean);
 
   for (const el of data.elements || []) {
@@ -135,7 +142,7 @@ export function parseOverpass(data: { elements: OsmElement[] }, opts: ParseOptio
       const big = t.icao || t.iata || t.military ||
         /international|regional|public|military/.test((t['aerodrome:type'] || '') + (t.aerodrome || ''));
       out.air.push({
-        id: key, cls: big ? 'major' : t.aeroway === 'airstrip' ? 'strip' : 'minor', c: ll(pt), g: lines(el),
+        id: key, cls: big ? 'major' : t.aeroway === 'airstrip' ? 'strip' : 'minor', c: ll(pt), g: rings(el),
         // English name when the local one is in another script
         name: (/[a-z]/i.test(t.name || '') ? t.name : t['name:en'] || t.name) || (t.aeroway === 'airstrip' ? 'Airstrip' : 'Airfield'),
       });
@@ -152,7 +159,7 @@ export function parseOverpass(data: { elements: OsmElement[] }, opts: ParseOptio
         // a golf course mapped as a point only
         if (pt && t.leisure === 'golf_course') out.priv.push({ id: key, k: 'pt', what: pv, name, g: [], c: ll(pt), r: 500 });
       } else {
-        const L = lines(el);
+        const L = rings(el, 15);
         if (el.type === 'relation' || L.some(closedFlat)) out.priv.push({ id: key, k: 'poly', what: pv, name, g: L });
         else if (L.length) out.priv.push({ id: key, k: 'lines', what: pv, name, g: L }); // e.g. golf holes drawn as lines
       }
@@ -163,8 +170,10 @@ export function parseOverpass(data: { elements: OsmElement[] }, opts: ParseOptio
       out.sens.push({ id: key, c: ll(pt), a: av, name: t.name || t['name:en'] || AVOID[av][1] });
       continue;
     }
-    if (t.boundary && el.type !== 'node') {
-      const L = lines(el);
+    // only a national park or a strictly protected area (IUCN class 1a, 1b, 2) costs points; other
+    // reserves (class 4, 5, 97...) are spots of their own and get a warning when scored
+    if (el.type !== 'node' && (t.boundary === 'national_park' || (t.boundary === 'protected_area' && /^(1a|1b|2)$/.test(t.protect_class || '')))) {
+      const L = rings(el, 15);
       if (L.length) out.parks.push({ id: key, g: L, name: t.name || t['name:en'] || 'Protected area' });
       continue;
     }
@@ -192,8 +201,9 @@ export function parseOverpass(data: { elements: OsmElement[] }, opts: ParseOptio
       out.road.push({ id: key, g: flat(el.geometry) });
       continue;
     }
-    if ((t.landuse === 'military' || t.military) && el.geometry) {
-      out.mil.push({ id: key, g: [flat(el.geometry)], name: t.name || 'Military area' });
+    if ((t.landuse === 'military' || t.military) && el.type !== 'node') {
+      const L = rings(el);
+      if (L.length) out.mil.push({ id: key, g: L, name: t.name || 'Military area' });
       continue;
     }
     if (seen.has(key)) continue;
@@ -232,6 +242,63 @@ export function parseOverpass(data: { elements: OsmElement[] }, opts: ParseOptio
     out.spots.push({ id: key, ty: tyIdx, t: kept, c: ll(c), ...(g ? { g } : {}), ...(b ? { b } : {}) });
   }
   return out;
+}
+
+/** Join line pieces that share end points into longer lines and rings (a relation's outer ways). */
+export function joinPieces(pieces: Flat[]): Flat[] {
+  const left = pieces.map((f) => f.slice());
+  const out: Flat[] = [];
+  const same = (f: Flat, i: number, g: Flat, j: number) => f[i] === g[j] && f[i + 1] === g[j + 1];
+  const rev = (f: Flat) => {
+    const r: Flat = [];
+    for (let i = f.length - 2; i >= 0; i -= 2) r.push(f[i], f[i + 1]);
+    return r;
+  };
+  while (left.length) {
+    let cur = left.shift()!;
+    for (let grew = true; grew && !(cur.length > 6 && same(cur, 0, cur, cur.length - 2)); ) {
+      grew = false;
+      for (let k = 0; k < left.length; k++) {
+        const g = left[k],
+          e = cur.length - 2,
+          ge = g.length - 2;
+        let add: Flat | null = null,
+          front = false;
+        if (same(cur, e, g, 0)) add = g;
+        else if (same(cur, e, g, ge)) add = rev(g);
+        else if (same(cur, 0, g, ge)) {
+          add = g;
+          front = true;
+        } else if (same(cur, 0, g, 0)) {
+          add = rev(g);
+          front = true;
+        }
+        if (!add) continue;
+        cur = front ? add.concat(cur.slice(2)) : cur.concat(add.slice(2));
+        left.splice(k, 1);
+        grew = true;
+        break;
+      }
+    }
+    out.push(cur);
+  }
+  return out;
+}
+
+/** Drop points closer than `m` metres to the last kept one (keeps the ends). Big park outlines
+ *  have thousands of points; this keeps cache rows small without moving the edge much. */
+function thinFlat(f: Flat, m: number): Flat {
+  if (f.length < 400) return f;
+  const k = 111320,
+    cos = Math.cos((f[0] * Math.PI) / 180);
+  const o: Flat = [f[0], f[1]];
+  for (let i = 2; i < f.length - 2; i += 2) {
+    const dy = (f[i] - o[o.length - 2]) * k,
+      dx = (f[i + 1] - o[o.length - 1]) * k * cos;
+    if (dx * dx + dy * dy >= m * m) o.push(f[i], f[i + 1]);
+  }
+  o.push(f[f.length - 2], f[f.length - 1]);
+  return o;
 }
 
 const closedGeo = (g: OsmGeom[]) => g.length > 3 && g[0].lat === g[g.length - 1].lat && g[0].lon === g[g.length - 1].lon;
@@ -292,5 +359,16 @@ export function isTileData(x: unknown): x is TileData {
     d.spots.every((s) => s && typeof s.id === 'string' && Number.isInteger(s.ty) && s.ty >= 0 && s.ty < TYPES.length &&
       Array.isArray(s.c) && Number.isFinite(s.c[0]) && Number.isFinite(s.c[1])) &&
     d.sens.every((s) => s && Number.isInteger(s.a) && s.a >= 0 && s.a < AVOID.length) &&
-    d.air.every((a) => a && ['major', 'minor', 'strip', 'heli'].includes(a.cls) && Array.isArray(a.c) && Array.isArray(a.g));
+    d.air.every((a) => a && ['major', 'minor', 'strip', 'heli'].includes(a.cls) && isLL(a.c) && isFlats(a.g)) &&
+    d.runways.every((r) => r && isFlats(r.g)) &&
+    d.mil.every((m) => m && isFlats(m.g)) &&
+    d.parks.every((x) => x && isFlats(x.g)) &&
+    d.priv.every((x) => x && ['pt', 'poly', 'lines'].includes(x.k) && isFlats(x.g) && (x.k !== 'pt' || isLL(x.c))) &&
+    [d.rail, d.power, d.road, d.res].every((arr) => arr.every((x) => x && isFlat(x.g))) &&
+    d.spots.every((s) => (s.t == null || (typeof s.t === 'object' && !Array.isArray(s.t))) && (s.g == null || isFlats(s.g)));
 }
+
+const isNum = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
+const isLL = (v: unknown) => Array.isArray(v) && v.length === 2 && isNum(v[0]) && isNum(v[1]);
+const isFlat = (v: unknown) => Array.isArray(v) && v.length % 2 === 0 && v.every(isNum);
+const isFlats = (v: unknown) => Array.isArray(v) && v.every(isFlat);

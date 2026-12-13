@@ -133,7 +133,7 @@ export function prepare(data: TileData, centre: LatLon, opts: PrepareOptions = {
   H.parking = pts(data.parking);
   for (const x of data.power) H.power.push(shape(xy(x.g)));
   for (const x of data.road) H.road.push(shape(xy(x.g)));
-  for (const x of data.mil) H.mil.push({ ...shape(xy(x.g[0])), name: x.name });
+  for (const x of data.mil) for (const f of x.g) if (f.length >= 4) H.mil.push({ ...shape(xy(f)), name: x.name });
 
   const spots: Spot[] = [];
   for (const r of data.spots) {

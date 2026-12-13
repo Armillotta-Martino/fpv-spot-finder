@@ -44,7 +44,7 @@ export class SupabaseBackend implements Backend {
   private async profile(u: AuthUser | null): Promise<User | null> {
     if (!u) return (this.me = null);
     if (this.me && this.meFor === u.id) return this.me;
-    const r = await this.sb.from('profiles').select('id,name,is_admin,banned').eq('id', u.id).maybeSingle();
+    const r = await this.sb.rpc('my_profile').maybeSingle();
     const p = r.data as Row | null;
     this.meFor = u.id;
     this.me = { id: u.id, name: p?.name || 'Pilot', isAdmin: !!p?.is_admin, banned: !!p?.banned };

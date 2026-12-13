@@ -1,5 +1,5 @@
 // No-fly and warning shapes for the map, as GeoJSON in latitude/longitude.
-import { d2, type XY } from './geo.ts';
+import { d2, inPoly, lineDist, type XY } from './geo.ts';
 import type { Area } from './prepare.ts';
 import { airDist, airRadius, type Settings } from './score.ts';
 
@@ -21,6 +21,27 @@ export interface HazardCollection {
 }
 
 const fmtKm = (m: number) => (m >= 1000 ? `${Math.round(m / 100) / 10} km` : `${Math.round(m)} m`);
+
+/** The 300 m ring around a military area: walk out along 72 directions from the middle of its box. */
+export function milOutline(m: Area['H']['mil'][number], R: number): XY[] {
+  const [x0, y0, x1, y1] = m.bb;
+  const c: XY = [(x0 + x1) / 2, (y0 + y1) / 2];
+  const far = Math.hypot(x1 - x0, y1 - y0) / 2 + R + 10;
+  const dist = (p: XY) => (inPoly(p, m.pts) ? 0 : lineDist(p, m.pts));
+  const out: XY[] = [];
+  for (let k = 0; k < 72; k++) {
+    const u = [Math.cos((k * Math.PI) / 36), Math.sin((k * Math.PI) / 36)];
+    let lo = 0,
+      hi = far;
+    for (let i = 0; i < 22; i++) {
+      const r = (lo + hi) / 2;
+      if (dist([c[0] + u[0] * r, c[1] + u[1] * r]) < R) lo = r;
+      else hi = r;
+    }
+    out.push([c[0] + u[0] * hi, c[1] + u[1] * hi]);
+  }
+  return out;
+}
 
 /** Keep-out outline around an airport: walk out along 72 directions until the distance reaches the ring size. */
 export function airOutline(a: Area['H']['air'][number], R: number): XY[] {
@@ -69,7 +90,7 @@ export function hazardShapes(area: Area, settings: Settings): HazardCollection {
     }
     add({ kind: 'airport', level: 'no', name: a.name, note: `No flying within about ${fmtKm(R)} of its runways and boundary.` }, airOutline(a, R));
   }
-  for (const m of area.H.mil) add({ kind: 'military', level: 'no', name: m.name, note: 'Military area: no flying.' }, m.pts);
+  for (const m of area.H.mil) add({ kind: 'military', level: 'no', name: m.name, note: 'Military area: no flying within 300 m.' }, milOutline(m, 300));
   const seen = new Set<string>();
   for (const x of area.H.sens) {
     const [, label, noFly] = x.av;
