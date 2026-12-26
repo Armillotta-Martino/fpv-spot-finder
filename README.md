@@ -2,6 +2,12 @@
 
 A map app that suggests places to fly FPV: open ground, abandoned buildings, quarries and hills near you, scored and checked against airfields and sensitive places.
 
+**Try it:** [armillotta-martino.github.io/fpv-spot-finder](https://armillotta-martino.github.io/fpv-spot-finder/)
+
+![Spots found and scored around Jesi, Italy](https://armillottamartino.com/RESULT/portfolio/fpv-spot-finder/map.webp)
+
+<img src="https://armillottamartino.com/RESULT/portfolio/fpv-spot-finder/spot.webp" width="62%" alt="A spot with its score worked out"> <img src="https://armillottamartino.com/RESULT/portfolio/fpv-spot-finder/phone.webp" width="25%" alt="The app on a phone">
+
 - Flying styles (all-round, freestyle, cinematic, mountain surfing, tiny whoop) change what scores high
 - "Things to fly around": bandos and structures, or open land with trees in it or tree lines along its edges, score higher for freestyle and tiny whoop; empty fields count less there (they still score well in all-round, for testing and long range)
 - Open land with trees or a few structures to fly around counts almost like a bando in freestyle (up to 34 of 42 for its type)
